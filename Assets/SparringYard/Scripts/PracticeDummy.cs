@@ -3,7 +3,6 @@ using UnityEngine;
 public class PracticeDummy : MonoBehaviour
 {
     public int hp = 60;
-    public Sprite[] frames;
 
     SpriteRenderer body;
     float flash;
@@ -65,10 +64,6 @@ public class PracticeDummy : MonoBehaviour
                 if (idle != null) body.sprite = idle;
             }
         }
-        else if (frames != null && frames.Length > 0 && down <= 0f && body != null)
-        {
-            body.sprite = frames[Mathf.FloorToInt(Time.time * 3f) % frames.Length];
-        }
 
         if (flash > 0f)
         {
@@ -97,4 +92,24 @@ public class PracticeDummy : MonoBehaviour
         flash = 0.12f;
         hitT = 0.001f;
     }
+
+#if UNITY_EDITOR
+    void OnEnable()
+    {
+        if (Application.isPlaying) return;
+        UnityEditor.EditorApplication.delayCall += ApplyEditorSprite;
+    }
+
+    void ApplyEditorSprite()
+    {
+        if (this == null || Application.isPlaying) return;
+        if (body == null) body = GetComponent<SpriteRenderer>();
+        if (body == null) return;
+        PixelLibrary.Load();
+        Sprite idle = PixelLibrary.Single("dummy/idle/south");
+        if (idle == null || body.sprite == idle) return;
+        body.sprite = idle;
+        UnityEditor.EditorUtility.SetDirty(body);
+    }
+#endif
 }

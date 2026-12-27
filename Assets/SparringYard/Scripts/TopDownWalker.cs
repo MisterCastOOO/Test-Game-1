@@ -105,10 +105,6 @@ public static class YardFit
 
 public class TopDownWalker : MonoBehaviour
 {
-    public Sprite[] down;
-    public Sprite[] left;
-    public Sprite[] right;
-    public Sprite[] up;
     public float speed = 3.6f;
 
     Transform visual;
@@ -199,7 +195,6 @@ public class TopDownWalker : MonoBehaviour
 
         if (body == null) return;
         if (pixel) ShowPixel(moving, running);
-        else ShowOld(moving);
     }
 
     void ShowPixel(bool moving, bool running)
@@ -230,22 +225,32 @@ public class TopDownWalker : MonoBehaviour
         return m <= span ? m : span * 2 - m;
     }
 
-    void ShowOld(bool moving)
-    {
-        Sprite[] set = Pick(aim);
-        if (set == null || set.Length == 0) return;
-        int frame = moving ? Mathf.FloorToInt(walkT * 9f) % set.Length : 0;
-        body.sprite = set[frame];
-    }
-
     public Vector2 AimDirection()
     {
         return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.down;
     }
 
-    Sprite[] Pick(Vector2 a)
+#if UNITY_EDITOR
+    void OnEnable()
     {
-        if (Mathf.Abs(a.y) >= Mathf.Abs(a.x)) return a.y >= 0f ? up : down;
-        return a.x >= 0f ? right : left;
+        if (Application.isPlaying) return;
+        UnityEditor.EditorApplication.delayCall += ApplyEditorSprite;
     }
+
+    void ApplyEditorSprite()
+    {
+        if (this == null || Application.isPlaying) return;
+        if (body == null)
+        {
+            Transform visualT = transform.Find("Visual");
+            body = visualT != null ? visualT.GetComponent<SpriteRenderer>() : GetComponent<SpriteRenderer>();
+        }
+        if (body == null) return;
+        PixelLibrary.Load();
+        Sprite[] set = PixelLibrary.Clip("walk", "south");
+        if (set.Length == 0 || body.sprite == set[0]) return;
+        body.sprite = set[0];
+        UnityEditor.EditorUtility.SetDirty(body);
+    }
+#endif
 }

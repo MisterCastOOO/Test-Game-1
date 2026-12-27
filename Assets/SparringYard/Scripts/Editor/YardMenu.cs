@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -29,22 +28,19 @@ public static class YardMenu
         visual.transform.SetParent(player.transform, false);
         var body = visual.AddComponent<SpriteRenderer>();
         body.sortingOrder = 2;
-        var walker = player.AddComponent<TopDownWalker>();
-        walker.down = Row("down");
-        walker.left = Row("left");
-        walker.right = Row("right");
-        walker.up = Row("up");
-        body.sprite = walker.down.Length > 0 ? walker.down[0] : null;
-        var swing = player.AddComponent<SwordSwing>();
-        swing.slashFrames = Row("slash");
+        player.AddComponent<TopDownWalker>();
+        PixelLibrary.Load();
+        Sprite[] stand = PixelLibrary.Clip("walk", "south");
+        body.sprite = stand.Length > 0 ? stand[0] : null;
+        player.AddComponent<SwordSwing>();
 
         var dummy = new GameObject("Dummy");
         dummy.transform.position = new Vector3(1.5f, 0.15f, 0f);
         var dummyRenderer = dummy.AddComponent<SpriteRenderer>();
         dummyRenderer.sortingOrder = 1;
-        var practice = dummy.AddComponent<PracticeDummy>();
-        practice.frames = Row("dummy");
-        dummyRenderer.sprite = practice.frames.Length > 0 ? practice.frames[0] : null;
+        dummy.AddComponent<PracticeDummy>();
+        Sprite idle = PixelLibrary.Single("dummy/idle/south");
+        dummyRenderer.sprite = idle;
         dummy.AddComponent<CircleCollider2D>().radius = 0.35f;
 
         Camera cam = Camera.main;
@@ -84,16 +80,5 @@ public static class YardMenu
     {
         return AssetDatabase.LoadAssetAtPath<Sprite>(Art + "/" + name + ".png")
             ?? AssetDatabase.LoadAssetAtPath<Sprite>(Art + "/" + name + ".jpg");
-    }
-
-    static Sprite[] Row(string prefix)
-    {
-        var list = new List<Sprite>();
-        for (int i = 1; i <= 4; i++)
-        {
-            Sprite sprite = Load(prefix + "-" + i);
-            if (sprite != null) list.Add(sprite);
-        }
-        return list.ToArray();
     }
 }
