@@ -118,7 +118,7 @@ public class TopDownWalker : MonoBehaviour
 
     void KeepOffDummy()
     {
-        PracticeDummy dummy = Object.FindAnyObjectByType<PracticeDummy>();
+        PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy == null) return;
         Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
