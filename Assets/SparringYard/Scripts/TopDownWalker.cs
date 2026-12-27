@@ -74,6 +74,7 @@ public class TopDownWalker : MonoBehaviour
             walkT += Time.deltaTime;
             aim = move;
         }
+        KeepOffDummy();
         else if (!swinging && Camera.main != null)
         {
             Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
@@ -112,6 +113,18 @@ public class TopDownWalker : MonoBehaviour
             int frame = moving ? Mathf.FloorToInt(walkT * 10f) % legacy.Length : 0;
             body.sprite = legacy[frame];
         }
+    }
+
+
+    void KeepOffDummy()
+    {
+        PracticeDummy dummy = Object.FindAnyObjectByType<PracticeDummy>();
+        if (dummy == null) return;
+        Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
+        if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
+        float gap = 0.9f;
+        if (away.magnitude < gap)
+            transform.position += (Vector3)(away.normalized * (gap - away.magnitude));
     }
 
     void LateUpdate()
