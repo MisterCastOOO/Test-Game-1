@@ -15,11 +15,13 @@ public class TopDownWalker : MonoBehaviour
     Transform visual;
     SpriteRenderer body;
     float walkT;
+    float idleT;
     Vector2 aim = Vector2.right;
     SwordSwing swing;
     readonly Dictionary<string, Sprite[]> walks = new Dictionary<string, Sprite[]>();
     readonly Dictionary<string, Sprite[]> runs = new Dictionary<string, Sprite[]>();
     readonly Dictionary<string, Sprite[]> attacks = new Dictionary<string, Sprite[]>();
+    readonly Dictionary<string, Sprite[]> idles = new Dictionary<string, Sprite[]>();
 
     static readonly string[] Dirs =
     {
@@ -35,6 +37,7 @@ public class TopDownWalker : MonoBehaviour
         LoadSet("KnightWalk", walks);
         LoadSet("KnightRun", runs);
         LoadSet("KnightAttack", attacks);
+        LoadSet("KnightIdle", idles);
     }
 
     void LoadSet(string folder, Dictionary<string, Sprite[]> into)
@@ -74,11 +77,15 @@ public class TopDownWalker : MonoBehaviour
             walkT += Time.deltaTime;
             aim = move;
         }
-        else if (!swinging && Camera.main != null)
+        else
+        {
+            idleT += Time.deltaTime;
+            if (!swinging && Camera.main != null)
         {
             Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2 toMouse = (Vector2)world - (Vector2)transform.position;
             if (toMouse.sqrMagnitude > 0.01f) aim = toMouse;
+            }
         }
         KeepOffDummy();
 
@@ -92,6 +99,13 @@ public class TopDownWalker : MonoBehaviour
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(swing.Swing01 * atk.Length), 0, atk.Length - 1);
             body.sprite = atk[frame];
+            return;
+        }
+
+        if (!moving && idles.TryGetValue(dir, out Sprite[] idle) && idle.Length > 0)
+        {
+            int frame = Mathf.FloorToInt(idleT * 5f) % idle.Length;
+            body.sprite = idle[frame];
             return;
         }
 
