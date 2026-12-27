@@ -108,6 +108,14 @@ public class TopDownWalker : MonoBehaviour
         }
     }
 
+    void LateUpdate()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        Vector3 p = transform.position;
+        cam.transform.position = new Vector3(p.x, p.y, cam.transform.position.z);
+    }
+
     public Vector2 AimDirection()
     {
         return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.right;
