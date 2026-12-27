@@ -163,30 +163,45 @@ public class TopDownWalker : MonoBehaviour
         SortFeet();
     }
 
-    // South (lower on screen) draws in front. Against the dummy, the boots stay on top of the post.
+    // South draws in front. While he is against the post, his boots are forced in front of the wood.
     void SortFeet()
     {
-        if (body == null || body.sprite == null) return;
-        int knight = Depth(body.bounds.min.y);
+        if (body == null) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
+        bool knightInFront = true;
         if (dummy != null)
         {
-            SpriteRenderer wood = dummy.GetComponent<SpriteRenderer>();
-            if (wood != null && wood.sprite != null)
+            float dist = Vector2.Distance(transform.position, dummy.transform.position);
+            SpriteRenderer wood = null;
+            float dummyFoot = dummy.transform.position.y;
+            foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
             {
-                int back = Depth(wood.bounds.min.y);
-                wood.sortingOrder = back;
-                float dist = Vector2.Distance(transform.position, dummy.transform.position);
-                if (stopGap > 0.0001f && dist <= stopGap + 0.25f)
-                    knight = Mathf.Max(knight, back + 1);
+                if (sr.sprite == null) continue;
+                wood = sr;
+                dummyFoot = sr.bounds.min.y;
+                break;
             }
+            float knightFoot = body.sprite != null ? body.bounds.min.y : transform.position.y;
+            knightInFront = knightFoot <= dummyFoot + 0.2f || (stopGap > 0.0001f && dist <= stopGap + 0.4f);
+            Vector3 dp = dummy.transform.position;
+            dummy.transform.position = new Vector3(dp.x, dp.y, knightInFront ? 0.2f : -0.2f);
+            int woodOrder = knightInFront ? 20 : 80;
+            if (wood != null) Paint(wood, woodOrder);
+            foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
+                Paint(sr, woodOrder);
         }
-        body.sortingOrder = knight;
+        int knightOrder = knightInFront ? 80 : 20;
+        foreach (SpriteRenderer sr in GetComponentsInChildren<SpriteRenderer>())
+            Paint(sr, knightOrder);
+        Vector3 kp = transform.position;
+        transform.position = new Vector3(kp.x, kp.y, knightInFront ? -0.2f : 0.2f);
     }
 
-    static int Depth(float feetY)
+    static void Paint(SpriteRenderer sr, int order)
     {
-        return Mathf.Clamp(20000 - Mathf.RoundToInt(feetY * 100f), 1, 32000);
+        if (sr == null) return;
+        sr.sortingLayerID = 0;
+        sr.sortingOrder = order;
     }
 
     void Update()
