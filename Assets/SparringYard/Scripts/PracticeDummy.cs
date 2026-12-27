@@ -59,7 +59,7 @@ public class PracticeDummy : MonoBehaviour
 
         if (sprite != null) body.sprite = sprite;
         transform.rotation = Quaternion.identity;
-        body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f);
+        body.sortingOrder = Mathf.Clamp(30000 - Mathf.RoundToInt(transform.position.y * 100f), 1, 32767);
 
         if (flash > 0f) flash -= Time.deltaTime;
         body.color = flash > 0f ? new Color(1f, 0.85f, 0.7f) : Color.white;
