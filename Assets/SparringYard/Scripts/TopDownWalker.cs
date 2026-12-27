@@ -84,6 +84,8 @@ public class TopDownWalker : MonoBehaviour
 
         visual.localPosition = Vector3.zero;
         visual.localRotation = Quaternion.identity;
+        // North (higher Y) draws behind. South draws in front.
+        body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f);
 
         string dir = Facing(aim);
         if (swing != null && swing.Swinging && attacks.TryGetValue(dir, out Sprite[] atk) && atk.Length > 0)
