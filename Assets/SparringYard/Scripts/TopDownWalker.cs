@@ -117,7 +117,7 @@ public class TopDownWalker : MonoBehaviour
             if (set != null && set.Length > 0)
             {
                 float fps = running ? 14f : 10f;
-                int frame = moving ? Mathf.FloorToInt(walkT * fps) % set.Length : 0;
+                int frame = moving ? LoopFrame(Mathf.FloorToInt(walkT * fps), set.Length, dir) : 0;
                 body.sprite = set[frame];
                 return;
             }
@@ -131,6 +131,17 @@ public class TopDownWalker : MonoBehaviour
         }
     }
 
+
+
+    int LoopFrame(int tick, int count, string dir)
+    {
+        if (count <= 1) return 0;
+        bool ping = (dir == "north" || dir == "south");
+        if (!ping) return tick % count;
+        int span = count - 1;
+        int m = tick % (span * 2);
+        return m <= span ? m : span * 2 - m;
+    }
 
     void KeepOffDummy()
     {
