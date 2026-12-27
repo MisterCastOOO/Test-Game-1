@@ -2,7 +2,6 @@ using UnityEngine;
 
 public class SwordSwing : MonoBehaviour
 {
-    public Sprite[] slashFrames;
     public float range = 1.2f;
     public int damage = 20;
 
