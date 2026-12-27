@@ -59,7 +59,13 @@ public class TopDownWalker : MonoBehaviour
         Vector2 move = new Vector2(x, y);
         if (move.sqrMagnitude > 1f) move.Normalize();
 
-        bool moving = move.sqrMagnitude > 0.01f;
+        bool attack =
+            Input.GetKeyDown(KeyCode.Space) ||
+            Input.GetKeyDown(KeyCode.J) ||
+            Input.GetMouseButtonDown(0);
+        bool swinging = swing != null && (swing.Swinging || attack);
+
+        bool moving = !swinging && move.sqrMagnitude > 0.01f;
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         float pace = running ? RunSpeed : WalkSpeed;
         if (moving)
@@ -68,7 +74,7 @@ public class TopDownWalker : MonoBehaviour
             walkT += Time.deltaTime;
             aim = move;
         }
-        else if (Camera.main != null)
+        else if (!swinging && Camera.main != null)
         {
             Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2 toMouse = (Vector2)world - (Vector2)transform.position;
