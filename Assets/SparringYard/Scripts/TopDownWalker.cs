@@ -218,7 +218,7 @@ public class TopDownWalker : MonoBehaviour
     static int LoopFrame(int tick, int count, string anim, string dir)
     {
         if (count <= 1) return 0;
-        bool ping = (anim == "run" && dir == "north") || (anim == "walk" && dir == "north");
+        bool ping = anim == "walk" && dir == "north";
         if (!ping) return tick % count;
         int span = count - 1;
         int m = tick % (span * 2);
