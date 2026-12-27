@@ -131,6 +131,11 @@ public class TopDownWalker : MonoBehaviour
     {
         PixelLibrary.Load();
         pixel = PixelLibrary.Ready && body != null;
+        if (visual != null)
+        {
+            visual.localPosition = Vector3.zero;
+            visual.localRotation = Quaternion.identity;
+        }
         tile = YardFit.TileWorld();
         speed = tile * 1.6f;
         if (pixel)
@@ -192,12 +197,6 @@ public class TopDownWalker : MonoBehaviour
         if (attackT > 0f) attackT += Time.deltaTime;
         if (attackT >= 0.48f) attackT = 0f;
 
-        if (visual != null)
-        {
-            float step = moving && attackT <= 0f ? Mathf.Sin(walkT * Mathf.PI * 8f) : 0f;
-            visual.localPosition = new Vector3(step * 0.04f, Mathf.Abs(step) * 0.03f, 0f);
-        }
-
         if (body == null) return;
         if (pixel) ShowPixel(moving, running);
         else ShowOld(moving);
@@ -208,13 +207,27 @@ public class TopDownWalker : MonoBehaviour
         string dir = PixelLibrary.Facing(aim);
         string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
         Sprite[] set = PixelLibrary.Clip(anim, dir);
-        if (set.Length == 0) set = PixelLibrary.Clip("walk", dir);
+        if (set.Length == 0 && anim != "walk") set = PixelLibrary.Clip("walk", dir);
         if (set.Length == 0) return;
-        float fps = anim == "run" ? 14f : anim == "idle" ? 5f : anim == "attack" ? set.Length / 0.48f : 10f;
-        float t = anim == "attack" ? attackT : walkT;
-        int frame = Mathf.Clamp(Mathf.FloorToInt(t * fps), 0, set.Length - 1);
-        if (anim != "attack" && !moving) frame = Mathf.FloorToInt(Time.time * fps) % set.Length;
-        body.sprite = set[frame];
+        if (anim == "attack")
+        {
+            int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
+            body.sprite = set[frame];
+            return;
+        }
+        float fps = anim == "run" ? 14f : anim == "idle" ? 5f : 10f;
+        int tick = Mathf.FloorToInt((anim == "idle" ? Time.time : walkT) * fps);
+        body.sprite = set[LoopFrame(tick, set.Length, anim, dir)];
+    }
+
+    static int LoopFrame(int tick, int count, string anim, string dir)
+    {
+        if (count <= 1) return 0;
+        bool ping = (anim == "run" && (dir == "north" || dir == "south")) || (anim == "walk" && dir == "north");
+        if (!ping) return tick % count;
+        int span = count - 1;
+        int m = tick % (span * 2);
+        return m <= span ? m : span * 2 - m;
     }
 
     void ShowOld(bool moving)
