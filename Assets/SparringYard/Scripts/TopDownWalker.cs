@@ -1,8 +1,69 @@
+using System.Collections.Generic;
 using UnityEngine;
+
+public static class PixelLibrary
+{
+    public static bool Ready;
+    static readonly Dictionary<string, Sprite[]> frames = new Dictionary<string, Sprite[]>();
+    static readonly Dictionary<string, Sprite> singles = new Dictionary<string, Sprite>();
+    static readonly string[] dirs =
+    {
+        "south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"
+    };
+
+    public static void Load()
+    {
+        if (Ready) return;
+        LoadSet("walk", "KnightWalk");
+        LoadSet("run", "KnightRun");
+        LoadSet("idle", "KnightIdle");
+        LoadSet("attack", "KnightAttack");
+        foreach (string d in dirs)
+        {
+            Sprite[] idle = LoadDir("DummyIdle/" + d);
+            singles["dummy/idle/" + d] = idle.Length > 0 ? idle[0] : null;
+            frames["dummy/hit/" + d] = LoadDir("DummyHit/" + d);
+        }
+        Ready = Clip("walk", "south").Length > 0;
+    }
+
+    static void LoadSet(string anim, string folder)
+    {
+        foreach (string d in dirs)
+            frames[anim + "/" + d] = LoadDir(folder + "/" + d);
+    }
+
+    static Sprite[] LoadDir(string folder)
+    {
+        Sprite[] all = Resources.LoadAll<Sprite>(folder);
+        if (all == null || all.Length == 0) return new Sprite[0];
+        System.Array.Sort(all, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+        return all;
+    }
+
+    public static Sprite[] Clip(string anim, string dir)
+    {
+        Sprite[] set;
+        return frames.TryGetValue(anim + "/" + dir, out set) && set != null ? set : new Sprite[0];
+    }
+
+    public static Sprite Single(string key)
+    {
+        Sprite s;
+        return singles.TryGetValue(key, out s) ? s : null;
+    }
+
+    public static string Facing(Vector2 a)
+    {
+        string[] order = { "east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east" };
+        int i = Mathf.RoundToInt(Mathf.Atan2(a.y, a.x) / (Mathf.PI / 4f));
+        i = (i % 8 + 8) % 8;
+        return order[i];
+    }
+}
 
 public static class YardFit
 {
-    // One grass diamond in the ground image. 64px = a 3 foot tile.
     public const float TilePixels = 64f;
 
     public static float TileWorld()
@@ -29,11 +90,10 @@ public static class YardFit
         return TilePixels / ground.sprite.pixelsPerUnit * ground.transform.lossyScale.x;
     }
 
-    // visibleFraction is the opaque part of the sprite canvas (feet to the top of the head).
-    public static void FitHeight(Transform root, Sprite sprite, float visibleFraction)
+    // opaquePixels is the drawn body, feet to head. Two tiles (6 feet) tall.
+    public static void FitPixels(Transform root, float opaquePixels, float pixelsPerUnit)
     {
-        if (sprite == null) return;
-        float visible = sprite.bounds.size.y * visibleFraction;
+        float visible = opaquePixels / Mathf.Max(1f, pixelsPerUnit);
         if (visible < 0.0001f) return;
         float s = (TileWorld() * 2f) / visible;
         root.localScale = new Vector3(s, s, 1f);
@@ -51,20 +111,35 @@ public class TopDownWalker : MonoBehaviour
     Transform visual;
     SpriteRenderer body;
     float walkT;
-    Vector2 aim = Vector2.right;
+    float attackT;
+    Vector2 aim = Vector2.down;
     float tile;
+    bool pixel;
+
+    public bool Attacking { get { return attackT > 0f; } }
 
     void Awake()
     {
         visual = transform.Find("Visual");
-        body = visual.GetComponent<SpriteRenderer>();
+        body = visual != null ? visual.GetComponent<SpriteRenderer>() : GetComponent<SpriteRenderer>();
     }
 
     void Start()
     {
+        PixelLibrary.Load();
+        pixel = PixelLibrary.Ready && body != null;
         tile = YardFit.TileWorld();
-        if (body.sprite != null) YardFit.FitHeight(transform, body.sprite, 0.84f);
         speed = tile * 1.6f;
+        if (pixel)
+        {
+            Sprite stand = PixelLibrary.Clip("walk", "south")[0];
+            body.sprite = stand;
+            YardFit.FitPixels(transform, 47f, stand.pixelsPerUnit);
+        }
+        else if (body != null && body.sprite != null)
+        {
+            YardFit.FitPixels(transform, body.sprite.rect.height * 0.84f, body.sprite.pixelsPerUnit);
+        }
     }
 
     void LateUpdate()
@@ -72,53 +147,84 @@ public class TopDownWalker : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
         cam.orthographic = true;
-        cam.orthographicSize = tile * 8f;
+        cam.orthographicSize = tile * 3f;
         Vector3 p = transform.position;
         cam.transform.position = new Vector3(p.x, p.y, -10f);
     }
 
     void Update()
     {
+        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
+        if (attackPressed && attackT <= 0f) attackT = 0.001f;
+
         float x = 0f;
         float y = 0f;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+        if (attackT <= 0f)
+        {
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+        }
 
         Vector2 move = new Vector2(x, y);
         if (move.sqrMagnitude > 1f) move.Normalize();
-
         bool moving = move.sqrMagnitude > 0.01f;
+        bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+
         if (moving)
         {
-            transform.position += (Vector3)(move * speed * Time.deltaTime);
+            float pace = running ? speed * 1.8f : speed;
+            transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
         }
-        else if (Camera.main != null)
+        else if (Camera.main != null && attackT <= 0f)
         {
             Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2 toMouse = (Vector2)world - (Vector2)transform.position;
             if (toMouse.sqrMagnitude > 0.01f) aim = toMouse;
         }
 
-        float step = moving ? Mathf.Sin(walkT * Mathf.PI * 8f) : 0f;
-        float bodyH = body.sprite != null ? body.sprite.bounds.size.y : 1f;
-        visual.localPosition = new Vector3(step * bodyH * 0.04f, Mathf.Abs(step) * bodyH * 0.03f, 0f);
-        visual.localRotation = Quaternion.Euler(0f, 0f, step * 4f);
+        if (attackT > 0f) attackT += Time.deltaTime;
+        if (attackT >= 0.48f) attackT = 0f;
 
-        Sprite[] set = Pick(aim);
-        if (set != null && set.Length > 0)
+        if (visual != null)
         {
-            int frame = moving ? Mathf.FloorToInt(walkT * 9f) % set.Length : 0;
-            body.sprite = set[frame];
+            float step = moving && attackT <= 0f ? Mathf.Sin(walkT * Mathf.PI * 8f) : 0f;
+            visual.localPosition = new Vector3(step * 0.04f, Mathf.Abs(step) * 0.03f, 0f);
         }
+
+        if (body == null) return;
+        if (pixel) ShowPixel(moving, running);
+        else ShowOld(moving);
+    }
+
+    void ShowPixel(bool moving, bool running)
+    {
+        string dir = PixelLibrary.Facing(aim);
+        string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
+        Sprite[] set = PixelLibrary.Clip(anim, dir);
+        if (set.Length == 0) set = PixelLibrary.Clip("walk", dir);
+        if (set.Length == 0) return;
+        float fps = anim == "run" ? 14f : anim == "idle" ? 5f : anim == "attack" ? set.Length / 0.48f : 10f;
+        float t = anim == "attack" ? attackT : walkT;
+        int frame = Mathf.Clamp(Mathf.FloorToInt(t * fps), 0, set.Length - 1);
+        if (anim != "attack" && !moving) frame = Mathf.FloorToInt(Time.time * fps) % set.Length;
+        body.sprite = set[frame];
+    }
+
+    void ShowOld(bool moving)
+    {
+        Sprite[] set = Pick(aim);
+        if (set == null || set.Length == 0) return;
+        int frame = moving ? Mathf.FloorToInt(walkT * 9f) % set.Length : 0;
+        body.sprite = set[frame];
     }
 
     public Vector2 AimDirection()
     {
-        return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.right;
+        return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.down;
     }
 
     Sprite[] Pick(Vector2 a)
