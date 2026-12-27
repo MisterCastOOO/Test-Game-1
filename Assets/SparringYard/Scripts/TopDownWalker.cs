@@ -113,6 +113,7 @@ public class TopDownWalker : MonoBehaviour
     float attackT;
     Vector2 aim = Vector2.down;
     float tile;
+    float stopGap;
     bool pixel;
 
     public bool Attacking { get { return attackT > 0f; } }
@@ -134,6 +135,9 @@ public class TopDownWalker : MonoBehaviour
         }
         tile = YardFit.TileWorld();
         speed = tile * 1.6f;
+        // 0.55 is the old stop. Lock it to the knight's body, not the current frame.
+        // Idle is 80px and the swing is 100px, so using the live sprite shoved him backward.
+        stopGap = 0.55f * (2f * tile * 64f / 47f);
         if (pixel)
         {
             Sprite stand = PixelLibrary.Clip("walk", "south")[0];
@@ -226,23 +230,15 @@ public class TopDownWalker : MonoBehaviour
         YardFit.FitPixels(transform, body.transform, 47f, body.sprite.pixelsPerUnit);
     }
 
-    // 0.55 is the old stop, from when the knight was about 1 unit tall.
-    // The sprite is scaled up to 6 feet now, so the gap scales with it.
     void KeepOffDummy()
     {
+        if (stopGap <= 0.0001f) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy == null) return;
         Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
-        float gap = 0.55f;
-        if (body != null && body.sprite != null)
-        {
-            float now = body.sprite.rect.height / Mathf.Max(1f, body.sprite.pixelsPerUnit) * Mathf.Abs(transform.lossyScale.x);
-            float then = 68f / 64f;
-            if (now > 0.01f) gap *= now / then;
-        }
-        if (away.magnitude < gap)
-            transform.position += (Vector3)(away.normalized * (gap - away.magnitude));
+        if (away.magnitude < stopGap)
+            transform.position += (Vector3)(away.normalized * (stopGap - away.magnitude));
     }
 
     static int LoopFrame(int tick, int count, string anim, string dir)
