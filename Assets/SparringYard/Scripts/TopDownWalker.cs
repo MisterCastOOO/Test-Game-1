@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class TopDownWalker : MonoBehaviour
@@ -6,17 +7,38 @@ public class TopDownWalker : MonoBehaviour
     public Sprite[] left;
     public Sprite[] right;
     public Sprite[] up;
-    public float speed = 0.8f;
+    public float speed = 0.9f;
+    public float runSpeed = 1.75f;
 
     Transform visual;
     SpriteRenderer body;
     float walkT;
     Vector2 aim = Vector2.right;
+    readonly Dictionary<string, Sprite[]> walks = new Dictionary<string, Sprite[]>();
+    readonly Dictionary<string, Sprite[]> runs = new Dictionary<string, Sprite[]>();
+
+    static readonly string[] Dirs =
+    {
+        "east", "north-east", "north", "north-west",
+        "west", "south-west", "south", "south-east"
+    };
 
     void Awake()
     {
         visual = transform.Find("Visual");
         body = visual.GetComponent<SpriteRenderer>();
+        LoadSet("KnightWalk", walks);
+        LoadSet("KnightRun", runs);
+    }
+
+    void LoadSet(string folder, Dictionary<string, Sprite[]> into)
+    {
+        foreach (string dir in Dirs)
+        {
+            Sprite[] frames = Resources.LoadAll<Sprite>(folder + "/" + dir);
+            System.Array.Sort(frames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            if (frames.Length > 0) into[dir] = frames;
+        }
     }
 
     void Update()
@@ -32,9 +54,11 @@ public class TopDownWalker : MonoBehaviour
         if (move.sqrMagnitude > 1f) move.Normalize();
 
         bool moving = move.sqrMagnitude > 0.01f;
+        bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        float pace = running ? runSpeed : speed;
         if (moving)
         {
-            transform.position += (Vector3)(move * speed * Time.deltaTime);
+            transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
         }
@@ -48,18 +72,39 @@ public class TopDownWalker : MonoBehaviour
         visual.localPosition = Vector3.zero;
         visual.localRotation = Quaternion.identity;
 
-        Sprite[] set = Pick(aim);
-        if (set != null && set.Length > 0)
+        Dictionary<string, Sprite[]> bank = running && runs.Count > 0 ? runs : walks;
+        if (bank.Count > 0)
         {
-            // Four frames, two steps. 8 frames a second keeps the feet with this speed.
-            int frame = moving ? Mathf.FloorToInt(walkT * 8f) % set.Length : 0;
-            body.sprite = set[frame];
+            string dir = Facing(aim);
+            if (!bank.TryGetValue(dir, out Sprite[] set) || set.Length == 0)
+                walks.TryGetValue(dir, out set);
+            if (set != null && set.Length > 0)
+            {
+                float fps = running ? 14f : 10f;
+                int frame = moving ? Mathf.FloorToInt(walkT * fps) % set.Length : 0;
+                body.sprite = set[frame];
+                return;
+            }
+        }
+
+        Sprite[] legacy = Pick(aim);
+        if (legacy != null && legacy.Length > 0)
+        {
+            int frame = moving ? Mathf.FloorToInt(walkT * 10f) % legacy.Length : 0;
+            body.sprite = legacy[frame];
         }
     }
 
     public Vector2 AimDirection()
     {
         return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.right;
+    }
+
+    string Facing(Vector2 a)
+    {
+        int i = Mathf.RoundToInt(Mathf.Atan2(a.y, a.x) / (Mathf.PI / 4f));
+        i = ((i % 8) + 8) % 8;
+        return Dirs[i];
     }
 
     Sprite[] Pick(Vector2 a)
