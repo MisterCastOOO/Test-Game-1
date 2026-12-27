@@ -153,11 +153,40 @@ public class TopDownWalker : MonoBehaviour
     void LateUpdate()
     {
         Camera cam = Camera.main;
-        if (cam == null) return;
-        cam.orthographic = true;
-        cam.orthographicSize = tile * 5.5f;
-        Vector3 p = transform.position;
-        cam.transform.position = new Vector3(p.x, p.y, -10f);
+        if (cam != null)
+        {
+            cam.orthographic = true;
+            cam.orthographicSize = tile * 5.5f;
+            Vector3 p = transform.position;
+            cam.transform.position = new Vector3(p.x, p.y, -10f);
+        }
+        SortFeet();
+    }
+
+    // South (lower on screen) draws in front. Against the dummy, the boots stay on top of the post.
+    void SortFeet()
+    {
+        if (body == null || body.sprite == null) return;
+        int knight = Depth(body.bounds.min.y);
+        PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
+        if (dummy != null)
+        {
+            SpriteRenderer wood = dummy.GetComponent<SpriteRenderer>();
+            if (wood != null && wood.sprite != null)
+            {
+                int back = Depth(wood.bounds.min.y);
+                wood.sortingOrder = back;
+                float dist = Vector2.Distance(transform.position, dummy.transform.position);
+                if (stopGap > 0.0001f && dist <= stopGap + 0.25f)
+                    knight = Mathf.Max(knight, back + 1);
+            }
+        }
+        body.sortingOrder = knight;
+    }
+
+    static int Depth(float feetY)
+    {
+        return Mathf.Clamp(20000 - Mathf.RoundToInt(feetY * 100f), 1, 32000);
     }
 
     void Update()
