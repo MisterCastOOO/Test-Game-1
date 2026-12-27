@@ -157,44 +157,42 @@ public class TopDownWalker : MonoBehaviour
         {
             cam.orthographic = true;
             cam.orthographicSize = tile * 5.5f;
+            cam.transparencySortMode = TransparencySortMode.CustomAxis;
+            cam.transparencySortAxis = new Vector3(0f, 0f, 1f);
             Vector3 p = transform.position;
             cam.transform.position = new Vector3(p.x, p.y, -10f);
         }
         SortFeet();
     }
 
-    // South draws in front. While he is against the post, his boots are forced in front of the wood.
+    // The 2D renderer was sorting by height on screen, so the post always covered the boots.
+    // Overlap pulls the knight toward the camera instead.
     void SortFeet()
     {
         if (body == null) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
-        bool knightInFront = true;
+        bool cover = true;
         if (dummy != null)
         {
-            float dist = Vector2.Distance(transform.position, dummy.transform.position);
-            SpriteRenderer wood = null;
+            bool overlap = false;
             float dummyFoot = dummy.transform.position.y;
             foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
             {
                 if (sr.sprite == null) continue;
-                wood = sr;
-                dummyFoot = sr.bounds.min.y;
-                break;
+                dummyFoot = Mathf.Min(dummyFoot, sr.bounds.min.y);
+                if (body.sprite != null && body.bounds.Intersects(sr.bounds)) overlap = true;
             }
             float knightFoot = body.sprite != null ? body.bounds.min.y : transform.position.y;
-            knightInFront = knightFoot <= dummyFoot + 0.2f || (stopGap > 0.0001f && dist <= stopGap + 0.4f);
+            cover = overlap || knightFoot <= dummyFoot + 0.05f;
             Vector3 dp = dummy.transform.position;
-            dummy.transform.position = new Vector3(dp.x, dp.y, knightInFront ? 0.2f : -0.2f);
-            int woodOrder = knightInFront ? 20 : 80;
-            if (wood != null) Paint(wood, woodOrder);
+            dummy.transform.position = new Vector3(dp.x, dp.y, cover ? 0.5f : -0.5f);
             foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
-                Paint(sr, woodOrder);
+                Paint(sr, cover ? 0 : 100);
         }
-        int knightOrder = knightInFront ? 80 : 20;
         foreach (SpriteRenderer sr in GetComponentsInChildren<SpriteRenderer>())
-            Paint(sr, knightOrder);
+            Paint(sr, cover ? 100 : 0);
         Vector3 kp = transform.position;
-        transform.position = new Vector3(kp.x, kp.y, knightInFront ? -0.2f : 0.2f);
+        transform.position = new Vector3(kp.x, kp.y, cover ? -0.5f : 0.5f);
     }
 
     static void Paint(SpriteRenderer sr, int order)
