@@ -16,8 +16,10 @@ public class TopDownWalker : MonoBehaviour
     SpriteRenderer body;
     float walkT;
     Vector2 aim = Vector2.right;
+    SwordSwing swing;
     readonly Dictionary<string, Sprite[]> walks = new Dictionary<string, Sprite[]>();
     readonly Dictionary<string, Sprite[]> runs = new Dictionary<string, Sprite[]>();
+    readonly Dictionary<string, Sprite[]> attacks = new Dictionary<string, Sprite[]>();
 
     static readonly string[] Dirs =
     {
@@ -29,8 +31,10 @@ public class TopDownWalker : MonoBehaviour
     {
         visual = transform.Find("Visual");
         body = visual.GetComponent<SpriteRenderer>();
+        swing = GetComponent<SwordSwing>();
         LoadSet("KnightWalk", walks);
         LoadSet("KnightRun", runs);
+        LoadSet("KnightAttack", attacks);
     }
 
     void LoadSet(string folder, Dictionary<string, Sprite[]> into)
@@ -74,10 +78,17 @@ public class TopDownWalker : MonoBehaviour
         visual.localPosition = Vector3.zero;
         visual.localRotation = Quaternion.identity;
 
+        string dir = Facing(aim);
+        if (swing != null && swing.Swinging && attacks.TryGetValue(dir, out Sprite[] atk) && atk.Length > 0)
+        {
+            int frame = Mathf.Clamp(Mathf.FloorToInt(swing.Swing01 * atk.Length), 0, atk.Length - 1);
+            body.sprite = atk[frame];
+            return;
+        }
+
         Dictionary<string, Sprite[]> bank = running && runs.Count > 0 ? runs : walks;
         if (bank.Count > 0)
         {
-            string dir = Facing(aim);
             if (!bank.TryGetValue(dir, out Sprite[] set) || set.Length == 0)
                 walks.TryGetValue(dir, out set);
             if (set != null && set.Length > 0)

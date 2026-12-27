@@ -12,6 +12,9 @@ public class SwordSwing : MonoBehaviour
     float cooldown;
     bool hitThis;
 
+    public bool Swinging => swingT > 0f;
+    public float Swing01 => Mathf.Clamp01(swingT / 0.4f);
+
     void Awake()
     {
         walker = GetComponent<TopDownWalker>();
@@ -33,23 +36,10 @@ public class SwordSwing : MonoBehaviour
             hitThis = false;
         }
 
-        if (swingT <= 0f)
-        {
-            slash.enabled = false;
-            return;
-        }
+        if (swingT <= 0f) return;
 
         swingT += Time.deltaTime;
         Vector2 aim = walker.AimDirection();
-        float ang = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
-        slash.enabled = true;
-        slash.transform.localPosition = (Vector3)(aim * 0.45f) + Vector3.up * 0.2f;
-        slash.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-        if (slashFrames != null && slashFrames.Length > 0)
-        {
-            int i = Mathf.Clamp(Mathf.FloorToInt(swingT / 0.4f * slashFrames.Length), 0, slashFrames.Length - 1);
-            slash.sprite = slashFrames[i];
-        }
 
         if (!hitThis && swingT > 0.08f && swingT < 0.24f)
         {
@@ -65,10 +55,6 @@ public class SwordSwing : MonoBehaviour
             }
         }
 
-        if (swingT >= 0.4f)
-        {
-            swingT = 0f;
-            slash.enabled = false;
-        }
+        if (swingT >= 0.4f) swingT = 0f;
     }
 }
