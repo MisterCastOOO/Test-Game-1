@@ -7,8 +7,10 @@ public class TopDownWalker : MonoBehaviour
     public Sprite[] left;
     public Sprite[] right;
     public Sprite[] up;
-    public float speed = 0.9f;
-    public float runSpeed = 1.75f;
+
+    // Not on the inspector. Unity was keeping the old fast number for the walk.
+    const float WalkSpeed = 1.15f;
+    const float RunSpeed = 3.6f;
 
     Transform visual;
     SpriteRenderer body;
@@ -55,7 +57,7 @@ public class TopDownWalker : MonoBehaviour
 
         bool moving = move.sqrMagnitude > 0.01f;
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-        float pace = running ? runSpeed : speed;
+        float pace = running ? RunSpeed : WalkSpeed;
         if (moving)
         {
             transform.position += (Vector3)(move * pace * Time.deltaTime);
