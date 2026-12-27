@@ -124,7 +124,7 @@ public class TopDownWalker : MonoBehaviour
         if (dummy == null) return;
         Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
-        float gap = 0.9f;
+        float gap = 0.55f;
         if (away.magnitude < gap)
             transform.position += (Vector3)(away.normalized * (gap - away.magnitude));
     }
