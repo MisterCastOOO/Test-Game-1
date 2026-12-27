@@ -6,7 +6,7 @@ public class TopDownWalker : MonoBehaviour
     public Sprite[] left;
     public Sprite[] right;
     public Sprite[] up;
-    public float speed = 3.6f;
+    public float speed = 0.8f;
 
     Transform visual;
     SpriteRenderer body;
@@ -51,7 +51,8 @@ public class TopDownWalker : MonoBehaviour
         Sprite[] set = Pick(aim);
         if (set != null && set.Length > 0)
         {
-            int frame = moving ? Mathf.FloorToInt(walkT * 6f) % set.Length : 0;
+            // Four frames, two steps. 8 frames a second keeps the feet with this speed.
+            int frame = moving ? Mathf.FloorToInt(walkT * 8f) % set.Length : 0;
             body.sprite = set[frame];
         }
     }
