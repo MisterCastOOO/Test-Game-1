@@ -26,11 +26,11 @@ public class PracticeDummy : MonoBehaviour
         if (pixel && body != null)
         {
             body.sprite = PixelLibrary.Single("dummy/idle/south");
-            YardFit.FitPixels(transform, 42f, body.sprite.pixelsPerUnit);
+            YardFit.FitPixels(transform, body.transform, 42f, body.sprite.pixelsPerUnit);
         }
         else if (body != null && body.sprite != null)
         {
-            YardFit.FitPixels(transform, body.sprite.rect.height * 0.84f, body.sprite.pixelsPerUnit);
+            YardFit.FitPixels(transform, body.transform, body.sprite.rect.height * 0.84f, body.sprite.pixelsPerUnit);
         }
         var col = GetComponent<CircleCollider2D>();
         if (col != null)
@@ -94,10 +94,7 @@ public class PracticeDummy : MonoBehaviour
 
     public void Hit(int amount)
     {
-        if (down > 0f) return;
-        hp = Mathf.Max(0, hp - amount);
         flash = 0.12f;
         hitT = 0.001f;
-        if (hp <= 0) down = 1.8f;
     }
 }

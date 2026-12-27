@@ -91,11 +91,14 @@ public static class YardFit
     }
 
     // opaquePixels is the drawn body, feet to head. Two tiles (6 feet) tall.
-    public static void FitPixels(Transform root, float opaquePixels, float pixelsPerUnit)
+    public static void FitPixels(Transform root, Transform graphic, float opaquePixels, float pixelsPerUnit)
     {
         float visible = opaquePixels / Mathf.Max(1f, pixelsPerUnit);
         if (visible < 0.0001f) return;
-        float s = (TileWorld() * 2f) / visible;
+        float extra = 1f;
+        if (graphic != null && graphic != root) extra *= Mathf.Abs(graphic.localScale.x);
+        if (root.parent != null) extra *= Mathf.Abs(root.parent.lossyScale.x);
+        float s = (TileWorld() * 2f) / visible / Mathf.Max(0.0001f, extra);
         root.localScale = new Vector3(s, s, 1f);
     }
 }
@@ -134,11 +137,11 @@ public class TopDownWalker : MonoBehaviour
         {
             Sprite stand = PixelLibrary.Clip("walk", "south")[0];
             body.sprite = stand;
-            YardFit.FitPixels(transform, 47f, stand.pixelsPerUnit);
+            YardFit.FitPixels(transform, body.transform, 47f, stand.pixelsPerUnit);
         }
         else if (body != null && body.sprite != null)
         {
-            YardFit.FitPixels(transform, body.sprite.rect.height * 0.84f, body.sprite.pixelsPerUnit);
+            YardFit.FitPixels(transform, body.transform, body.sprite.rect.height * 0.84f, body.sprite.pixelsPerUnit);
         }
     }
 
@@ -147,7 +150,7 @@ public class TopDownWalker : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
         cam.orthographic = true;
-        cam.orthographicSize = tile * 3f;
+        cam.orthographicSize = tile * 5.5f;
         Vector3 p = transform.position;
         cam.transform.position = new Vector3(p.x, p.y, -10f);
     }
