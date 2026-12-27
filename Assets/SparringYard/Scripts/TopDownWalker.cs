@@ -208,11 +208,20 @@ public class TopDownWalker : MonoBehaviour
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
             body.sprite = set[frame];
+            MatchFrameSize();
             return;
         }
         float fps = anim == "run" ? 14f : anim == "idle" ? 5f : 10f;
         int tick = Mathf.FloorToInt((anim == "idle" ? Time.time : walkT) * fps);
         body.sprite = set[LoopFrame(tick, set.Length, anim, dir)];
+        MatchFrameSize();
+    }
+
+    // Keep every frame the same on-screen height even if Unity imported it at a different pixels-per-unit.
+    void MatchFrameSize()
+    {
+        if (body == null || body.sprite == null || tile <= 0.0001f) return;
+        YardFit.FitPixels(transform, body.transform, 47f, body.sprite.pixelsPerUnit);
     }
 
     static int LoopFrame(int tick, int count, string anim, string dir)
