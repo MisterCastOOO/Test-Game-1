@@ -45,15 +45,13 @@ public class TopDownWalker : MonoBehaviour
             if (toMouse.sqrMagnitude > 0.01f) aim = toMouse;
         }
 
-        float step = moving ? Mathf.Sin(walkT * Mathf.PI * 8f) : 0f;
-        float bob = moving ? Mathf.Abs(step) * 0.18f : 0f;
-        visual.localPosition = new Vector3(step * 0.08f, bob, 0f);
-        visual.localRotation = Quaternion.Euler(0f, 0f, step * 6f);
+        visual.localPosition = Vector3.zero;
+        visual.localRotation = Quaternion.identity;
 
         Sprite[] set = Pick(aim);
         if (set != null && set.Length > 0)
         {
-            int frame = moving ? Mathf.FloorToInt(walkT * 9f) % set.Length : 0;
+            int frame = moving ? Mathf.FloorToInt(walkT * 6f) % set.Length : 0;
             body.sprite = set[frame];
         }
     }
