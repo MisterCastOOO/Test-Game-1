@@ -74,13 +74,13 @@ public class TopDownWalker : MonoBehaviour
             walkT += Time.deltaTime;
             aim = move;
         }
-        KeepOffDummy();
         else if (!swinging && Camera.main != null)
         {
             Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2 toMouse = (Vector2)world - (Vector2)transform.position;
             if (toMouse.sqrMagnitude > 0.01f) aim = toMouse;
         }
+        KeepOffDummy();
 
         visual.localPosition = Vector3.zero;
         visual.localRotation = Quaternion.identity;
