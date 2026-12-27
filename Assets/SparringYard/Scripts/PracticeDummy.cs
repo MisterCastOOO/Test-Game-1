@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 public class PracticeDummy : MonoBehaviour
@@ -8,78 +7,60 @@ public class PracticeDummy : MonoBehaviour
 
     SpriteRenderer body;
     float flash;
-    float hitT;
-    string face = "south";
-    TopDownWalker player;
-    readonly Dictionary<string, Sprite> idle = new Dictionary<string, Sprite>();
-    readonly Dictionary<string, Sprite[]> hits = new Dictionary<string, Sprite[]>();
-
-    static readonly string[] Dirs =
-    {
-        "east", "north-east", "north", "north-west",
-        "west", "south-west", "south", "south-east"
-    };
+    float down;
+    int maxHp;
 
     void Awake()
     {
         body = GetComponent<SpriteRenderer>();
-        player = FindObjectOfType<TopDownWalker>();
-        foreach (string dir in Dirs)
+        maxHp = hp;
+    }
+
+    void Start()
+    {
+        if (body.sprite != null) YardFit.FitHeight(transform, body.sprite, 0.84f);
+        var col = GetComponent<CircleCollider2D>();
+        if (col != null)
         {
-            Sprite[] stand = Resources.LoadAll<Sprite>("DummyIdle/" + dir);
-            if (stand.Length > 0) idle[dir] = stand[0];
-            Sprite[] hit = Resources.LoadAll<Sprite>("DummyHit/" + dir);
-            System.Array.Sort(hit, (a, b) => string.CompareOrdinal(a.name, b.name));
-            if (hit.Length > 0) hits[dir] = hit;
+            float tile = YardFit.TileWorld();
+            col.radius = (tile * 0.42f) / Mathf.Max(0.001f, transform.localScale.x);
         }
     }
 
     void Update()
     {
-        if (player == null) player = FindObjectOfType<TopDownWalker>();
-        if (player != null && hitT <= 0f)
+        if (frames != null && frames.Length > 0 && down <= 0f)
+            body.sprite = frames[Mathf.FloorToInt(Time.time * 3f) % frames.Length];
+
+        if (flash > 0f)
         {
-            Vector2 to = (Vector2)player.transform.position - (Vector2)transform.position;
-            if (to.sqrMagnitude > 0.01f) face = Facing(to);
+            flash -= Time.deltaTime;
+            body.color = Color.white;
+        }
+        else
+        {
+            body.color = Color.white;
         }
 
-        Sprite sprite = null;
-        if (hitT > 0f && hits.TryGetValue(face, out Sprite[] set) && set.Length > 0)
+        if (down > 0f)
         {
-            if (hitT > 0f)
+            down -= Time.deltaTime;
+            transform.rotation = Quaternion.Euler(0f, 0f, 40f);
+            if (down <= 0f)
             {
-                hitT += Time.deltaTime;
-                int i = Mathf.Clamp(Mathf.FloorToInt(hitT / 0.62f * set.Length), 0, set.Length - 1);
-                sprite = set[i];
-                if (hitT >= 0.62f) hitT = 0f;
+                hp = maxHp;
+                transform.rotation = Quaternion.identity;
             }
         }
-        else if (idle.TryGetValue(face, out Sprite stand)) sprite = stand;
-        else if (frames != null && frames.Length > 0) sprite = frames[0];
 
-        if (sprite != null) body.sprite = sprite;
-        transform.rotation = Quaternion.identity;
-        body.sortingOrder = Mathf.Clamp(30000 - Mathf.RoundToInt(transform.position.y * 100f), 1, 32767);
-
-        if (flash > 0f) flash -= Time.deltaTime;
-        body.color = flash > 0f ? new Color(1f, 0.85f, 0.7f) : Color.white;
+        if (flash > 0f) body.color = new Color(1f, 0.85f, 0.7f);
     }
 
     public void Hit(int amount)
     {
+        if (down > 0f) return;
+        hp = Mathf.Max(0, hp - amount);
         flash = 0.12f;
-        hitT = 0.001f;
-        if (player != null)
-        {
-            Vector2 to = (Vector2)player.transform.position - (Vector2)transform.position;
-            if (to.sqrMagnitude > 0.01f) face = Facing(to);
-        }
-    }
-
-    string Facing(Vector2 a)
-    {
-        int i = Mathf.RoundToInt(Mathf.Atan2(a.y, a.x) / (Mathf.PI / 4f));
-        i = ((i % 8) + 8) % 8;
-        return Dirs[i];
+        if (hp <= 0) down = 1.8f;
     }
 }
