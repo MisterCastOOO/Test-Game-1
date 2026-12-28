@@ -107,7 +107,7 @@ public class TopDownWalker : MonoBehaviour
 {
     public float speed = 3.6f;
     public int maxHealth = 100;
-    public int Health { get; private set; }
+    public int Health { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
 
     Transform visual;

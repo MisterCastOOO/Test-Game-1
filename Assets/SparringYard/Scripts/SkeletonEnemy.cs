@@ -127,6 +127,11 @@ public class SkeletonEnemy : MonoBehaviour
         Show(anim, facing, FrameIndex());
         FixCollider();
         PlaceBar();
+    }
+
+    void LateUpdate()
+    {
+        // Feet lower on the screen draw in front. Dead bodies keep using the same rule.
         SortAgainstPlayer();
     }
 
