@@ -132,7 +132,6 @@ public class SkeletonEnemy : MonoBehaviour
 
     void LateUpdate()
     {
-        // Living skeletons sort by their feet. A corpse stays on the grass, under the knight.
         SortAgainstPlayer();
     }
 
@@ -229,7 +228,6 @@ public class SkeletonEnemy : MonoBehaviour
     void SortAgainstPlayer()
     {
         if (body == null) return;
-        // Dead bones stay on the grass, under the living sprites.
         if (!Alive)
         {
             Vector3 dead = transform.position;
@@ -238,35 +236,37 @@ public class SkeletonEnemy : MonoBehaviour
             return;
         }
         if (body.sprite == null || player == null) return;
-        // Attack frames are on a taller canvas than idle. Sorting by the sprite
-        // bounds made the west swing jump in front of the dummy. Use the body origin.
-        float mine = transform.position.y;
-        float playerY = player.transform.position.y;
-        bool frontOfPlayer = mine <= playerY + 0.02f;
-        int order = frontOfPlayer ? 160 : -2;
+        float foot = transform.position.y - tile;
+        int order = YardFit.FootOrder(foot);
 
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy != null)
         {
-            float dummyY = dummy.transform.position.y;
-            bool overlap = false;
+            float dummyFoot = dummy.transform.position.y;
             foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
             {
-                if (sr.sprite == null || body.sprite == null) continue;
-                if (body.bounds.Intersects(sr.bounds)) overlap = true;
+                if (sr.sprite == null) continue;
+                dummyFoot = Mathf.Min(dummyFoot, sr.bounds.min.y);
             }
-            bool playerCovers = playerY <= dummyY + 0.05f;
-            int dummyOrder = playerCovers ? 0 : 100;
-            bool frontOfDummy = mine < dummyY - tile * 0.15f;
-            if ((overlap && !frontOfDummy) || (!frontOfDummy && order >= dummyOrder))
-                order = dummyOrder - 2;
-            else if (frontOfDummy && order <= dummyOrder)
-                order = dummyOrder + 2;
+            int dummyOrder = YardFit.FootOrder(dummyFoot);
+            bool frontOfDummy = foot < dummyFoot - tile * 0.08f;
+            if (!frontOfDummy) order = Mathf.Min(order, dummyOrder - 2);
+            else order = Mathf.Max(order, dummyOrder + 2);
         }
 
         Vector3 p = transform.position;
-        transform.position = new Vector3(p.x, p.y, frontOfPlayer ? -0.5f : 0.5f);
+        transform.position = new Vector3(p.x, p.y, 0f);
         body.sortingOrder = order;
+        if (barBack != null)
+        {
+            SpriteRenderer back = barBack.GetComponent<SpriteRenderer>();
+            if (back != null) back.sortingOrder = order + 1;
+        }
+        if (barFill != null)
+        {
+            SpriteRenderer fill = barFill.GetComponent<SpriteRenderer>();
+            if (fill != null) fill.sortingOrder = order + 2;
+        }
     }
 
     void KeepOffDummy()

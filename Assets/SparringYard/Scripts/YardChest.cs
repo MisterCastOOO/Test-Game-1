@@ -107,8 +107,11 @@ public class YardChest : MonoBehaviour
         float mine = body.sprite != null ? body.bounds.min.y : transform.position.y;
         SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
         float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
-        bool inFront = mine <= other;
-        body.sortingOrder = inFront ? 120 : -8;
+        int order = YardFit.FootOrder(mine);
+        int playerOrder = YardFit.FootOrder(other);
+        if (mine <= other) order = Mathf.Max(order, playerOrder + 2);
+        else order = Mathf.Min(order, playerOrder - 2);
+        body.sortingOrder = order;
     }
 
     bool Near()
