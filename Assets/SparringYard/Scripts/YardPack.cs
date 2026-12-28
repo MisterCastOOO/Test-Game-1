@@ -373,8 +373,7 @@ public class YardPack : MonoBehaviour
         if (def.kind == "potion")
         {
             TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-            if (player == null || !player.Alive) return;
-            player.Heal(def.heal);
+            if (player == null || !player.Heal(def.heal)) return;
             slot.count--;
             if (slot.count <= 0) Set(area, index, null);
             Refresh();
