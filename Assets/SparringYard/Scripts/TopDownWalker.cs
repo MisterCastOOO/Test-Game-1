@@ -15,10 +15,10 @@ public static class PixelLibrary
     public static void Load()
     {
         if (Ready) return;
-        LoadSet("walk", "KnightWalk");
-        LoadSet("run", "KnightRun");
-        LoadSet("idle", "KnightIdle");
-        LoadSet("attack", "KnightAttack");
+        LoadSet("walk", "ManWalk");
+        LoadSet("run", "ManRun");
+        LoadSet("idle", "ManIdle");
+        LoadSet("attack", "ManAttack");
         foreach (string d in dirs)
         {
             Sprite[] idle = LoadDir("DummyIdle/" + d);
@@ -111,6 +111,8 @@ public class TopDownWalker : MonoBehaviour
     public int Health { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
 
+    const float BodyPixels = 62f;
+
     Transform visual;
     SpriteRenderer body;
     float walkT;
@@ -141,14 +143,13 @@ public class TopDownWalker : MonoBehaviour
         }
         tile = YardFit.TileWorld();
         speed = tile * 1.6f;
-        // 0.55 is the old stop. Lock it to the knight's body, not the current frame.
-        // Idle is 80px and the swing is 100px, so using the live sprite shoved him backward.
+        // 0.55 is the old dummy stop, in world units. The sprite fit does not change it.
         stopGap = 0.55f * (2f * tile * 64f / 47f);
         if (pixel)
         {
             Sprite stand = PixelLibrary.Clip("walk", "south")[0];
             body.sprite = stand;
-            YardFit.FitPixels(transform, body.transform, 47f, stand.pixelsPerUnit);
+            YardFit.FitPixels(transform, body.transform, BodyPixels, stand.pixelsPerUnit);
         }
         else if (body != null && body.sprite != null)
         {
@@ -279,15 +280,11 @@ public class TopDownWalker : MonoBehaviour
         if (anim == "attack")
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
-            // North and north-west were generated backward.
-            // West and south-west were replaced and play from the first frame.
-            if (dir == "north" || dir == "north-west")
-                frame = set.Length - 1 - frame;
             body.sprite = set[frame];
             MatchFrameSize();
             return;
         }
-        float fps = anim == "run" ? 14f : anim == "idle" ? 5f : 10f;
+        float fps = anim == "run" ? 14f : anim == "idle" ? 8f : 10f;
         int tick = Mathf.FloorToInt((anim == "idle" ? Time.time : walkT) * fps);
         body.sprite = set[LoopFrame(tick, set.Length, anim, dir)];
         MatchFrameSize();
@@ -297,7 +294,7 @@ public class TopDownWalker : MonoBehaviour
     void MatchFrameSize()
     {
         if (body == null || body.sprite == null || tile <= 0.0001f) return;
-        YardFit.FitPixels(transform, body.transform, 47f, body.sprite.pixelsPerUnit);
+        YardFit.FitPixels(transform, body.transform, BodyPixels, body.sprite.pixelsPerUnit);
     }
 
     void KeepOffDummy()
@@ -318,11 +315,7 @@ public class TopDownWalker : MonoBehaviour
     static int LoopFrame(int tick, int count, string anim, string dir)
     {
         if (count <= 1) return 0;
-        bool ping = anim == "walk" && dir == "north";
-        if (!ping) return tick % count;
-        int span = count - 1;
-        int m = tick % (span * 2);
-        return m <= span ? m : span * 2 - m;
+        return tick % count;
     }
 
     public Vector2 AimDirection()
