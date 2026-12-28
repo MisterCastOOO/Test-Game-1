@@ -227,7 +227,16 @@ public class SkeletonEnemy : MonoBehaviour
 
     void SortAgainstPlayer()
     {
-        if (player == null || body == null || body.sprite == null) return;
+        if (body == null) return;
+        // A dead skeleton is just bones on the floor. The knight always walks over it.
+        if (!Alive)
+        {
+            Vector3 dead = transform.position;
+            transform.position = new Vector3(dead.x, dead.y, 2f);
+            body.sortingOrder = -20;
+            return;
+        }
+        if (body.sprite == null || player == null) return;
         float mine = body.bounds.min.y;
         SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
         float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;

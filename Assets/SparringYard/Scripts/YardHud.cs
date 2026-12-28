@@ -7,11 +7,12 @@ public class YardHud : MonoBehaviour
     Texture2D fillTex;
     float shown = -1f;
 
-    // Inner slot of the 161x25 bar, including the grey track to the right of the painted red.
-    // Top and bottom rows are inset so both ends stay round.
-    static readonly int[] RowLeft = { 21, 21, 20, 20, 20, 21 };
-    static readonly int[] RowRight = { 152, 153, 154, 154, 154, 154 };
+    // The whole inner slot, including the bottom lip and the grey track on the right.
+    // Outer rows are inset so the caps stay round.
+    static readonly int[] RowLeft = { 21, 21, 20, 20, 20, 20, 20, 20, 21 };
+    static readonly int[] RowRight = { 152, 153, 154, 154, 154, 154, 154, 153, 152 };
     const int RowY = 8;
+    const int SlotRight = 154;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -89,7 +90,7 @@ public class YardHud : MonoBehaviour
         var clear = new Color(0f, 0f, 0f, 0f);
         var grey = new Color(58f / 255f, 58f / 255f, 58f / 255f, 1f);
         var red = new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f);
-        int tip = 20 + Mathf.RoundToInt(134f * frac);
+        int tip = frac <= 0f ? 19 : 20 + Mathf.RoundToInt(134f * frac);
         for (int y = 0; y < 25; y++)
         {
             for (int x = 0; x < 161; x++)
@@ -97,7 +98,7 @@ public class YardHud : MonoBehaviour
         }
         for (int i = 0; i < RowLeft.Length; i++)
         {
-            int inset = 154 - RowRight[i];
+            int inset = SlotRight - RowRight[i];
             int right = tip - inset;
             int texY = 24 - (RowY + i);
             for (int x = RowLeft[i]; x <= RowRight[i]; x++)
