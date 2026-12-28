@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public static class PixelLibrary
 {
@@ -225,7 +226,9 @@ public class TopDownWalker : MonoBehaviour
             return;
         }
 
-        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J)
+            || (Input.GetMouseButtonDown(0) && !overUi);
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 
         float x = 0f;
@@ -332,6 +335,13 @@ public class TopDownWalker : MonoBehaviour
         if (Health <= 0) return;
         Health = Mathf.Max(0, Health - amount);
         hurt = 0.15f;
+    }
+
+    public bool Heal(int amount)
+    {
+        if (!Alive || amount <= 0 || Health >= maxHealth) return false;
+        Health = Mathf.Min(maxHealth, Health + amount);
+        return true;
     }
 
 #if UNITY_EDITOR

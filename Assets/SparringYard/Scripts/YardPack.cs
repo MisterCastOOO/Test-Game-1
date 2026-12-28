@@ -1,0 +1,449 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public class YardPack : MonoBehaviour
+{
+    const int BagCount = 20;
+    const int HotCount = 5;
+    const float Slot = 70f;
+    const float Gap = 8f;
+
+    class Def
+    {
+        public string name;
+        public string kind;
+        public int heal;
+        public Color color;
+        public string mark;
+        public bool stack;
+    }
+
+    class Stack
+    {
+        public string id;
+        public int count;
+    }
+
+    class SlotView
+    {
+        public Image frame;
+        public Image icon;
+        public Text mark;
+        public Text count;
+        public string area;
+        public int index;
+    }
+
+    static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>();
+    readonly Stack[] bag = new Stack[BagCount];
+    readonly Stack[] hot = new Stack[HotCount];
+    Stack weapon;
+    Stack armor;
+    Stack hand;
+
+    readonly List<SlotView> views = new List<SlotView>();
+    GameObject sheet;
+    RectTransform handRt;
+    Image handIcon;
+    Text handMark;
+    Text handName;
+    Font font;
+    bool open;
+
+    static readonly Color SlotColor = new Color(0.227f, 0.227f, 0.227f, 1f);
+    static readonly Color SlotHover = new Color(0.32f, 0.33f, 0.30f, 1f);
+    static readonly Color Ink = new Color(0.96f, 0.94f, 0.88f, 1f);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (Object.FindObjectOfType<YardPack>() != null) return;
+        var go = new GameObject("YardPack");
+        go.AddComponent<YardPack>();
+    }
+
+    void Start()
+    {
+        defs["tonic"] = new Def { name = "Tonic", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true };
+        defs["sword"] = new Def { name = "Sword", kind = "weapon", color = new Color(0.78f, 0.80f, 0.84f), mark = "S" };
+        defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
+        weapon = new Stack { id = "sword", count = 1 };
+        armor = new Stack { id = "mail", count = 1 };
+        hot[0] = new Stack { id = "tonic", count = 3 };
+        bag[0] = new Stack { id = "tonic", count = 1 };
+
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (Object.FindObjectOfType<EventSystem>() == null)
+        {
+            var events = new GameObject("EventSystem");
+            events.AddComponent<EventSystem>();
+            events.AddComponent<StandaloneInputModule>();
+        }
+
+        var canvasGo = new GameObject("PackCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 90;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+
+        BuildHotbar(canvasGo.transform);
+        BuildSheet(canvasGo.transform);
+        BuildHand(canvasGo.transform);
+        sheet.SetActive(false);
+        Refresh();
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.I))
+        {
+            open = !open;
+            sheet.SetActive(open);
+        }
+        for (int i = 0; i < HotCount; i++)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                Use("hot", i);
+        }
+        if (handRt != null)
+        {
+            bool show = hand != null;
+            handRt.gameObject.SetActive(show);
+            if (show)
+            {
+                RectTransform canvasRt = handRt.parent as RectTransform;
+                Vector2 local;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, Input.mousePosition, null, out local);
+                handRt.anchoredPosition = local + new Vector2(18f, -18f);
+            }
+        }
+    }
+
+    void BuildHotbar(Transform canvas)
+    {
+        float width = HotCount * Slot + (HotCount - 1) * Gap;
+        var root = NewImage("Hotbar", canvas, null);
+        var rt = root.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 28f);
+        rt.sizeDelta = new Vector2(width, Slot);
+        root.color = new Color(0f, 0f, 0f, 0f);
+        root.raycastTarget = false;
+        for (int i = 0; i < HotCount; i++)
+        {
+            float x = i * (Slot + Gap) + Slot * 0.5f;
+            SlotView view = MakeSlot(root.transform, "hot", i, new Vector2(x, Slot * 0.5f));
+            Text key = MakeText("Key", view.frame.transform, (i + 1).ToString(), 16, TextAnchor.UpperLeft);
+            var krt = key.rectTransform;
+            krt.anchorMin = Vector2.zero;
+            krt.anchorMax = Vector2.one;
+            krt.offsetMin = new Vector2(4f, 0f);
+            krt.offsetMax = new Vector2(0f, -2f);
+            key.color = new Color(1f, 1f, 1f, 0.55f);
+            key.raycastTarget = false;
+        }
+    }
+
+    void BuildSheet(Transform canvas)
+    {
+        float gridW = 5 * Slot + 4 * Gap;
+        float gridH = 4 * Slot + 3 * Gap;
+        float width = 24f + 110f + 24f + gridW + 24f;
+        float height = 24f + 42f + gridH + 36f;
+        var root = NewImage("Pack", canvas, null);
+        var rt = root.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(width, height);
+        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+        var rim = root.gameObject.AddComponent<Outline>();
+        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        rim.effectDistance = new Vector2(3f, -3f);
+        sheet = root.gameObject;
+
+        Text title = MakeText("Title", root.transform, "PACK", 28, TextAnchor.UpperLeft);
+        title.rectTransform.anchorMin = new Vector2(0f, 1f);
+        title.rectTransform.anchorMax = new Vector2(1f, 1f);
+        title.rectTransform.pivot = new Vector2(0f, 1f);
+        title.rectTransform.anchoredPosition = new Vector2(24f, -8f);
+        title.rectTransform.sizeDelta = new Vector2(-48f, 34f);
+        title.raycastTarget = false;
+
+        Text hint = MakeText("Hint", root.transform, "Left click moves   Right click uses   I closes", 16, TextAnchor.LowerLeft);
+        hint.rectTransform.anchorMin = new Vector2(0f, 0f);
+        hint.rectTransform.anchorMax = new Vector2(1f, 0f);
+        hint.rectTransform.pivot = new Vector2(0f, 0f);
+        hint.rectTransform.anchoredPosition = new Vector2(24f, 8f);
+        hint.rectTransform.sizeDelta = new Vector2(-48f, 24f);
+        hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        hint.raycastTarget = false;
+
+        float gridLeft = 24f + 110f + 24f;
+        float gridBottom = 36f;
+        MakeEquip(root.transform, "WEAPON", "weapon", new Vector2(24f + 55f, gridBottom + gridH - Slot * 0.5f));
+        MakeEquip(root.transform, "ARMOR", "armor", new Vector2(24f + 55f, gridBottom + gridH - Slot * 2.5f - Gap));
+
+        int n = 0;
+        for (int row = 0; row < 4; row++)
+        {
+            for (int col = 0; col < 5; col++)
+            {
+                float x = gridLeft + col * (Slot + Gap) + Slot * 0.5f;
+                float y = gridBottom + (3 - row) * (Slot + Gap) + Slot * 0.5f;
+                MakeSlot(root.transform, "bag", n, new Vector2(x, y));
+                n++;
+            }
+        }
+    }
+
+    void MakeEquip(Transform parent, string label, string area, Vector2 center)
+    {
+        Text text = MakeText(label, parent, label, 16, TextAnchor.LowerCenter);
+        text.rectTransform.anchorMin = new Vector2(0f, 0f);
+        text.rectTransform.anchorMax = new Vector2(0f, 0f);
+        text.rectTransform.pivot = new Vector2(0.5f, 0f);
+        text.rectTransform.anchoredPosition = new Vector2(center.x, center.y + Slot * 0.5f + 2f);
+        text.rectTransform.sizeDelta = new Vector2(100f, 20f);
+        text.raycastTarget = false;
+        MakeSlot(parent, area, 0, center);
+    }
+
+    SlotView MakeSlot(Transform parent, string area, int index, Vector2 center)
+    {
+        var frame = NewImage(area + index, parent, null);
+        var rt = frame.rectTransform;
+        rt.anchorMin = new Vector2(0f, 0f);
+        rt.anchorMax = new Vector2(0f, 0f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = center;
+        rt.sizeDelta = new Vector2(Slot, Slot);
+        frame.color = SlotColor;
+        var click = frame.gameObject.AddComponent<PackSlot>();
+        click.pack = this;
+        click.area = area;
+        click.index = index;
+
+        var icon = NewImage("Icon", frame.transform, null);
+        icon.rectTransform.anchorMin = new Vector2(0.18f, 0.18f);
+        icon.rectTransform.anchorMax = new Vector2(0.82f, 0.82f);
+        icon.rectTransform.offsetMin = Vector2.zero;
+        icon.rectTransform.offsetMax = Vector2.zero;
+        icon.raycastTarget = false;
+
+        Text mark = MakeText("Mark", icon.transform, "", 28, TextAnchor.MiddleCenter);
+        mark.rectTransform.anchorMin = Vector2.zero;
+        mark.rectTransform.anchorMax = Vector2.one;
+        mark.rectTransform.offsetMin = Vector2.zero;
+        mark.rectTransform.offsetMax = Vector2.zero;
+        mark.raycastTarget = false;
+
+        Text count = MakeText("Count", frame.transform, "", 16, TextAnchor.LowerRight);
+        count.rectTransform.anchorMin = Vector2.zero;
+        count.rectTransform.anchorMax = Vector2.one;
+        count.rectTransform.offsetMin = new Vector2(0f, 2f);
+        count.rectTransform.offsetMax = new Vector2(-4f, 0f);
+        count.raycastTarget = false;
+
+        var view = new SlotView { frame = frame, icon = icon, mark = mark, count = count, area = area, index = index };
+        views.Add(view);
+        return view;
+    }
+
+    void BuildHand(Transform canvas)
+    {
+        handIcon = NewImage("Hand", canvas, null);
+        handRt = handIcon.rectTransform;
+        handRt.anchorMin = new Vector2(0.5f, 0.5f);
+        handRt.anchorMax = new Vector2(0.5f, 0.5f);
+        handRt.pivot = new Vector2(0f, 1f);
+        handRt.sizeDelta = new Vector2(36f, 36f);
+        handIcon.raycastTarget = false;
+        handMark = MakeText("Mark", handIcon.transform, "", 20, TextAnchor.MiddleCenter);
+        handMark.rectTransform.anchorMin = Vector2.zero;
+        handMark.rectTransform.anchorMax = Vector2.one;
+        handMark.rectTransform.offsetMin = Vector2.zero;
+        handMark.rectTransform.offsetMax = Vector2.zero;
+        handMark.raycastTarget = false;
+        handName = MakeText("Name", handIcon.transform, "", 16, TextAnchor.MiddleLeft);
+        handName.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+        handName.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+        handName.rectTransform.pivot = new Vector2(0f, 0.5f);
+        handName.rectTransform.anchoredPosition = new Vector2(6f, 0f);
+        handName.rectTransform.sizeDelta = new Vector2(160f, 24f);
+        handName.alignment = TextAnchor.MiddleLeft;
+        handName.raycastTarget = false;
+    }
+
+    public void OnSlot(string area, int index, bool use)
+    {
+        if (use) Use(area, index);
+        else Move(area, index);
+        Refresh();
+    }
+
+    public void Hover(string area, int index, bool over)
+    {
+        foreach (var view in views)
+        {
+            if (view.area == area && view.index == index)
+                view.frame.color = over ? SlotHover : SlotColor;
+        }
+    }
+
+    void Move(string area, int index)
+    {
+        Stack slot = Get(area, index);
+        if (hand == null)
+        {
+            if (slot == null) return;
+            hand = slot;
+            Set(area, index, null);
+            return;
+        }
+        if (!Accepts(area, hand)) return;
+        if (slot == null)
+        {
+            Set(area, index, hand);
+            hand = null;
+            return;
+        }
+        Def held = defs[hand.id];
+        if (slot.id == hand.id && held.stack)
+        {
+            slot.count += hand.count;
+            hand = null;
+            return;
+        }
+        Set(area, index, hand);
+        hand = slot;
+    }
+
+    void Use(string area, int index)
+    {
+        if (hand != null) return;
+        Stack slot = Get(area, index);
+        if (slot == null || !defs.ContainsKey(slot.id)) return;
+        Def def = defs[slot.id];
+        if (def.kind == "potion")
+        {
+            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+            if (player == null || !player.Heal(def.heal)) return;
+            slot.count--;
+            if (slot.count <= 0) Set(area, index, null);
+            return;
+        }
+        if (def.kind != "weapon" && def.kind != "armor") return;
+        if (area == def.kind) return;
+        Stack worn = Get(def.kind, 0);
+        if (worn != null && !Accepts(area, worn)) return;
+        Set(def.kind, 0, slot);
+        Set(area, index, worn);
+    }
+
+    bool Accepts(string area, Stack stack)
+    {
+        if (stack == null || !defs.ContainsKey(stack.id)) return false;
+        if (area == "bag" || area == "hot") return true;
+        return defs[stack.id].kind == area;
+    }
+
+    Stack Get(string area, int index)
+    {
+        if (area == "bag") return bag[index];
+        if (area == "hot") return hot[index];
+        if (area == "weapon") return weapon;
+        return armor;
+    }
+
+    void Set(string area, int index, Stack stack)
+    {
+        if (area == "bag") bag[index] = stack;
+        else if (area == "hot") hot[index] = stack;
+        else if (area == "weapon") weapon = stack;
+        else armor = stack;
+    }
+
+    void Refresh()
+    {
+        foreach (var view in views)
+            Paint(view, Get(view.area, view.index));
+        if (hand == null || !defs.ContainsKey(hand.id)) return;
+        Def def = defs[hand.id];
+        handIcon.color = def.color;
+        handMark.text = def.mark;
+        handMark.color = def.kind == "weapon" ? new Color(0.12f, 0.12f, 0.12f) : Ink;
+        handName.text = def.name;
+    }
+
+    void Paint(SlotView view, Stack stack)
+    {
+        bool filled = stack != null && defs.ContainsKey(stack.id);
+        view.icon.gameObject.SetActive(filled);
+        view.count.gameObject.SetActive(filled && stack.count > 1);
+        if (!filled) return;
+        Def def = defs[stack.id];
+        view.icon.color = def.color;
+        view.mark.text = def.mark;
+        view.mark.color = def.kind == "weapon" ? new Color(0.12f, 0.12f, 0.12f) : Ink;
+        view.count.text = stack.count.ToString();
+    }
+
+    Image NewImage(string name, Transform parent, Sprite sprite)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var image = go.AddComponent<Image>();
+        image.sprite = sprite;
+        return image;
+    }
+
+    Text MakeText(string name, Transform parent, string value, int size, TextAnchor align)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.font = font;
+        text.text = value;
+        text.fontSize = size;
+        text.alignment = align;
+        text.color = Ink;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        return text;
+    }
+}
+
+public class PackSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+{
+    public YardPack pack;
+    public string area;
+    public int index;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (pack == null) return;
+        bool use = eventData.button == PointerEventData.InputButton.Right;
+        pack.OnSlot(area, index, use);
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (pack != null) pack.Hover(area, index, true);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (pack != null) pack.Hover(area, index, false);
+    }
+}
