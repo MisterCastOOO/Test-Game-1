@@ -9,7 +9,7 @@ public class YardHud : MonoBehaviour
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
-    static readonly int[] RowLeft = { 21, 21, 20, 20, 20, 20, 20, 20, 21 };
+    static readonly int[] RowLeft = { 21, 20, 20, 20, 20, 20, 20, 20, 21 };
     static readonly int[] RowRight = { 152, 153, 154, 154, 154, 154, 154, 153, 152 };
     const int RowY = 8;
     const int SlotRight = 154;
