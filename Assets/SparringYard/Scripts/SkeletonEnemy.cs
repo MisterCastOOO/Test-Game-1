@@ -131,7 +131,7 @@ public class SkeletonEnemy : MonoBehaviour
 
     void LateUpdate()
     {
-        // Feet lower on the screen draw in front. Dead bodies keep using the same rule.
+        // Living skeletons sort by their feet. A corpse stays on the grass, under the knight.
         SortAgainstPlayer();
     }
 
@@ -228,12 +228,12 @@ public class SkeletonEnemy : MonoBehaviour
     void SortAgainstPlayer()
     {
         if (body == null) return;
-        // A dead skeleton is just bones on the floor. The knight always walks over it.
+        // Bones sit on top of the grass and under the knight.
         if (!Alive)
         {
             Vector3 dead = transform.position;
-            transform.position = new Vector3(dead.x, dead.y, 2f);
-            body.sortingOrder = -20;
+            transform.position = new Vector3(dead.x, dead.y, 0f);
+            body.sortingOrder = -5;
             return;
         }
         if (body.sprite == null || player == null) return;
