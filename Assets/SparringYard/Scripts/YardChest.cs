@@ -16,6 +16,8 @@ public class YardChest : MonoBehaviour
     float animT;
     Phase phase = Phase.Idle;
 
+    public bool IsOpen { get { return phase != Phase.Idle; } }
+
     string[] lootId = new string[LootSlots];
     int[] lootCount = new int[LootSlots];
     Image[] lootIcon = new Image[LootSlots];

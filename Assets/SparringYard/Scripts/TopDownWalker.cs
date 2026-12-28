@@ -157,6 +157,14 @@ public class TopDownWalker : MonoBehaviour
         }
     }
 
+    bool MenusOpen()
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null && pack.IsOpen) return true;
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        return chest != null && chest.IsOpen;
+    }
+
     void LateUpdate()
     {
         Camera cam = Camera.main;
@@ -240,6 +248,11 @@ public class TopDownWalker : MonoBehaviour
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+        }
+        if (MenusOpen())
+        {
+            x = 0f;
+            y = 0f;
         }
 
         Vector2 move = new Vector2(x, y);

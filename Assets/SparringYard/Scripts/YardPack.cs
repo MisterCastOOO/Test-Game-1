@@ -52,6 +52,8 @@ public class YardPack : MonoBehaviour
     Font font;
     bool open;
 
+    public bool IsOpen { get { return open; } }
+
     static readonly Color SlotColor = new Color(0.227f, 0.227f, 0.227f, 1f);
     static readonly Color SlotHover = new Color(0.32f, 0.33f, 0.30f, 1f);
     static readonly Color Ink = new Color(0.96f, 0.94f, 0.88f, 1f);
