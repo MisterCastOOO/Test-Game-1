@@ -36,7 +36,10 @@ public class SwordSwing : MonoBehaviour
         }
 
         if (swingStart < 0f) swingStart = Time.time;
-        if (hitThis || Time.time - swingStart < ContactTime) return;
+        float wait = ContactTime;
+        if (PixelLibrary.Facing(walker.AimDirection()) == "south")
+            wait *= 0.5f;
+        if (hitThis || Time.time - swingStart < wait) return;
 
         hitThis = true;
         Vector2 aim = walker.AimDirection();
