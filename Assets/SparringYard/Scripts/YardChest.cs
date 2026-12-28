@@ -1,0 +1,301 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public class YardChest : MonoBehaviour
+{
+    const float OpenTime = 0.9f;
+    const int LootSlots = 4;
+
+    enum Phase { Idle, Opening, Open, Closing }
+
+    SpriteRenderer body;
+    Sprite[] frames;
+    TopDownWalker player;
+    float tile;
+    float animT;
+    Phase phase = Phase.Idle;
+
+    string[] lootId = new string[LootSlots];
+    int[] lootCount = new int[LootSlots];
+    Image[] lootIcon = new Image[LootSlots];
+    Text[] lootMark = new Text[LootSlots];
+    Text[] lootCountText = new Text[LootSlots];
+    GameObject panel;
+    Text prompt;
+    Font font;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Spawn()
+    {
+        if (Object.FindObjectOfType<YardChest>() != null) return;
+        var go = new GameObject("Chest");
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 5;
+        go.AddComponent<YardChest>();
+    }
+
+    void Start()
+    {
+        body = GetComponent<SpriteRenderer>();
+        frames = Resources.LoadAll<Sprite>("ChestOpen/south");
+        if (frames != null && frames.Length > 0)
+            System.Array.Sort(frames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+        player = Object.FindObjectOfType<TopDownWalker>();
+        tile = YardFit.TileWorld();
+        Vector3 origin = player != null ? player.transform.position : Vector3.zero;
+        transform.position = origin + new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        Show(0);
+        if (body != null && body.sprite != null)
+            YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
+
+        lootId[0] = "tonic";
+        lootCount[0] = 2;
+        BuildUi();
+    }
+
+    void Update()
+    {
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
+        bool near = Near();
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            if (phase == Phase.Idle && near) BeginOpen();
+            else if (phase == Phase.Open) BeginClose();
+        }
+
+        if (phase == Phase.Opening || phase == Phase.Closing)
+        {
+            animT += Time.deltaTime;
+            int last = Last();
+            int step = Mathf.Clamp(Mathf.FloorToInt(animT / OpenTime * (last + 1)), 0, last);
+            Show(phase == Phase.Opening ? step : last - step);
+            if (animT >= OpenTime)
+            {
+                if (phase == Phase.Opening)
+                {
+                    phase = Phase.Open;
+                    Show(last);
+                    if (panel != null) panel.SetActive(true);
+                }
+                else
+                {
+                    phase = Phase.Idle;
+                    Show(0);
+                }
+            }
+        }
+
+        if (prompt != null)
+            prompt.gameObject.SetActive(phase == Phase.Idle && near);
+    }
+
+    void LateUpdate()
+    {
+        if (body == null || player == null) return;
+        float mine = body.sprite != null ? body.bounds.min.y : transform.position.y;
+        SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
+        float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
+        bool inFront = mine <= other;
+        body.sortingOrder = inFront ? 120 : -8;
+    }
+
+    bool Near()
+    {
+        if (player == null) return false;
+        return Vector2.Distance(transform.position, player.transform.position) <= tile * 1.25f;
+    }
+
+    void BeginOpen()
+    {
+        phase = Phase.Opening;
+        animT = 0f;
+        if (prompt != null) prompt.gameObject.SetActive(false);
+    }
+
+    void BeginClose()
+    {
+        phase = Phase.Closing;
+        animT = 0f;
+        if (panel != null) panel.SetActive(false);
+    }
+
+    int Last()
+    {
+        return frames == null || frames.Length == 0 ? 0 : frames.Length - 1;
+    }
+
+    void Show(int frame)
+    {
+        if (body == null || frames == null || frames.Length == 0) return;
+        body.sprite = frames[Mathf.Clamp(frame, 0, frames.Length - 1)];
+    }
+
+    void BuildUi()
+    {
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (Object.FindObjectOfType<EventSystem>() == null)
+        {
+            var events = new GameObject("EventSystem");
+            events.AddComponent<EventSystem>();
+            events.AddComponent<StandaloneInputModule>();
+        }
+
+        var canvasGo = new GameObject("ChestCanvas");
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 110;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+
+        prompt = MakeText("Prompt", canvasGo.transform, "E  Open chest", 22, TextAnchor.MiddleCenter);
+        var pr = prompt.rectTransform;
+        pr.anchorMin = new Vector2(0.5f, 0f);
+        pr.anchorMax = new Vector2(0.5f, 0f);
+        pr.pivot = new Vector2(0.5f, 0f);
+        pr.anchoredPosition = new Vector2(0f, 118f);
+        pr.sizeDelta = new Vector2(280f, 32f);
+        prompt.raycastTarget = false;
+        prompt.gameObject.SetActive(false);
+
+        var root = NewImage("Loot", canvasGo.transform);
+        var rt = root.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, 120f);
+        rt.sizeDelta = new Vector2(420f, 210f);
+        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+        var rim = root.gameObject.AddComponent<Outline>();
+        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        rim.effectDistance = new Vector2(3f, -3f);
+        panel = root.gameObject;
+        panel.SetActive(false);
+
+        Text title = MakeText("Title", root.transform, "CHEST", 28, TextAnchor.UpperLeft);
+        title.rectTransform.anchorMin = new Vector2(0f, 1f);
+        title.rectTransform.anchorMax = new Vector2(1f, 1f);
+        title.rectTransform.pivot = new Vector2(0f, 1f);
+        title.rectTransform.anchoredPosition = new Vector2(18f, -8f);
+        title.rectTransform.sizeDelta = new Vector2(-36f, 34f);
+        title.raycastTarget = false;
+
+        Text hint = MakeText("Hint", root.transform, "Click to take    E closes", 16, TextAnchor.LowerLeft);
+        hint.rectTransform.anchorMin = new Vector2(0f, 0f);
+        hint.rectTransform.anchorMax = new Vector2(1f, 0f);
+        hint.rectTransform.pivot = new Vector2(0f, 0f);
+        hint.rectTransform.anchoredPosition = new Vector2(18f, 8f);
+        hint.rectTransform.sizeDelta = new Vector2(-36f, 24f);
+        hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        hint.raycastTarget = false;
+
+        float slot = 70f;
+        float gap = 10f;
+        float width = LootSlots * slot + (LootSlots - 1) * gap;
+        float left = (420f - width) * 0.5f;
+        for (int i = 0; i < LootSlots; i++)
+        {
+            var frame = NewImage("Slot" + i, root.transform);
+            var fr = frame.rectTransform;
+            fr.anchorMin = new Vector2(0f, 0f);
+            fr.anchorMax = new Vector2(0f, 0f);
+            fr.pivot = new Vector2(0f, 0.5f);
+            fr.anchoredPosition = new Vector2(left + i * (slot + gap), 100f);
+            fr.sizeDelta = new Vector2(slot, slot);
+            frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
+            var click = frame.gameObject.AddComponent<ChestSlot>();
+            click.chest = this;
+            click.index = i;
+
+            var icon = NewImage("Icon", frame.transform);
+            icon.rectTransform.anchorMin = new Vector2(0.18f, 0.18f);
+            icon.rectTransform.anchorMax = new Vector2(0.82f, 0.82f);
+            icon.rectTransform.offsetMin = Vector2.zero;
+            icon.rectTransform.offsetMax = Vector2.zero;
+            icon.color = new Color(0.80f, 0.16f, 0.13f);
+            icon.raycastTarget = false;
+            lootIcon[i] = icon;
+
+            Text mark = MakeText("Mark", icon.transform, "T", 28, TextAnchor.MiddleCenter);
+            mark.rectTransform.anchorMin = Vector2.zero;
+            mark.rectTransform.anchorMax = Vector2.one;
+            mark.rectTransform.offsetMin = Vector2.zero;
+            mark.rectTransform.offsetMax = Vector2.zero;
+            mark.raycastTarget = false;
+            lootMark[i] = mark;
+
+            Text count = MakeText("Count", frame.transform, "2", 16, TextAnchor.LowerRight);
+            count.rectTransform.anchorMin = Vector2.zero;
+            count.rectTransform.anchorMax = Vector2.one;
+            count.rectTransform.offsetMin = new Vector2(0f, 2f);
+            count.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            count.raycastTarget = false;
+            lootCountText[i] = count;
+        }
+        PaintLoot();
+    }
+
+    public void Take(int index)
+    {
+        if (phase != Phase.Open) return;
+        if (index < 0 || index >= LootSlots) return;
+        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack == null || !pack.Give(lootId[index], lootCount[index])) return;
+        lootId[index] = null;
+        lootCount[index] = 0;
+        PaintLoot();
+    }
+
+    void PaintLoot()
+    {
+        for (int i = 0; i < LootSlots; i++)
+        {
+            bool filled = !string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0;
+            if (lootIcon[i] != null) lootIcon[i].gameObject.SetActive(filled);
+            if (lootCountText[i] != null)
+            {
+                lootCountText[i].gameObject.SetActive(filled && lootCount[i] > 1);
+                if (filled) lootCountText[i].text = lootCount[i].ToString();
+            }
+        }
+    }
+
+    Image NewImage(string name, Transform parent)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        return go.AddComponent<Image>();
+    }
+
+    Text MakeText(string name, Transform parent, string value, int size, TextAnchor align)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.font = font;
+        text.text = value;
+        text.fontSize = size;
+        text.alignment = align;
+        text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        return text;
+    }
+}
+
+public class ChestSlot : MonoBehaviour, IPointerClickHandler
+{
+    public YardChest chest;
+    public int index;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (chest != null && eventData.button == PointerEventData.InputButton.Left)
+            chest.Take(index);
+    }
+}

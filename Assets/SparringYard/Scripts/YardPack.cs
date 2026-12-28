@@ -329,6 +329,34 @@ public class YardPack : MonoBehaviour
         hand = slot;
     }
 
+    public bool Give(string id, int count)
+    {
+        if (count <= 0 || !defs.ContainsKey(id)) return false;
+        Def def = defs[id];
+        if (def.stack)
+        {
+            for (int i = 0; i < bag.Length; i++)
+            {
+                if (bag[i] != null && bag[i].id == id)
+                {
+                    bag[i].count += count;
+                    Refresh();
+                    return true;
+                }
+            }
+        }
+        for (int i = 0; i < bag.Length; i++)
+        {
+            if (bag[i] == null)
+            {
+                bag[i] = new Stack { id = id, count = count };
+                Refresh();
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Use(string area, int index)
     {
         if (hand != null) return;
