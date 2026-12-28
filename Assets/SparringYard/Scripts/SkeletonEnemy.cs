@@ -228,7 +228,7 @@ public class SkeletonEnemy : MonoBehaviour
     void SortAgainstPlayer()
     {
         if (body == null) return;
-        // Bones sit on top of the grass and under the knight.
+        // Dead bones stay on the grass, under the living sprites.
         if (!Alive)
         {
             Vector3 dead = transform.position;
@@ -239,11 +239,37 @@ public class SkeletonEnemy : MonoBehaviour
         if (body.sprite == null || player == null) return;
         float mine = body.bounds.min.y;
         SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
-        float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
-        bool inFront = mine <= other;
+        float playerFoot = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
+        bool frontOfPlayer = mine <= playerFoot;
+        int order = frontOfPlayer ? 160 : -2;
+
+        PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
+        if (dummy != null)
+        {
+            float dummyFoot = dummy.transform.position.y;
+            bool overlap = false;
+            bool any = false;
+            foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
+            {
+                if (sr.sprite == null) continue;
+                any = true;
+                dummyFoot = Mathf.Min(dummyFoot, sr.bounds.min.y);
+                if (theirs != null && theirs.sprite != null && theirs.bounds.Intersects(sr.bounds))
+                    overlap = true;
+            }
+            if (any)
+            {
+                bool playerCovers = overlap || playerFoot <= dummyFoot + 0.05f;
+                int dummyOrder = playerCovers ? 0 : 100;
+                bool frontOfDummy = mine <= dummyFoot + 0.02f;
+                if (!frontOfDummy && order >= dummyOrder) order = dummyOrder - 2;
+                else if (frontOfDummy && order <= dummyOrder) order = dummyOrder + 2;
+            }
+        }
+
         Vector3 p = transform.position;
-        transform.position = new Vector3(p.x, p.y, inFront ? -0.5f : 0.5f);
-        body.sortingOrder = inFront ? 160 : 0;
+        transform.position = new Vector3(p.x, p.y, frontOfPlayer ? -0.5f : 0.5f);
+        body.sortingOrder = order;
     }
 
     public void Hit(int amount)
