@@ -15,8 +15,10 @@ public class YardChest : MonoBehaviour
     float tile;
     float animT;
     Phase phase = Phase.Idle;
+    int frame;
+    int closeFrom;
 
-    public bool IsOpen { get { return phase != Phase.Idle; } }
+    public bool IsOpen { get { return panel != null && panel.activeSelf; } }
 
     string[] lootId = new string[LootSlots];
     int[] lootCount = new int[LootSlots];
@@ -65,28 +67,33 @@ public class YardChest : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.E))
         {
             if (phase == Phase.Idle && near) BeginOpen();
-            else if (phase == Phase.Open) BeginClose();
+            else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
         }
 
-        if (phase == Phase.Opening || phase == Phase.Closing)
+        if (phase == Phase.Opening)
         {
             animT += Time.deltaTime;
             int last = Last();
             int step = Mathf.Clamp(Mathf.FloorToInt(animT / OpenTime * (last + 1)), 0, last);
-            Show(phase == Phase.Opening ? step : last - step);
+            Show(step);
             if (animT >= OpenTime)
             {
-                if (phase == Phase.Opening)
-                {
-                    phase = Phase.Open;
-                    Show(last);
-                    if (panel != null) panel.SetActive(true);
-                }
-                else
-                {
-                    phase = Phase.Idle;
-                    Show(0);
-                }
+                phase = Phase.Open;
+                Show(last);
+            }
+        }
+        else if (phase == Phase.Closing)
+        {
+            int span = Mathf.Max(1, Last());
+            float dur = OpenTime * (closeFrom / (float)span);
+            if (dur < 0.05f) dur = 0.05f;
+            animT += Time.deltaTime;
+            float u = Mathf.Clamp01(animT / dur);
+            Show(Mathf.RoundToInt(Mathf.Lerp(closeFrom, 0f, u)));
+            if (animT >= dur)
+            {
+                phase = Phase.Idle;
+                Show(0);
             }
         }
 
@@ -114,12 +121,14 @@ public class YardChest : MonoBehaviour
     {
         phase = Phase.Opening;
         animT = 0f;
+        if (panel != null) panel.SetActive(true);
         if (prompt != null) prompt.gameObject.SetActive(false);
     }
 
     void BeginClose()
     {
         phase = Phase.Closing;
+        closeFrom = frame;
         animT = 0f;
         if (panel != null) panel.SetActive(false);
     }
@@ -129,10 +138,11 @@ public class YardChest : MonoBehaviour
         return frames == null || frames.Length == 0 ? 0 : frames.Length - 1;
     }
 
-    void Show(int frame)
+    void Show(int index)
     {
         if (body == null || frames == null || frames.Length == 0) return;
-        body.sprite = frames[Mathf.Clamp(frame, 0, frames.Length - 1)];
+        frame = Mathf.Clamp(index, 0, frames.Length - 1);
+        body.sprite = frames[frame];
     }
 
     void BuildUi()
