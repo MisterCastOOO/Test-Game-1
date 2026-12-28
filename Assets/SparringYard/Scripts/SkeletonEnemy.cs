@@ -19,6 +19,7 @@ public class SkeletonEnemy : MonoBehaviour
     float attackT;
     float cooldown;
     float flash;
+    float dieT;
     bool struck;
     string facing = "south";
     string anim = "idle";
@@ -69,7 +70,8 @@ public class SkeletonEnemy : MonoBehaviour
 
         if (!Alive)
         {
-            transform.rotation = Quaternion.Euler(0f, 0f, 78f);
+            dieT += Time.deltaTime;
+            PlayDeath();
             HideBar();
             return;
         }
@@ -204,6 +206,20 @@ public class SkeletonEnemy : MonoBehaviour
         if (barFill != null) barFill.gameObject.SetActive(false);
     }
 
+    void PlayDeath()
+    {
+        if (body == null) return;
+        transform.rotation = Quaternion.identity;
+        Sprite[] set = Clip("die", facing);
+        if (set.Length == 0) set = Clip("idle", facing);
+        if (set.Length == 0) return;
+        int frame = Mathf.Clamp(Mathf.FloorToInt(dieT / 0.9f * set.Length), 0, set.Length - 1);
+        body.sprite = set[frame];
+        if (body.sprite != null)
+            YardFit.FitPixels(transform, body.transform, BodyPixels, body.sprite.pixelsPerUnit);
+        body.color = Color.white;
+    }
+
     void SortAgainstPlayer()
     {
         if (player == null || body == null || body.sprite == null) return;
@@ -237,6 +253,7 @@ public class SkeletonEnemy : MonoBehaviour
         LoadSet("walk", "SkeletonWalk");
         LoadSet("run", "SkeletonRun");
         LoadSet("attack", "SkeletonAttack");
+        LoadSet("die", "SkeletonDie");
     }
 
     static void LoadSet(string anim, string folder)

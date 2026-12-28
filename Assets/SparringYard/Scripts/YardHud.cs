@@ -4,7 +4,13 @@ using UnityEngine.UI;
 public class YardHud : MonoBehaviour
 {
     Image fill;
-    float fillWidth;
+    Texture2D fillTex;
+    float shown = -1f;
+
+    // The red slot on the 161x25 bar. Top and bottom rows sit one pixel in, so the ends stay round.
+    static readonly int[] RowLeft = { 21, 21, 20, 20, 20, 21 };
+    static readonly int[] RowRight = { 116, 117, 117, 117, 117, 117 };
+    const int RowY = 8;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -31,52 +37,71 @@ public class YardHud : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
-        var imgGo = new GameObject("HealthBar");
-        imgGo.transform.SetParent(canvasGo.transform, false);
-        var img = imgGo.AddComponent<Image>();
-        img.sprite = bar;
-        img.preserveAspect = true;
-        img.raycastTarget = false;
-        var rt = img.rectTransform;
-        rt.anchorMin = new Vector2(1f, 1f);
-        rt.anchorMax = new Vector2(1f, 1f);
-        rt.pivot = new Vector2(1f, 1f);
-        rt.anchoredPosition = new Vector2(-28f, -24f);
-        rt.sizeDelta = new Vector2(483f, 75f);
+        var root = new GameObject("HealthBar");
+        root.transform.SetParent(canvasGo.transform, false);
+        var rootRt = root.AddComponent<RectTransform>();
+        rootRt.anchorMin = new Vector2(1f, 1f);
+        rootRt.anchorMax = new Vector2(1f, 1f);
+        rootRt.pivot = new Vector2(1f, 1f);
+        rootRt.anchoredPosition = new Vector2(-28f, -24f);
+        rootRt.sizeDelta = new Vector2(483f, 75f);
 
-        // The painted red sits inside the frame, from x 7-117 and y 8-15 on the 161x25 art.
-        float left = 7f / 161f * rt.sizeDelta.x;
-        float top = 8f / 25f * rt.sizeDelta.y;
-        fillWidth = 111f / 161f * rt.sizeDelta.x;
-        float fillHeight = 8f / 25f * rt.sizeDelta.y;
-        MakeStrip(imgGo.transform, "HealthEmpty", new Color(0.16f, 0.07f, 0.06f, 1f), left, top, fillWidth, fillHeight);
-        fill = MakeStrip(imgGo.transform, "HealthFill", new Color(0.80f, 0.13f, 0.11f, 1f), left, top, fillWidth, fillHeight);
+        fillTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        fillTex.filterMode = FilterMode.Point;
+        fillTex.wrapMode = TextureWrapMode.Clamp;
+        var fillSprite = Sprite.Create(fillTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        fill = MakeLayer(root.transform, "HealthFill", fillSprite);
+        MakeLayer(root.transform, "HealthFrame", bar);
+        Paint(1f);
     }
 
-    static Image MakeStrip(Transform parent, string name, Color color, float x, float y, float w, float h)
+    static Image MakeLayer(Transform parent, string name, Sprite sprite)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         var img = go.AddComponent<Image>();
-        img.color = color;
+        img.sprite = sprite;
+        img.preserveAspect = true;
         img.raycastTarget = false;
         var rt = img.rectTransform;
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(x, -y);
-        rt.sizeDelta = new Vector2(w, h);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
         return img;
     }
 
     void Update()
     {
-        if (fill == null) return;
+        if (fillTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
         if (player != null && player.maxHealth > 0)
             frac = Mathf.Clamp01((float)player.Health / player.maxHealth);
-        var rt = fill.rectTransform;
-        rt.sizeDelta = new Vector2(fillWidth * frac, rt.sizeDelta.y);
+        if (Mathf.Abs(frac - shown) < 0.001f) return;
+        Paint(frac);
+    }
+
+    void Paint(float frac)
+    {
+        shown = frac;
+        var clear = new Color(0f, 0f, 0f, 0f);
+        var empty = new Color(0.10f, 0.04f, 0.04f, 1f);
+        var red = new Color(0.80f, 0.13f, 0.11f, 1f);
+        int tip = 20 + Mathf.RoundToInt(97f * frac);
+        for (int y = 0; y < 25; y++)
+        {
+            for (int x = 0; x < 161; x++)
+                fillTex.SetPixel(x, y, clear);
+        }
+        for (int i = 0; i < RowLeft.Length; i++)
+        {
+            int inset = 117 - RowRight[i];
+            int right = tip - inset;
+            int texY = 24 - (RowY + i);
+            for (int x = RowLeft[i]; x <= RowRight[i]; x++)
+                fillTex.SetPixel(x, texY, x <= right ? red : empty);
+        }
+        fillTex.Apply();
     }
 }

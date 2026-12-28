@@ -301,11 +301,6 @@ public class TopDownWalker : MonoBehaviour
         if (stopGap <= 0.0001f) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy != null) PushOut(dummy.transform.position, stopGap);
-        foreach (SkeletonEnemy bone in Object.FindObjectsOfType<SkeletonEnemy>())
-        {
-            if (!bone.Alive) continue;
-            PushOut(bone.transform.position, stopGap);
-        }
     }
 
     void PushOut(Vector3 other, float gap)
