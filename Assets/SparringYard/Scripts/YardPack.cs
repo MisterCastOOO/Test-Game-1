@@ -17,6 +17,7 @@ public class YardPack : MonoBehaviour
         public int heal;
         public Color color;
         public string mark;
+        public Sprite sprite;
         public bool stack;
     }
 
@@ -68,9 +69,10 @@ public class YardPack : MonoBehaviour
 
     void Start()
     {
-        defs["tonic"] = new Def { name = "Tonic", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true };
+        defs["tonic"] = new Def { name = "Health potion", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true };
         defs["sword"] = new Def { name = "Sword", kind = "weapon", color = new Color(0.78f, 0.80f, 0.84f), mark = "S" };
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
+        defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         weapon = new Stack { id = "sword", count = 1 };
         armor = new Stack { id = "mail", count = 1 };
         hot[0] = new Stack { id = "tonic", count = 3 };
@@ -410,9 +412,8 @@ public class YardPack : MonoBehaviour
             Paint(view, Get(view.area, view.index));
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
-        handIcon.color = def.color;
-        handMark.text = def.mark;
-        handMark.color = def.kind == "weapon" ? new Color(0.12f, 0.12f, 0.12f) : Ink;
+        ApplyIcon(handIcon, handMark, def);
+        handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
         handName.text = def.name;
     }
 
@@ -423,10 +424,36 @@ public class YardPack : MonoBehaviour
         view.count.gameObject.SetActive(filled && stack.count > 1);
         if (!filled) return;
         Def def = defs[stack.id];
-        view.icon.color = def.color;
-        view.mark.text = def.mark;
-        view.mark.color = def.kind == "weapon" ? new Color(0.12f, 0.12f, 0.12f) : Ink;
+        ApplyIcon(view.icon, view.mark, def);
+        RectTransform rt = view.icon.rectTransform;
+        if (def.sprite != null)
+        {
+            rt.anchorMin = new Vector2(0.08f, 0.08f);
+            rt.anchorMax = new Vector2(0.92f, 0.92f);
+        }
+        else
+        {
+            rt.anchorMin = new Vector2(0.18f, 0.18f);
+            rt.anchorMax = new Vector2(0.82f, 0.82f);
+        }
         view.count.text = stack.count.ToString();
+    }
+
+    void ApplyIcon(Image icon, Text mark, Def def)
+    {
+        if (def.sprite != null)
+        {
+            icon.sprite = def.sprite;
+            icon.color = Color.white;
+            icon.preserveAspect = true;
+            mark.text = "";
+            return;
+        }
+        icon.sprite = null;
+        icon.color = def.color;
+        icon.preserveAspect = false;
+        mark.text = def.mark;
+        mark.color = def.kind == "weapon" ? new Color(0.12f, 0.12f, 0.12f) : Ink;
     }
 
     Image NewImage(string name, Transform parent, Sprite sprite)

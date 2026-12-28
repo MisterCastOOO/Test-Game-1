@@ -26,6 +26,7 @@ public class YardChest : MonoBehaviour
     GameObject panel;
     Text prompt;
     Font font;
+    Sprite potionSprite;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -53,6 +54,7 @@ public class YardChest : MonoBehaviour
 
         lootId[0] = "tonic";
         lootCount[0] = 2;
+        potionSprite = Resources.Load<Sprite>("Items/HealthPotion");
         BuildUi();
     }
 
@@ -258,7 +260,19 @@ public class YardChest : MonoBehaviour
         for (int i = 0; i < LootSlots; i++)
         {
             bool filled = !string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0;
-            if (lootIcon[i] != null) lootIcon[i].gameObject.SetActive(filled);
+            if (lootIcon[i] != null)
+            {
+                lootIcon[i].gameObject.SetActive(filled);
+                if (filled && lootId[i] == "tonic" && potionSprite != null)
+                {
+                    lootIcon[i].sprite = potionSprite;
+                    lootIcon[i].color = Color.white;
+                    lootIcon[i].preserveAspect = true;
+                    lootIcon[i].rectTransform.anchorMin = new Vector2(0.08f, 0.08f);
+                    lootIcon[i].rectTransform.anchorMax = new Vector2(0.92f, 0.92f);
+                    if (lootMark[i] != null) lootMark[i].text = "";
+                }
+            }
             if (lootCountText[i] != null)
             {
                 lootCountText[i].gameObject.SetActive(filled && lootCount[i] > 1);
