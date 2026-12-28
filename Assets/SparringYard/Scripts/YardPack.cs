@@ -115,7 +115,10 @@ public class YardPack : MonoBehaviour
         for (int i = 0; i < HotCount; i++)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+            {
                 Use("hot", i);
+                Refresh();
+            }
         }
         if (handRt != null)
         {
@@ -370,9 +373,11 @@ public class YardPack : MonoBehaviour
         if (def.kind == "potion")
         {
             TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-            if (player == null || !player.Heal(def.heal)) return;
+            if (player == null || !player.Alive) return;
+            player.Heal(def.heal);
             slot.count--;
             if (slot.count <= 0) Set(area, index, null);
+            Refresh();
             return;
         }
         if (def.kind != "weapon" && def.kind != "armor") return;
