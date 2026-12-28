@@ -276,8 +276,9 @@ public class TopDownWalker : MonoBehaviour
         if (anim == "attack")
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
-            // These four were generated backward: the blade started on the target and pulled away.
-            if (dir == "north" || dir == "north-west" || dir == "west" || dir == "south-west")
+            // North, north-west, and south-west were generated backward.
+            // West was replaced and plays correctly from the first frame.
+            if (dir == "north" || dir == "north-west" || dir == "south-west")
                 frame = set.Length - 1 - frame;
             body.sprite = set[frame];
             MatchFrameSize();
