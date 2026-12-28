@@ -125,6 +125,7 @@ public class SkeletonEnemy : MonoBehaviour
         }
 
         Show(anim, facing, FrameIndex());
+        KeepOffDummy();
         FixCollider();
         PlaceBar();
     }
@@ -237,39 +238,46 @@ public class SkeletonEnemy : MonoBehaviour
             return;
         }
         if (body.sprite == null || player == null) return;
-        float mine = body.bounds.min.y;
-        SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
-        float playerFoot = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
-        bool frontOfPlayer = mine <= playerFoot;
+        // Attack frames are on a taller canvas than idle. Sorting by the sprite
+        // bounds made the west swing jump in front of the dummy. Use the body origin.
+        float mine = transform.position.y;
+        float playerY = player.transform.position.y;
+        bool frontOfPlayer = mine <= playerY + 0.02f;
         int order = frontOfPlayer ? 160 : -2;
 
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy != null)
         {
-            float dummyFoot = dummy.transform.position.y;
+            float dummyY = dummy.transform.position.y;
             bool overlap = false;
-            bool any = false;
             foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
             {
-                if (sr.sprite == null) continue;
-                any = true;
-                dummyFoot = Mathf.Min(dummyFoot, sr.bounds.min.y);
-                if (theirs != null && theirs.sprite != null && theirs.bounds.Intersects(sr.bounds))
-                    overlap = true;
+                if (sr.sprite == null || body.sprite == null) continue;
+                if (body.bounds.Intersects(sr.bounds)) overlap = true;
             }
-            if (any)
-            {
-                bool playerCovers = overlap || playerFoot <= dummyFoot + 0.05f;
-                int dummyOrder = playerCovers ? 0 : 100;
-                bool frontOfDummy = mine <= dummyFoot + 0.02f;
-                if (!frontOfDummy && order >= dummyOrder) order = dummyOrder - 2;
-                else if (frontOfDummy && order <= dummyOrder) order = dummyOrder + 2;
-            }
+            bool playerCovers = playerY <= dummyY + 0.05f;
+            int dummyOrder = playerCovers ? 0 : 100;
+            bool frontOfDummy = mine < dummyY - tile * 0.15f;
+            if ((overlap && !frontOfDummy) || (!frontOfDummy && order >= dummyOrder))
+                order = dummyOrder - 2;
+            else if (frontOfDummy && order <= dummyOrder)
+                order = dummyOrder + 2;
         }
 
         Vector3 p = transform.position;
         transform.position = new Vector3(p.x, p.y, frontOfPlayer ? -0.5f : 0.5f);
         body.sortingOrder = order;
+    }
+
+    void KeepOffDummy()
+    {
+        PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
+        if (dummy == null || tile <= 0.0001f) return;
+        Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
+        float gap = tile * 0.9f;
+        if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
+        if (away.magnitude < gap)
+            transform.position += (Vector3)(away.normalized * (gap - away.magnitude));
     }
 
     public void Hit(int amount)
