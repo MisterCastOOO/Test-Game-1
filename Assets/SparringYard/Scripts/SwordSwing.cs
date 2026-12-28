@@ -48,9 +48,9 @@ public class SwordSwing : MonoBehaviour
         foreach (var hit in hits)
         {
             var dummy = hit.GetComponent<PracticeDummy>();
-            if (dummy == null) continue;
-            dummy.Hit(damage);
-            break;
+            if (dummy != null) dummy.Hit(damage);
+            var bone = hit.GetComponent<SkeletonEnemy>();
+            if (bone != null) bone.Hit(damage);
         }
     }
 }

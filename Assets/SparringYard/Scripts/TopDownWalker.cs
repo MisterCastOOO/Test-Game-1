@@ -106,6 +106,9 @@ public static class YardFit
 public class TopDownWalker : MonoBehaviour
 {
     public float speed = 3.6f;
+    public int maxHealth = 100;
+    public int Health { get; private set; }
+    public bool Alive { get { return Health > 0; } }
 
     Transform visual;
     SpriteRenderer body;
@@ -114,6 +117,7 @@ public class TopDownWalker : MonoBehaviour
     Vector2 aim = Vector2.down;
     float tile;
     float stopGap;
+    float hurt;
     bool pixel;
 
     public bool Attacking { get { return attackT > 0f; } }
@@ -127,6 +131,7 @@ public class TopDownWalker : MonoBehaviour
     void Start()
     {
         PixelLibrary.Load();
+        Health = maxHealth;
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -204,6 +209,22 @@ public class TopDownWalker : MonoBehaviour
 
     void Update()
     {
+        if (hurt > 0f)
+        {
+            hurt -= Time.deltaTime;
+            if (body != null) body.color = new Color(1f, 0.55f, 0.55f);
+        }
+        else if (body != null && Alive)
+        {
+            body.color = Color.white;
+        }
+
+        if (!Alive)
+        {
+            if (body != null) body.color = new Color(0.45f, 0.45f, 0.45f);
+            return;
+        }
+
         bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 
@@ -255,6 +276,9 @@ public class TopDownWalker : MonoBehaviour
         if (anim == "attack")
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
+            // These four were generated backward: the blade started on the target and pulled away.
+            if (dir == "north" || dir == "north-west" || dir == "west" || dir == "south-west")
+                frame = set.Length - 1 - frame;
             body.sprite = set[frame];
             MatchFrameSize();
             return;
@@ -276,11 +300,20 @@ public class TopDownWalker : MonoBehaviour
     {
         if (stopGap <= 0.0001f) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
-        if (dummy == null) return;
-        Vector2 away = (Vector2)transform.position - (Vector2)dummy.transform.position;
+        if (dummy != null) PushOut(dummy.transform.position, stopGap);
+        foreach (SkeletonEnemy bone in Object.FindObjectsOfType<SkeletonEnemy>())
+        {
+            if (!bone.Alive) continue;
+            PushOut(bone.transform.position, stopGap);
+        }
+    }
+
+    void PushOut(Vector3 other, float gap)
+    {
+        Vector2 away = (Vector2)transform.position - (Vector2)other;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
-        if (away.magnitude < stopGap)
-            transform.position += (Vector3)(away.normalized * (stopGap - away.magnitude));
+        if (away.magnitude < gap)
+            transform.position += (Vector3)(away.normalized * (gap - away.magnitude));
     }
 
     static int LoopFrame(int tick, int count, string anim, string dir)
@@ -296,6 +329,13 @@ public class TopDownWalker : MonoBehaviour
     public Vector2 AimDirection()
     {
         return aim.sqrMagnitude > 0.001f ? aim.normalized : Vector2.down;
+    }
+
+    public void Hit(int amount)
+    {
+        if (Health <= 0) return;
+        Health = Mathf.Max(0, Health - amount);
+        hurt = 0.15f;
     }
 
 #if UNITY_EDITOR

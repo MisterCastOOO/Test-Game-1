@@ -1,0 +1,269 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class SkeletonEnemy : MonoBehaviour
+{
+    public int maxHealth = 80;
+    public int Health { get; private set; }
+    public bool Alive { get { return Health > 0; } }
+
+    const float BodyPixels = 44f;
+    const float AttackLength = 0.7f;
+
+    SpriteRenderer body;
+    Transform barBack;
+    Transform barFill;
+    TopDownWalker player;
+    float tile;
+    float animT;
+    float attackT;
+    float cooldown;
+    float flash;
+    bool struck;
+    string facing = "south";
+    string anim = "idle";
+
+    static readonly Dictionary<string, Sprite[]> clips = new Dictionary<string, Sprite[]>();
+    static bool loaded;
+    static Sprite barSprite;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Spawn()
+    {
+        if (Object.FindObjectOfType<SkeletonEnemy>() != null) return;
+        var go = new GameObject("Skeleton");
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 10;
+        go.AddComponent<CircleCollider2D>();
+        go.AddComponent<SkeletonEnemy>();
+    }
+
+    void Start()
+    {
+        Health = maxHealth;
+        body = GetComponent<SpriteRenderer>();
+        LoadClips();
+        player = Object.FindObjectOfType<TopDownWalker>();
+        tile = YardFit.TileWorld();
+        if (player != null)
+            transform.position = player.transform.position + new Vector3(tile * 3.4f, tile * 2.2f, 0f);
+        BuildBar();
+        Show("idle", "south", 0);
+        FixCollider();
+    }
+
+    void Update()
+    {
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
+        tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+
+        if (flash > 0f)
+        {
+            flash -= Time.deltaTime;
+            if (body != null) body.color = new Color(1f, 0.65f, 0.65f);
+        }
+        else if (body != null)
+        {
+            body.color = Alive ? Color.white : new Color(0.65f, 0.65f, 0.65f);
+        }
+
+        if (!Alive)
+        {
+            transform.rotation = Quaternion.Euler(0f, 0f, 78f);
+            HideBar();
+            return;
+        }
+
+        Vector2 to = player != null ? (Vector2)player.transform.position - (Vector2)transform.position : Vector2.down;
+        float dist = to.magnitude;
+        if (to.sqrMagnitude > 0.0001f) facing = PixelLibrary.Facing(to);
+
+        float reach = tile * 1.35f;
+        if (attackT > 0f)
+        {
+            float prev = attackT;
+            attackT += Time.deltaTime;
+            anim = "attack";
+            if (!struck && prev < AttackLength * 0.55f && attackT >= AttackLength * 0.55f)
+            {
+                struck = true;
+                if (player != null && player.Alive && dist <= tile * 1.6f)
+                    player.Hit(12);
+            }
+            if (attackT >= AttackLength)
+            {
+                attackT = 0f;
+                struck = false;
+                cooldown = 0.75f;
+            }
+        }
+        else if (player != null && player.Alive && dist > reach)
+        {
+            bool run = dist > tile * 3.2f;
+            float pace = run ? tile * 1.25f : tile * 0.85f;
+            Vector2 step = to / dist * pace * Time.deltaTime;
+            float room = dist - reach;
+            if (step.magnitude > room) step = to / dist * room;
+            transform.position += (Vector3)step;
+            anim = run ? "run" : "walk";
+            animT += Time.deltaTime;
+            cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);
+        }
+        else if (player != null && player.Alive && cooldown <= 0f)
+        {
+            attackT = 0.001f;
+            struck = false;
+            anim = "attack";
+        }
+        else
+        {
+            cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);
+            anim = "idle";
+            animT += Time.deltaTime;
+        }
+
+        Show(anim, facing, FrameIndex());
+        FixCollider();
+        PlaceBar();
+        SortAgainstPlayer();
+    }
+
+    int FrameIndex()
+    {
+        Sprite[] set = Clip(anim, facing);
+        if (set.Length == 0) return 0;
+        if (anim == "attack")
+            return Mathf.Clamp(Mathf.FloorToInt(attackT / AttackLength * set.Length), 0, set.Length - 1);
+        float fps = anim == "run" ? 12f : anim == "walk" ? 8f : 5f;
+        return Mathf.FloorToInt(animT * fps) % set.Length;
+    }
+
+    void Show(string which, string dir, int frame)
+    {
+        if (body == null) return;
+        Sprite[] set = Clip(which, dir);
+        if (set.Length == 0) set = Clip("idle", dir);
+        if (set.Length == 0) return;
+        body.sprite = set[Mathf.Clamp(frame, 0, set.Length - 1)];
+        if (body.sprite != null)
+            YardFit.FitPixels(transform, body.transform, BodyPixels, body.sprite.pixelsPerUnit);
+    }
+
+    void FixCollider()
+    {
+        var col = GetComponent<CircleCollider2D>();
+        if (col == null) return;
+        col.radius = (tile * 0.32f) / Mathf.Max(0.001f, transform.lossyScale.x);
+    }
+
+    void BuildBar()
+    {
+        barBack = MakeBar("BarBack", new Color(0.16f, 0.05f, 0.05f, 1f));
+        barFill = MakeBar("BarFill", new Color(0.80f, 0.13f, 0.11f, 1f));
+    }
+
+    Transform MakeBar(string name, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = BarSprite();
+        sr.color = color;
+        sr.sortingOrder = 400;
+        return go.transform;
+    }
+
+    static Sprite BarSprite()
+    {
+        if (barSprite != null) return barSprite;
+        var tex = new Texture2D(1, 1);
+        tex.filterMode = FilterMode.Point;
+        tex.SetPixel(0, 0, Color.white);
+        tex.Apply();
+        barSprite = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0f, 0.5f), 1f);
+        return barSprite;
+    }
+
+    void PlaceBar()
+    {
+        if (barBack == null) return;
+        float s = Mathf.Max(0.001f, transform.lossyScale.x);
+        float width = tile * 0.72f / s;
+        float height = tile * 0.07f / s;
+        float y = tile * 1.25f / s;
+        float frac = maxHealth <= 0 ? 0f : Mathf.Clamp01((float)Health / maxHealth);
+        barBack.localPosition = new Vector3(-width * 0.5f, y, 0f);
+        barBack.localScale = new Vector3(width, height, 1f);
+        barFill.localPosition = barBack.localPosition;
+        barFill.localScale = new Vector3(Mathf.Max(0.0001f, width * frac), height * 0.62f, 1f);
+    }
+
+    void HideBar()
+    {
+        if (barBack != null) barBack.gameObject.SetActive(false);
+        if (barFill != null) barFill.gameObject.SetActive(false);
+    }
+
+    void SortAgainstPlayer()
+    {
+        if (player == null || body == null || body.sprite == null) return;
+        float mine = body.bounds.min.y;
+        SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
+        float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
+        bool inFront = mine <= other;
+        Vector3 p = transform.position;
+        transform.position = new Vector3(p.x, p.y, inFront ? -0.5f : 0.5f);
+        body.sortingOrder = inFront ? 160 : 0;
+    }
+
+    public void Hit(int amount)
+    {
+        if (!Alive) return;
+        Health = Mathf.Max(0, Health - amount);
+        flash = 0.12f;
+        if (!Alive)
+        {
+            attackT = 0f;
+            var col = GetComponent<CircleCollider2D>();
+            if (col != null) col.enabled = false;
+        }
+    }
+
+    static void LoadClips()
+    {
+        if (loaded) return;
+        loaded = true;
+        LoadSet("idle", "SkeletonIdle");
+        LoadSet("walk", "SkeletonWalk");
+        LoadSet("run", "SkeletonRun");
+        LoadSet("attack", "SkeletonAttack");
+    }
+
+    static void LoadSet(string anim, string folder)
+    {
+        string[] dirs = { "south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east" };
+        foreach (string d in dirs)
+        {
+            Sprite[] all = Resources.LoadAll<Sprite>(folder + "/" + d);
+            if (all == null || all.Length == 0)
+            {
+                clips[anim + "/" + d] = new Sprite[0];
+                continue;
+            }
+            System.Array.Sort(all, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+            clips[anim + "/" + d] = all;
+        }
+    }
+
+    static Sprite[] Clip(string anim, string dir)
+    {
+        Sprite[] set;
+        if (clips.TryGetValue(anim + "/" + dir, out set) && set != null && set.Length > 0) return set;
+        string[] near = { "north-east", "north-west", "south-east", "south-west", "east", "west", "south", "north" };
+        foreach (string d in near)
+        {
+            if (clips.TryGetValue(anim + "/" + d, out set) && set != null && set.Length > 0) return set;
+        }
+        return new Sprite[0];
+    }
+}
