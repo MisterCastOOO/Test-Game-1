@@ -146,10 +146,10 @@ public class YardPack : MonoBehaviour
         var rootGo = new GameObject("PackRoot");
         rootGo.transform.SetParent(canvas, false);
         var rootRt = rootGo.AddComponent<RectTransform>();
-        rootRt.anchorMin = new Vector2(1f, 1f);
-        rootRt.anchorMax = new Vector2(1f, 1f);
-        rootRt.pivot = new Vector2(1f, 1f);
-        rootRt.anchoredPosition = new Vector2(-28f, -117f);
+        rootRt.anchorMin = new Vector2(0f, 1f);
+        rootRt.anchorMax = new Vector2(0f, 1f);
+        rootRt.pivot = new Vector2(0f, 1f);
+        rootRt.anchoredPosition = new Vector2(28f, -24f);
         rootRt.sizeDelta = new Vector2(width, height);
 
         var backdrop = NewImage("Pack", rootGo.transform, null);
@@ -164,7 +164,7 @@ public class YardPack : MonoBehaviour
         rim.effectDistance = new Vector2(3f, -3f);
         sheet = backdrop.gameObject;
 
-        float gridLeft = pad + equipW + gapCol;
+        float gridLeft = pad;
         float hotY = height - 12f - Slot * 0.5f;
         for (int i = 0; i < HotCount; i++)
         {
@@ -184,7 +184,7 @@ public class YardPack : MonoBehaviour
         title.rectTransform.anchorMin = new Vector2(0f, 0f);
         title.rectTransform.anchorMax = new Vector2(0f, 0f);
         title.rectTransform.pivot = new Vector2(0f, 0.5f);
-        title.rectTransform.anchoredPosition = new Vector2(pad, hotY);
+        title.rectTransform.anchoredPosition = new Vector2(pad + gridW + gapCol, hotY);
         title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
@@ -197,9 +197,10 @@ public class YardPack : MonoBehaviour
         hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         hint.raycastTarget = false;
 
+        float equipX = pad + gridW + gapCol + equipW * 0.5f;
         float bagTop = hotY - Slot * 0.5f - 26f - Slot * 0.5f;
-        MakeEquip(backdrop.transform, "WEAPON", "weapon", new Vector2(pad + equipW * 0.5f, bagTop));
-        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(pad + equipW * 0.5f, bagTop - (Slot + Gap)));
+        MakeEquip(backdrop.transform, "WEAPON", "weapon", new Vector2(equipX, bagTop));
+        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(equipX, bagTop - (Slot + Gap)));
 
         int n = 0;
         for (int row = 0; row < 4; row++)

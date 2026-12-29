@@ -31,12 +31,6 @@ public class SkeletonEnemy : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
     {
-        if (Object.FindObjectOfType<SkeletonEnemy>() != null) return;
-        var go = new GameObject("Skeleton");
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sortingOrder = 10;
-        go.AddComponent<CircleCollider2D>();
-        go.AddComponent<SkeletonEnemy>();
     }
 
     void Start()
