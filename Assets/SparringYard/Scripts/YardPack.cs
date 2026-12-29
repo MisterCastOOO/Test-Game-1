@@ -134,6 +134,7 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null) return false;
         if (hand == null) return true;
+        if (fromChest || area != originArea || index != originIndex) return false;
         return hand.id == slot.id;
     }
 
@@ -143,6 +144,7 @@ public class YardPack : MonoBehaviour
         int count;
         if (!chest.Peek(index, out id, out count)) return false;
         if (hand == null) return true;
+        if (!fromChest || index != chestIndex) return false;
         return hand.id == id;
     }
 
