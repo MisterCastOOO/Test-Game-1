@@ -33,7 +33,6 @@ public class YardChest : MonoBehaviour
     GameObject panel;
     Text prompt;
     Font font;
-    bool forcedPack;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -146,8 +145,7 @@ public class YardChest : MonoBehaviour
         if (prompt != null) prompt.gameObject.SetActive(false);
         PaintLoot();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        forcedPack = pack != null && !pack.IsOpen;
-        if (forcedPack) pack.SetOpen(true);
+        if (pack != null && !pack.IsOpen) pack.SetOpen(true);
         AlignToPack();
     }
 
@@ -157,12 +155,8 @@ public class YardChest : MonoBehaviour
         closeFrom = frame;
         animT = 0f;
         if (panel != null) panel.SetActive(false);
-        if (forcedPack)
-        {
-            YardPack pack = Object.FindObjectOfType<YardPack>();
-            if (pack != null) pack.SetOpen(false);
-            forcedPack = false;
-        }
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null && pack.IsOpen) pack.SetOpen(false);
     }
 
     int Last()
