@@ -52,8 +52,53 @@ public class YardPack : MonoBehaviour
     Text handName;
     Font font;
     bool open;
+    bool dragging;
+    bool armed;
+    bool armedChest;
+    string armArea;
+    int armIndex;
+    Vector2 armPos;
+    string originArea;
+    int originIndex;
+    bool fromChest;
+    int chestIndex;
+    RectTransform panelRt;
 
     public bool IsOpen { get { return open; } }
+
+    public RectTransform PanelRoot { get { return panelRt; } }
+
+    public void SetOpen(bool value)
+    {
+        if (dragging || armed) CancelDrag();
+        open = value;
+        if (sheet != null) sheet.SetActive(open);
+    }
+
+    public void ArmDrag(string area, int index)
+    {
+        if (dragging || armed || Get(area, index) == null) return;
+        armed = true;
+        armedChest = false;
+        armArea = area;
+        armIndex = index;
+        armPos = Input.mousePosition;
+    }
+
+    public void ArmChest(int index)
+    {
+        if (dragging || armed) return;
+        armed = true;
+        armedChest = true;
+        armIndex = index;
+        armPos = Input.mousePosition;
+    }
+
+    public bool Stacks(string id)
+    {
+        Def def;
+        return defs.TryGetValue(id, out def) && def.stack;
+    }
 
     static readonly Color SlotColor = new Color(0.227f, 0.227f, 0.227f, 1f);
     static readonly Color SlotHover = new Color(0.32f, 0.33f, 0.30f, 1f);
@@ -91,7 +136,7 @@ public class YardPack : MonoBehaviour
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 90;
+        canvas.sortingOrder = 120;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -108,9 +153,20 @@ public class YardPack : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.I))
         {
-            open = !open;
-            sheet.SetActive(open);
+            YardChest chest = Object.FindObjectOfType<YardChest>();
+            if (chest != null && chest.IsOpen && open) return;
+            SetOpen(!open);
         }
+        if (armed)
+        {
+            if (Input.GetMouseButtonUp(0)) armed = false;
+            else if (Vector2.Distance(Input.mousePosition, armPos) >= 6f)
+            {
+                armed = false;
+                LiftArmed();
+            }
+        }
+        if (dragging && Input.GetMouseButtonUp(0)) FinishDrag();
         for (int i = 0; i < HotCount; i++)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
@@ -151,6 +207,7 @@ public class YardPack : MonoBehaviour
         rootRt.pivot = new Vector2(0f, 1f);
         rootRt.anchoredPosition = new Vector2(28f, -24f);
         rootRt.sizeDelta = new Vector2(width, height);
+        panelRt = rootRt;
 
         var backdrop = NewImage("Pack", rootGo.transform, null);
         var brt = backdrop.rectTransform;
@@ -188,7 +245,7 @@ public class YardPack : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Left click moves   Right click uses   I closes", 16, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "Drag to move   Right click uses   I closes", 16, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
@@ -295,8 +352,8 @@ public class YardPack : MonoBehaviour
 
     public void OnSlot(string area, int index, bool use)
     {
-        if (use) Use(area, index);
-        else Move(area, index);
+        if (!use || dragging || armed) return;
+        Use(area, index);
         Refresh();
     }
 
@@ -309,32 +366,154 @@ public class YardPack : MonoBehaviour
         }
     }
 
-    void Move(string area, int index)
+    void CancelDrag()
     {
-        Stack slot = Get(area, index);
-        if (hand == null)
+        armed = false;
+        if (dragging) ReturnHeld();
+    }
+
+    void LiftArmed()
+    {
+        if (armedChest)
         {
+            YardChest chest = Object.FindObjectOfType<YardChest>();
+            string id;
+            int count;
+            if (chest == null || !chest.Lift(armIndex, out id, out count)) return;
+            hand = new Stack { id = id, count = count };
+            fromChest = true;
+            chestIndex = armIndex;
+        }
+        else
+        {
+            Stack slot = Get(armArea, armIndex);
             if (slot == null) return;
             hand = slot;
-            Set(area, index, null);
+            originArea = armArea;
+            originIndex = armIndex;
+            fromChest = false;
+            Set(armArea, armIndex, null);
+        }
+        dragging = true;
+        Refresh();
+    }
+
+    void FinishDrag()
+    {
+        if (EventSystem.current == null)
+        {
+            ReturnHeld();
+            Refresh();
             return;
         }
-        if (!Accepts(area, hand)) return;
+        var pointer = new PointerEventData(EventSystem.current);
+        pointer.position = Input.mousePosition;
+        var hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, hits);
+        foreach (var hit in hits)
+        {
+            PackSlot packSlot = hit.gameObject.GetComponentInParent<PackSlot>();
+            if (packSlot != null)
+            {
+                DropOnPack(packSlot.area, packSlot.index);
+                Refresh();
+                return;
+            }
+            ChestSlot chestSlot = hit.gameObject.GetComponentInParent<ChestSlot>();
+            if (chestSlot != null)
+            {
+                DropOnChest(chestSlot);
+                Refresh();
+                return;
+            }
+        }
+        ReturnHeld();
+        Refresh();
+    }
+
+    void DropOnPack(string area, int index)
+    {
+        if (!fromChest && area == originArea && index == originIndex)
+        {
+            ReturnHeld();
+            return;
+        }
+        if (!Accepts(area, hand))
+        {
+            ReturnHeld();
+            return;
+        }
+        Stack slot = Get(area, index);
         if (slot == null)
         {
             Set(area, index, hand);
-            hand = null;
+            ClearHand();
             return;
         }
-        Def held = defs[hand.id];
-        if (slot.id == hand.id && held.stack)
+        if (slot.id == hand.id && defs[hand.id].stack)
         {
             slot.count += hand.count;
-            hand = null;
+            ClearHand();
             return;
         }
+        Stack displaced = slot;
         Set(area, index, hand);
-        hand = slot;
+        if (fromChest)
+        {
+            YardChest chest = Object.FindObjectOfType<YardChest>();
+            if (chest != null) chest.Restore(chestIndex, displaced.id, displaced.count);
+        }
+        else Set(originArea, originIndex, displaced);
+        ClearHand();
+    }
+
+    void DropOnChest(ChestSlot chestSlot)
+    {
+        YardChest chest = chestSlot.chest;
+        string displacedId;
+        int displacedCount;
+        if (chest == null || !chest.Place(chestSlot.index, hand.id, hand.count, out displacedId, out displacedCount))
+        {
+            ReturnHeld();
+            return;
+        }
+        if (!string.IsNullOrEmpty(displacedId))
+        {
+            if (fromChest) chest.Restore(chestIndex, displacedId, displacedCount);
+            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount });
+        }
+        ClearHand();
+    }
+
+    void ReturnHeld()
+    {
+        if (hand == null)
+        {
+            dragging = false;
+            fromChest = false;
+            return;
+        }
+        if (fromChest)
+        {
+            YardChest chest = Object.FindObjectOfType<YardChest>();
+            if (chest != null) chest.Restore(chestIndex, hand.id, hand.count);
+            else Give(hand.id, hand.count);
+        }
+        else
+        {
+            Stack occupied = Get(originArea, originIndex);
+            if (occupied == null) Set(originArea, originIndex, hand);
+            else if (occupied.id == hand.id && defs[hand.id].stack) occupied.count += hand.count;
+            else Give(hand.id, hand.count);
+        }
+        ClearHand();
+    }
+
+    void ClearHand()
+    {
+        hand = null;
+        dragging = false;
+        fromChest = false;
     }
 
     public bool Give(string id, int count)
@@ -486,17 +665,23 @@ public class YardPack : MonoBehaviour
     }
 }
 
-public class PackSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
     public YardPack pack;
     public string area;
     public int index;
 
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        if (pack != null && eventData.button == PointerEventData.InputButton.Left)
+            pack.ArmDrag(area, index);
+    }
+
     public void OnPointerClick(PointerEventData eventData)
     {
         if (pack == null) return;
-        bool use = eventData.button == PointerEventData.InputButton.Right;
-        pack.OnSlot(area, index, use);
+        if (eventData.button == PointerEventData.InputButton.Right)
+            pack.OnSlot(area, index, true);
     }
 
     public void OnPointerEnter(PointerEventData eventData)

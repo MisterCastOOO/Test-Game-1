@@ -29,6 +29,7 @@ public class YardChest : MonoBehaviour
     Text prompt;
     Font font;
     Sprite potionSprite;
+    bool forcedPack;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -112,6 +113,20 @@ public class YardChest : MonoBehaviour
         if (mine <= other) order = Mathf.Max(order, playerOrder + 2);
         else order = Mathf.Min(order, playerOrder - 2);
         body.sortingOrder = order;
+        if (panel != null && panel.activeSelf) AlignToPack();
+    }
+
+    void AlignToPack()
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack == null || pack.PanelRoot == null || panel == null) return;
+        RectTransform pr = pack.PanelRoot;
+        RectTransform rt = panel.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.sizeDelta = new Vector2(pr.sizeDelta.x, 94f);
+        rt.anchoredPosition = pr.anchoredPosition + new Vector2(0f, -(pr.sizeDelta.y + 8f));
     }
 
     bool Near()
@@ -126,6 +141,10 @@ public class YardChest : MonoBehaviour
         animT = 0f;
         if (panel != null) panel.SetActive(true);
         if (prompt != null) prompt.gameObject.SetActive(false);
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        forcedPack = pack != null && !pack.IsOpen;
+        if (forcedPack) pack.SetOpen(true);
+        AlignToPack();
     }
 
     void BeginClose()
@@ -134,6 +153,12 @@ public class YardChest : MonoBehaviour
         closeFrom = frame;
         animT = 0f;
         if (panel != null) panel.SetActive(false);
+        if (forcedPack)
+        {
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null) pack.SetOpen(false);
+            forcedPack = false;
+        }
     }
 
     int Last()
@@ -181,11 +206,11 @@ public class YardChest : MonoBehaviour
 
         var root = NewImage("Loot", canvasGo.transform);
         var rt = root.rectTransform;
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, 120f);
-        rt.sizeDelta = new Vector2(420f, 210f);
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(28f, -480f);
+        rt.sizeDelta = new Vector2(540f, 94f);
         root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
         var rim = root.gameObject.AddComponent<Outline>();
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
@@ -193,35 +218,16 @@ public class YardChest : MonoBehaviour
         panel = root.gameObject;
         panel.SetActive(false);
 
-        Text title = MakeText("Title", root.transform, "CHEST", 28, TextAnchor.UpperLeft);
-        title.rectTransform.anchorMin = new Vector2(0f, 1f);
-        title.rectTransform.anchorMax = new Vector2(1f, 1f);
-        title.rectTransform.pivot = new Vector2(0f, 1f);
-        title.rectTransform.anchoredPosition = new Vector2(18f, -8f);
-        title.rectTransform.sizeDelta = new Vector2(-36f, 34f);
-        title.raycastTarget = false;
-
-        Text hint = MakeText("Hint", root.transform, "Click to take    E closes", 16, TextAnchor.LowerLeft);
-        hint.rectTransform.anchorMin = new Vector2(0f, 0f);
-        hint.rectTransform.anchorMax = new Vector2(1f, 0f);
-        hint.rectTransform.pivot = new Vector2(0f, 0f);
-        hint.rectTransform.anchoredPosition = new Vector2(18f, 8f);
-        hint.rectTransform.sizeDelta = new Vector2(-36f, 24f);
-        hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
-        hint.raycastTarget = false;
-
         float slot = 70f;
-        float gap = 10f;
-        float width = LootSlots * slot + (LootSlots - 1) * gap;
-        float left = (420f - width) * 0.5f;
+        float gap = 8f;
         for (int i = 0; i < LootSlots; i++)
         {
             var frame = NewImage("Slot" + i, root.transform);
             var fr = frame.rectTransform;
             fr.anchorMin = new Vector2(0f, 0f);
             fr.anchorMax = new Vector2(0f, 0f);
-            fr.pivot = new Vector2(0f, 0.5f);
-            fr.anchoredPosition = new Vector2(left + i * (slot + gap), 100f);
+            fr.pivot = new Vector2(0.5f, 0.5f);
+            fr.anchoredPosition = new Vector2(16f + i * (slot + gap) + slot * 0.5f, 47f);
             fr.sizeDelta = new Vector2(slot, slot);
             frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
             var click = frame.gameObject.AddComponent<ChestSlot>();
@@ -254,6 +260,79 @@ public class YardChest : MonoBehaviour
             lootCountText[i] = count;
         }
         PaintLoot();
+    }
+
+    public void Arm(int index)
+    {
+        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.ArmChest(index);
+    }
+
+    public bool Lift(int index, out string id, out int count)
+    {
+        id = null;
+        count = 0;
+        if (index < 0 || index >= LootSlots) return false;
+        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return false;
+        id = lootId[index];
+        count = lootCount[index];
+        lootId[index] = null;
+        lootCount[index] = 0;
+        PaintLoot();
+        return true;
+    }
+
+    public bool Place(int index, string id, int count, out string displacedId, out int displacedCount)
+    {
+        displacedId = null;
+        displacedCount = 0;
+        if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id) || count <= 0) return false;
+        bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
+        if (!filled)
+        {
+            lootId[index] = id;
+            lootCount[index] = count;
+            PaintLoot();
+            return true;
+        }
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (lootId[index] == id && pack != null && pack.Stacks(id))
+        {
+            lootCount[index] += count;
+            PaintLoot();
+            return true;
+        }
+        displacedId = lootId[index];
+        displacedCount = lootCount[index];
+        lootId[index] = id;
+        lootCount[index] = count;
+        PaintLoot();
+        return true;
+    }
+
+    public void Restore(int index, string id, int count)
+    {
+        if (string.IsNullOrEmpty(id) || count <= 0) return;
+        if (index >= 0 && index < LootSlots && (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0))
+        {
+            lootId[index] = id;
+            lootCount[index] = count;
+            PaintLoot();
+            return;
+        }
+        for (int i = 0; i < LootSlots; i++)
+        {
+            if (string.IsNullOrEmpty(lootId[i]) || lootCount[i] <= 0)
+            {
+                lootId[i] = id;
+                lootCount[i] = count;
+                PaintLoot();
+                return;
+            }
+        }
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.Give(id, count);
     }
 
     public void Take(int index)
@@ -317,14 +396,14 @@ public class YardChest : MonoBehaviour
     }
 }
 
-public class ChestSlot : MonoBehaviour, IPointerClickHandler
+public class ChestSlot : MonoBehaviour, IPointerDownHandler
 {
     public YardChest chest;
     public int index;
 
-    public void OnPointerClick(PointerEventData eventData)
+    public void OnPointerDown(PointerEventData eventData)
     {
         if (chest != null && eventData.button == PointerEventData.InputButton.Left)
-            chest.Take(index);
+            chest.Arm(index);
     }
 }
