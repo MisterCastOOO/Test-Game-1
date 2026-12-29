@@ -139,6 +139,7 @@ public class YardChest : MonoBehaviour
         animT = 0f;
         if (panel != null) panel.SetActive(true);
         if (prompt != null) prompt.gameObject.SetActive(false);
+        PaintLoot();
         YardPack pack = Object.FindObjectOfType<YardPack>();
         forcedPack = pack != null && !pack.IsOpen;
         if (forcedPack) pack.SetOpen(true);
