@@ -54,12 +54,6 @@ public class YardPack : MonoBehaviour
     Font font;
     bool open;
     bool dragging;
-    bool armed;
-    bool armedChest;
-    bool suppressUse;
-    string armArea;
-    int armIndex;
-    Vector2 armPos;
     string originArea;
     int originIndex;
     bool fromChest;
@@ -72,28 +66,137 @@ public class YardPack : MonoBehaviour
 
     public void SetOpen(bool value)
     {
-        if (dragging || armed) CancelDrag();
+        if (dragging) CancelDrag();
         open = value;
         if (sheet != null) sheet.SetActive(open);
     }
 
-    public void ArmDrag(string area, int index)
+    public void Click(string area, int index)
     {
-        if (dragging || armed || Get(area, index) == null) return;
-        armed = true;
-        armedChest = false;
-        armArea = area;
-        armIndex = index;
-        armPos = Input.mousePosition;
+        if (hand == null) TakeAll(area, index);
+        else DropOnPack(area, index);
+        Refresh();
     }
 
-    public void ArmChest(int index)
+    public void AltClick(string area, int index)
     {
-        if (dragging || armed) return;
-        armed = true;
-        armedChest = true;
-        armIndex = index;
-        armPos = Input.mousePosition;
+        if (CanTakeAnother(area, index)) TakeOne(area, index);
+        else PlaceOneOn(area, index);
+        Refresh();
+    }
+
+    public void ClickChest(int index)
+    {
+        if (hand == null) TakeAllChest(index);
+        else
+        {
+            YardChest chest = Object.FindObjectOfType<YardChest>();
+            if (chest != null) DropOnChest(chest, index);
+        }
+        Refresh();
+    }
+
+    public void AltClickChest(int index)
+    {
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        if (chest == null) return;
+        if (CanTakeAnotherChest(chest, index)) TakeOneChest(chest, index);
+        else PlaceOneChest(chest, index);
+        Refresh();
+    }
+
+    void TakeAll(string area, int index)
+    {
+        Stack slot = Get(area, index);
+        if (slot == null) return;
+        hand = slot;
+        originArea = area;
+        originIndex = index;
+        fromChest = false;
+        dragging = true;
+        Set(area, index, null);
+    }
+
+    void TakeAllChest(int index)
+    {
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        string id;
+        int count;
+        if (chest == null || !chest.Lift(index, out id, out count)) return;
+        hand = new Stack { id = id, count = count };
+        fromChest = true;
+        chestIndex = index;
+        dragging = true;
+    }
+
+    bool CanTakeAnother(string area, int index)
+    {
+        Stack slot = Get(area, index);
+        if (slot == null) return false;
+        if (hand == null) return true;
+        if (fromChest || area != originArea || index != originIndex) return false;
+        return hand.id == slot.id;
+    }
+
+    bool CanTakeAnotherChest(YardChest chest, int index)
+    {
+        string id;
+        int count;
+        if (!chest.Peek(index, out id, out count)) return false;
+        if (hand == null) return true;
+        if (!fromChest || index != chestIndex) return false;
+        return hand.id == id;
+    }
+
+    void TakeOne(string area, int index)
+    {
+        Stack slot = Get(area, index);
+        if (slot == null) return;
+        if (hand != null && hand.id != slot.id) return;
+        if (hand == null)
+        {
+            hand = new Stack { id = slot.id, count = 0 };
+            originArea = area;
+            originIndex = index;
+            fromChest = false;
+            dragging = true;
+        }
+        hand.count++;
+        slot.count--;
+        if (slot.count <= 0) Set(area, index, null);
+    }
+
+    void TakeOneChest(YardChest chest, int index)
+    {
+        string id;
+        if (!chest.LiftOne(index, out id)) return;
+        if (hand != null && hand.id != id)
+        {
+            chest.Restore(index, id, 1);
+            return;
+        }
+        if (hand == null)
+        {
+            hand = new Stack { id = id, count = 0 };
+            fromChest = true;
+            chestIndex = index;
+            dragging = true;
+        }
+        hand.count++;
+    }
+
+    void PlaceOneOn(string area, int index)
+    {
+        if (hand == null || !TryPlaceOne(area, index)) return;
+        hand.count--;
+        if (hand.count <= 0) ClearHand();
+    }
+
+    void PlaceOneChest(YardChest chest, int index)
+    {
+        if (hand == null || !chest.PlaceOne(index, hand.id)) return;
+        hand.count--;
+        if (hand.count <= 0) ClearHand();
     }
 
     public bool Stacks(string id)
@@ -159,17 +262,6 @@ public class YardPack : MonoBehaviour
             if (chest != null && chest.IsOpen && open) return;
             SetOpen(!open);
         }
-        if (armed)
-        {
-            if (Input.GetMouseButtonUp(0)) armed = false;
-            else if (Vector2.Distance(Input.mousePosition, armPos) >= 6f)
-            {
-                armed = false;
-                LiftArmed();
-            }
-        }
-        if (dragging && Input.GetMouseButtonDown(1)) PlaceOneUnderCursor();
-        if (dragging && Input.GetMouseButtonUp(0)) FinishDrag();
         for (int i = 0; i < HotCount; i++)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
@@ -248,7 +340,7 @@ public class YardPack : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Drag to move   Right click uses   While holding, right click places one", 16, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "Left click moves a stack   Right click takes or places one", 16, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
@@ -359,18 +451,6 @@ public class YardPack : MonoBehaviour
         handCount.raycastTarget = false;
     }
 
-    void LateUpdate()
-    {
-        suppressUse = false;
-    }
-
-    public void OnSlot(string area, int index, bool use)
-    {
-        if (!use || dragging || armed || suppressUse) return;
-        Use(area, index);
-        Refresh();
-    }
-
     public void Hover(string area, int index, bool over)
     {
         foreach (var view in views)
@@ -382,62 +462,7 @@ public class YardPack : MonoBehaviour
 
     void CancelDrag()
     {
-        armed = false;
         if (dragging) ReturnHeld();
-    }
-
-    void LiftArmed()
-    {
-        if (armedChest)
-        {
-            YardChest chest = Object.FindObjectOfType<YardChest>();
-            string id;
-            int count;
-            if (chest == null || !chest.Lift(armIndex, out id, out count)) return;
-            hand = new Stack { id = id, count = count };
-            fromChest = true;
-            chestIndex = armIndex;
-        }
-        else
-        {
-            Stack slot = Get(armArea, armIndex);
-            if (slot == null) return;
-            hand = slot;
-            originArea = armArea;
-            originIndex = armIndex;
-            fromChest = false;
-            Set(armArea, armIndex, null);
-        }
-        dragging = true;
-        Refresh();
-    }
-
-    void FinishDrag()
-    {
-        PackSlot packSlot;
-        ChestSlot chestSlot;
-        FindUnderCursor(out packSlot, out chestSlot);
-        if (packSlot != null) DropOnPack(packSlot.area, packSlot.index);
-        else if (chestSlot != null) DropOnChest(chestSlot);
-        else ReturnHeld();
-        Refresh();
-    }
-
-    void PlaceOneUnderCursor()
-    {
-        if (hand == null || hand.count <= 0) return;
-        suppressUse = true;
-        PackSlot packSlot;
-        ChestSlot chestSlot;
-        FindUnderCursor(out packSlot, out chestSlot);
-        bool placed = false;
-        if (packSlot != null) placed = TryPlaceOne(packSlot.area, packSlot.index);
-        else if (chestSlot != null && chestSlot.chest != null)
-            placed = chestSlot.chest.PlaceOne(chestSlot.index, hand.id);
-        if (!placed) return;
-        hand.count--;
-        if (hand.count <= 0) ClearHand();
-        Refresh();
     }
 
     bool TryPlaceOne(string area, int index)
@@ -455,24 +480,6 @@ public class YardPack : MonoBehaviour
             return true;
         }
         return false;
-    }
-
-    void FindUnderCursor(out PackSlot packSlot, out ChestSlot chestSlot)
-    {
-        packSlot = null;
-        chestSlot = null;
-        if (EventSystem.current == null) return;
-        var pointer = new PointerEventData(EventSystem.current);
-        pointer.position = Input.mousePosition;
-        var hits = new List<RaycastResult>();
-        EventSystem.current.RaycastAll(pointer, hits);
-        foreach (var hit in hits)
-        {
-            packSlot = hit.gameObject.GetComponentInParent<PackSlot>();
-            if (packSlot != null) return;
-            chestSlot = hit.gameObject.GetComponentInParent<ChestSlot>();
-            if (chestSlot != null) return;
-        }
     }
 
     void DropOnPack(string area, int index)
@@ -511,12 +518,11 @@ public class YardPack : MonoBehaviour
         ClearHand();
     }
 
-    void DropOnChest(ChestSlot chestSlot)
+    void DropOnChest(YardChest chest, int index)
     {
-        YardChest chest = chestSlot.chest;
         string displacedId;
         int displacedCount;
-        if (chest == null || !chest.Place(chestSlot.index, hand.id, hand.count, out displacedId, out displacedCount))
+        if (chest == null || hand == null || !chest.Place(index, hand.id, hand.count, out displacedId, out displacedCount))
         {
             ReturnHeld();
             return;
@@ -714,23 +720,19 @@ public class YardPack : MonoBehaviour
     }
 }
 
-public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+public class PackSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
     public YardPack pack;
     public string area;
     public int index;
 
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        if (pack != null && eventData.button == PointerEventData.InputButton.Left)
-            pack.ArmDrag(area, index);
-    }
-
     public void OnPointerClick(PointerEventData eventData)
     {
         if (pack == null) return;
-        if (eventData.button == PointerEventData.InputButton.Right)
-            pack.OnSlot(area, index, true);
+        if (eventData.button == PointerEventData.InputButton.Left)
+            pack.Click(area, index);
+        else if (eventData.button == PointerEventData.InputButton.Right)
+            pack.AltClick(area, index);
     }
 
     public void OnPointerEnter(PointerEventData eventData)

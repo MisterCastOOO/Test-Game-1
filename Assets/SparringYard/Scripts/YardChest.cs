@@ -262,11 +262,38 @@ public class YardChest : MonoBehaviour
         PaintLoot();
     }
 
-    public void Arm(int index)
+    public void Click(int index)
     {
-        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ArmChest(index);
+        if (pack != null) pack.ClickChest(index);
+    }
+
+    public void AltClick(int index)
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.AltClickChest(index);
+    }
+
+    public bool Peek(int index, out string id, out int count)
+    {
+        id = null;
+        count = 0;
+        if (index < 0 || index >= LootSlots) return false;
+        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return false;
+        id = lootId[index];
+        count = lootCount[index];
+        return true;
+    }
+
+    public bool LiftOne(int index, out string id)
+    {
+        id = null;
+        int count;
+        if (!Peek(index, out id, out count)) return false;
+        lootCount[index] = count - 1;
+        if (lootCount[index] <= 0) lootId[index] = null;
+        PaintLoot();
+        return true;
     }
 
     public bool Lift(int index, out string id, out int count)
@@ -417,14 +444,17 @@ public class YardChest : MonoBehaviour
     }
 }
 
-public class ChestSlot : MonoBehaviour, IPointerDownHandler
+public class ChestSlot : MonoBehaviour, IPointerClickHandler
 {
     public YardChest chest;
     public int index;
 
-    public void OnPointerDown(PointerEventData eventData)
+    public void OnPointerClick(PointerEventData eventData)
     {
-        if (chest != null && eventData.button == PointerEventData.InputButton.Left)
-            chest.Arm(index);
+        if (chest == null) return;
+        if (eventData.button == PointerEventData.InputButton.Left)
+            chest.Click(index);
+        else if (eventData.button == PointerEventData.InputButton.Right)
+            chest.AltClick(index);
     }
 }
