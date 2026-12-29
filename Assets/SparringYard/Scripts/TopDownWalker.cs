@@ -165,8 +165,6 @@ public class TopDownWalker : MonoBehaviour
 
     bool MenusOpen()
     {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null && pack.IsOpen) return true;
         YardChest chest = Object.FindObjectOfType<YardChest>();
         return chest != null && chest.IsOpen;
     }
