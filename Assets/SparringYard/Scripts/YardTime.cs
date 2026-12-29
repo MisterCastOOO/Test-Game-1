@@ -38,7 +38,7 @@ public class YardTime : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (Object.FindObjectOfType<YardTime>() != null) return;
+        if (UnityEngine.Object.FindObjectOfType<YardTime>() != null) return;
         var go = new GameObject("YardTime");
         go.AddComponent<YardTime>();
     }
