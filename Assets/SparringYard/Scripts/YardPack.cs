@@ -265,7 +265,11 @@ public class YardPack : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null && chest.IsOpen && open) return;
+            if (chest != null && chest.IsOpen)
+            {
+                chest.CloseFromKey();
+                return;
+            }
             SetOpen(!open);
         }
         for (int i = 0; i < HotCount; i++)

@@ -20,6 +20,11 @@ public class YardChest : MonoBehaviour
 
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
 
+    public void CloseFromKey()
+    {
+        if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
+    }
+
     string[] lootId = new string[LootSlots];
     int[] lootCount = new int[LootSlots];
     Image[] lootIcon = new Image[LootSlots];
