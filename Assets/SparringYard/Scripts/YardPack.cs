@@ -656,6 +656,28 @@ public class YardPack : MonoBehaviour
         }
     }
 
+    public bool PaintItem(string id, Image icon, Text mark)
+    {
+        Def def;
+        if (icon == null || !defs.TryGetValue(id, out def)) return false;
+        if (mark == null) return false;
+        ApplyIcon(icon, mark, def);
+        RectTransform rt = icon.rectTransform;
+        if (def.sprite != null)
+        {
+            rt.anchorMin = new Vector2(0.08f, 0.08f);
+            rt.anchorMax = new Vector2(0.92f, 0.92f);
+        }
+        else
+        {
+            rt.anchorMin = new Vector2(0.18f, 0.18f);
+            rt.anchorMax = new Vector2(0.82f, 0.82f);
+        }
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        return true;
+    }
+
     void Paint(SlotView view, Stack stack)
     {
         bool filled = stack != null && defs.ContainsKey(stack.id);
