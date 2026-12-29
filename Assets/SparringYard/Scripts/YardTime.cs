@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class YardTime : MonoBehaviour
+{
+    public static YardTime Current;
+
+    // One real second is one game minute. A full day is 24 real minutes.
+    public float realSecondsPerGameMinute = 1f;
+
+    public float GameMinutes { get; private set; }
+    public int Day { get { return 1 + Mathf.FloorToInt(GameMinutes / 1440f); } }
+    public int Hour { get { return Mathf.FloorToInt(GameMinutes / 60f) % 24; } }
+    public int Minute { get { return Mathf.FloorToInt(GameMinutes) % 60; } }
+
+    class Need
+    {
+        public string id;
+        public float value;
+        public float max;
+        public float perMinute;
+        public Action<float, float> changed;
+    }
+
+    class Pulse
+    {
+        public float every;
+        public float acc;
+        public Action tick;
+    }
+
+    readonly List<Need> needs = new List<Need>();
+    readonly List<Pulse> pulses = new List<Pulse>();
+    Text clock;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (Object.FindObjectOfType<YardTime>() != null) return;
+        var go = new GameObject("YardTime");
+        go.AddComponent<YardTime>();
+    }
+
+    void Awake()
+    {
+        Current = this;
+        GameMinutes = 6f * 60f;
+    }
+
+    void Start()
+    {
+        BuildClock();
+    }
+
+    void Update()
+    {
+        if (realSecondsPerGameMinute <= 0f) return;
+        float step = Time.deltaTime / realSecondsPerGameMinute;
+        GameMinutes += step;
+        for (int i = 0; i < needs.Count; i++)
+        {
+            Need n = needs[i];
+            float before = n.value;
+            n.value = Mathf.Clamp(n.value + n.perMinute * step, 0f, n.max);
+            if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
+                n.changed(n.value, n.max);
+        }
+        for (int i = 0; i < pulses.Count; i++)
+        {
+            Pulse p = pulses[i];
+            p.acc += step;
+            while (p.acc >= p.every)
+            {
+                p.acc -= p.every;
+                if (p.tick != null) p.tick();
+            }
+        }
+        if (clock != null)
+            clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
+    }
+
+    public static void Watch(string id, float start, float max, float perGameMinute, Action<float, float> changed)
+    {
+        YardTime t = Ensure();
+        Need n = t.Find(id);
+        if (n == null)
+        {
+            n = new Need();
+            n.id = id;
+            t.needs.Add(n);
+        }
+        n.value = start;
+        n.max = Mathf.Max(1f, max);
+        n.perMinute = perGameMinute;
+        n.changed = changed;
+        if (changed != null) changed(n.value, n.max);
+    }
+
+    public static float Get(string id)
+    {
+        if (Current == null) return 0f;
+        Need n = Current.Find(id);
+        return n == null ? 0f : n.value;
+    }
+
+    public static void Change(string id, float amount)
+    {
+        if (Current == null) return;
+        Need n = Current.Find(id);
+        if (n == null) return;
+        float before = n.value;
+        n.value = Mathf.Clamp(n.value + amount, 0f, n.max);
+        if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
+            n.changed(n.value, n.max);
+    }
+
+    public static void Every(float gameMinutes, Action tick)
+    {
+        YardTime t = Ensure();
+        var pulse = new Pulse();
+        pulse.every = Mathf.Max(0.01f, gameMinutes);
+        pulse.tick = tick;
+        t.pulses.Add(pulse);
+    }
+
+    static YardTime Ensure()
+    {
+        if (Current != null) return Current;
+        var go = new GameObject("YardTime");
+        return go.AddComponent<YardTime>();
+    }
+
+    Need Find(string id)
+    {
+        for (int i = 0; i < needs.Count; i++)
+            if (needs[i].id == id) return needs[i];
+        return null;
+    }
+
+    void BuildClock()
+    {
+        var canvasGo = new GameObject("TimeCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 80;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        var go = new GameObject("Clock");
+        go.transform.SetParent(canvasGo.transform, false);
+        clock = go.AddComponent<Text>();
+        clock.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (clock.font == null) clock.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        clock.fontSize = 22;
+        clock.alignment = TextAnchor.UpperRight;
+        clock.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        clock.horizontalOverflow = HorizontalWrapMode.Overflow;
+        clock.verticalOverflow = VerticalWrapMode.Overflow;
+        clock.raycastTarget = false;
+        var rt = clock.rectTransform;
+        rt.anchorMin = new Vector2(1f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-36f, -108f);
+        rt.sizeDelta = new Vector2(240f, 32f);
+        clock.text = "Day 1   06:00";
+    }
+}
