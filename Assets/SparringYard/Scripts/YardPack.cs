@@ -50,11 +50,13 @@ public class YardPack : MonoBehaviour
     Image handIcon;
     Text handMark;
     Text handName;
+    Text handCount;
     Font font;
     bool open;
     bool dragging;
     bool armed;
     bool armedChest;
+    bool suppressUse;
     string armArea;
     int armIndex;
     Vector2 armPos;
@@ -166,6 +168,7 @@ public class YardPack : MonoBehaviour
                 LiftArmed();
             }
         }
+        if (dragging && Input.GetMouseButtonDown(1)) PlaceOneUnderCursor();
         if (dragging && Input.GetMouseButtonUp(0)) FinishDrag();
         for (int i = 0; i < HotCount; i++)
         {
@@ -245,7 +248,7 @@ public class YardPack : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Drag to move   Right click uses   I closes", 16, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "Drag to move   Right click uses   While holding, right click places one", 16, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
@@ -348,11 +351,22 @@ public class YardPack : MonoBehaviour
         handName.rectTransform.sizeDelta = new Vector2(160f, 24f);
         handName.alignment = TextAnchor.MiddleLeft;
         handName.raycastTarget = false;
+        handCount = MakeText("Count", handIcon.transform, "", 16, TextAnchor.LowerRight);
+        handCount.rectTransform.anchorMin = Vector2.zero;
+        handCount.rectTransform.anchorMax = Vector2.one;
+        handCount.rectTransform.offsetMin = new Vector2(0f, -2f);
+        handCount.rectTransform.offsetMax = new Vector2(4f, 0f);
+        handCount.raycastTarget = false;
+    }
+
+    void LateUpdate()
+    {
+        suppressUse = false;
     }
 
     public void OnSlot(string area, int index, bool use)
     {
-        if (!use || dragging || armed) return;
+        if (!use || dragging || armed || suppressUse) return;
         Use(area, index);
         Refresh();
     }
@@ -400,35 +414,65 @@ public class YardPack : MonoBehaviour
 
     void FinishDrag()
     {
-        if (EventSystem.current == null)
+        PackSlot packSlot;
+        ChestSlot chestSlot;
+        FindUnderCursor(out packSlot, out chestSlot);
+        if (packSlot != null) DropOnPack(packSlot.area, packSlot.index);
+        else if (chestSlot != null) DropOnChest(chestSlot);
+        else ReturnHeld();
+        Refresh();
+    }
+
+    void PlaceOneUnderCursor()
+    {
+        if (hand == null || hand.count <= 0) return;
+        suppressUse = true;
+        PackSlot packSlot;
+        ChestSlot chestSlot;
+        FindUnderCursor(out packSlot, out chestSlot);
+        bool placed = false;
+        if (packSlot != null) placed = TryPlaceOne(packSlot.area, packSlot.index);
+        else if (chestSlot != null && chestSlot.chest != null)
+            placed = chestSlot.chest.PlaceOne(chestSlot.index, hand.id);
+        if (!placed) return;
+        hand.count--;
+        if (hand.count <= 0) ClearHand();
+        Refresh();
+    }
+
+    bool TryPlaceOne(string area, int index)
+    {
+        if (hand == null || !Accepts(area, hand)) return false;
+        Stack slot = Get(area, index);
+        if (slot == null)
         {
-            ReturnHeld();
-            Refresh();
-            return;
+            Set(area, index, new Stack { id = hand.id, count = 1 });
+            return true;
         }
+        if (slot.id == hand.id && defs[hand.id].stack)
+        {
+            slot.count++;
+            return true;
+        }
+        return false;
+    }
+
+    void FindUnderCursor(out PackSlot packSlot, out ChestSlot chestSlot)
+    {
+        packSlot = null;
+        chestSlot = null;
+        if (EventSystem.current == null) return;
         var pointer = new PointerEventData(EventSystem.current);
         pointer.position = Input.mousePosition;
         var hits = new List<RaycastResult>();
         EventSystem.current.RaycastAll(pointer, hits);
         foreach (var hit in hits)
         {
-            PackSlot packSlot = hit.gameObject.GetComponentInParent<PackSlot>();
-            if (packSlot != null)
-            {
-                DropOnPack(packSlot.area, packSlot.index);
-                Refresh();
-                return;
-            }
-            ChestSlot chestSlot = hit.gameObject.GetComponentInParent<ChestSlot>();
-            if (chestSlot != null)
-            {
-                DropOnChest(chestSlot);
-                Refresh();
-                return;
-            }
+            packSlot = hit.gameObject.GetComponentInParent<PackSlot>();
+            if (packSlot != null) return;
+            chestSlot = hit.gameObject.GetComponentInParent<ChestSlot>();
+            if (chestSlot != null) return;
         }
-        ReturnHeld();
-        Refresh();
     }
 
     void DropOnPack(string area, int index)
@@ -599,6 +643,11 @@ public class YardPack : MonoBehaviour
         ApplyIcon(handIcon, handMark, def);
         handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
         handName.text = def.name;
+        if (handCount != null)
+        {
+            handCount.text = hand.count.ToString();
+            handCount.gameObject.SetActive(hand.count > 1);
+        }
     }
 
     void Paint(SlotView view, Stack stack)

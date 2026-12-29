@@ -311,6 +311,27 @@ public class YardChest : MonoBehaviour
         return true;
     }
 
+    public bool PlaceOne(int index, string id)
+    {
+        if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id)) return false;
+        bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
+        if (!filled)
+        {
+            lootId[index] = id;
+            lootCount[index] = 1;
+            PaintLoot();
+            return true;
+        }
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (lootId[index] == id && pack != null && pack.Stacks(id))
+        {
+            lootCount[index]++;
+            PaintLoot();
+            return true;
+        }
+        return false;
+    }
+
     public void Restore(int index, string id, int count)
     {
         if (string.IsNullOrEmpty(id) || count <= 0) return;
