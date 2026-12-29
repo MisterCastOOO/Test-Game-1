@@ -7,8 +7,8 @@ public class YardTime : MonoBehaviour
 {
     public static YardTime Current;
 
-    // One real second is one game minute. A full day is 24 real minutes.
-    public float realSecondsPerGameMinute = 1f;
+    // Four real seconds is one game minute. A full day is 1 hour 36 minutes.
+    public float realSecondsPerGameMinute = 4f;
 
     public float GameMinutes { get; private set; }
     public int Day { get { return 1 + Mathf.FloorToInt(GameMinutes / 1440f); } }
