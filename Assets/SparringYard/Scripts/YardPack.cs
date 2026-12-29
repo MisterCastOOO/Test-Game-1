@@ -222,7 +222,9 @@ public class YardPack : MonoBehaviour
         defs["tonic"] = new Def { name = "Health potion", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true };
         defs["sword"] = new Def { name = "Sword", kind = "weapon", color = new Color(0.78f, 0.80f, 0.84f), mark = "S" };
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
+        defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
+        defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         weapon = new Stack { id = "sword", count = 1 };
         armor = new Stack { id = "mail", count = 1 };
         hot[0] = new Stack { id = "tonic", count = 3 };

@@ -1,0 +1,102 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class YardScatter : MonoBehaviour
+{
+    readonly List<SpriteRenderer> trees = new List<SpriteRenderer>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Spawn()
+    {
+        if (UnityEngine.Object.FindObjectOfType<YardScatter>() != null) return;
+        var go = new GameObject("YardScatter");
+        go.AddComponent<YardScatter>();
+    }
+
+    void Start()
+    {
+        TopDownWalker player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        Vector3 origin = player != null ? player.transform.position : Vector3.zero;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+
+        Sprite tree = Resources.Load<Sprite>("World/Tree");
+        if (tree == null) tree = Block(new Color(0.48f, 0.29f, 0.16f, 1f), 32, 96);
+        Sprite stone = Resources.Load<Sprite>("Items/Stone");
+        if (stone == null) stone = Circle(new Color(0.60f, 0.62f, 0.64f, 1f), 32);
+
+        Vector2[] trees =
+        {
+            new Vector2(3.0f, 2.2f),
+            new Vector2(-3.2f, 1.8f),
+            new Vector2(2.4f, -2.6f),
+            new Vector2(-1.8f, 2.8f)
+        };
+        for (int i = 0; i < trees.Length; i++)
+        {
+            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 3.2f, false);
+            if (sr != null) this.trees.Add(sr);
+        }
+
+        Vector2[] stones =
+        {
+            new Vector2(1.6f, 1.4f),
+            new Vector2(-1.2f, -1.6f),
+            new Vector2(3.2f, -0.8f)
+        };
+        for (int i = 0; i < stones.Length; i++)
+            Place("Stone", origin, stones[i], tile, stone, tile * 0.42f, true);
+    }
+
+    void LateUpdate()
+    {
+        for (int i = 0; i < trees.Count; i++)
+        {
+            SpriteRenderer sr = trees[i];
+            if (sr == null || sr.sprite == null) continue;
+            sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
+        }
+    }
+
+    static SpriteRenderer Place(string name, Vector3 origin, Vector2 tiles, float tile, Sprite sprite, float height, bool stone)
+    {
+        var go = new GameObject(name);
+        go.transform.position = origin + new Vector3(tiles.x * tile, tiles.y * tile, 0f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
+        float s = height / Mathf.Max(0.0001f, world);
+        go.transform.localScale = new Vector3(s, s, 1f);
+        if (stone) go.AddComponent<YardStone>();
+        return sr;
+    }
+
+    static Sprite Block(Color color, int w, int h)
+    {
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        var pixels = new Color[w * h];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = color;
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0f), 64f);
+    }
+
+    static Sprite Circle(Color color, int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        var pixels = new Color[size * size];
+        float r = size * 0.5f - 1f;
+        Vector2 c = new Vector2(size * 0.5f, size * 0.5f);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), c);
+                pixels[y * size + x] = d <= r ? color : new Color(0f, 0f, 0f, 0f);
+            }
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0f), 64f);
+    }
+}
