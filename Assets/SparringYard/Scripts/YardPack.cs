@@ -199,6 +199,31 @@ public class YardPack : MonoBehaviour
         if (hand.count <= 0) ClearHand();
     }
 
+    public string SelectedItemId()
+    {
+        if (selectedHot < 0 || selectedHot >= hot.Length) return null;
+        Stack slot = hot[selectedHot];
+        return slot == null ? null : slot.id;
+    }
+
+    public bool UseSelected()
+    {
+        if (hand != null) return false;
+        Stack slot = hot[selectedHot];
+        if (slot == null || !defs.ContainsKey(slot.id)) return false;
+        Def def = defs[slot.id];
+        if (def.kind == "potion")
+        {
+            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+            if (player == null || !player.Heal(def.heal)) return false;
+            slot.count--;
+            if (slot.count <= 0) hot[selectedHot] = null;
+            Refresh();
+            return false;
+        }
+        return def.kind == "weapon";
+    }
+
     public bool Stacks(string id)
     {
         Def def;
@@ -207,7 +232,9 @@ public class YardPack : MonoBehaviour
 
     static readonly Color SlotColor = new Color(0.227f, 0.227f, 0.227f, 1f);
     static readonly Color SlotHover = new Color(0.32f, 0.33f, 0.30f, 1f);
+    static readonly Color SlotSelected = new Color(0.46f, 0.40f, 0.18f, 1f);
     static readonly Color Ink = new Color(0.96f, 0.94f, 0.88f, 1f);
+    int selectedHot;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -223,8 +250,10 @@ public class YardPack : MonoBehaviour
         defs["sword"] = new Def { name = "Sword", kind = "weapon", color = new Color(0.78f, 0.80f, 0.84f), mark = "S" };
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
+        defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
+        defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
     }
 
     void Start()
@@ -276,7 +305,7 @@ public class YardPack : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
             {
-                Use("hot", i);
+                selectedHot = i;
                 Refresh();
             }
         }
@@ -350,7 +379,7 @@ public class YardPack : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Left click moves a stack   Right click takes or places one", 16, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "1-5 selects a slot    Left click uses it", 16, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
@@ -466,7 +495,7 @@ public class YardPack : MonoBehaviour
         foreach (var view in views)
         {
             if (view.area == area && view.index == index)
-                view.frame.color = over ? SlotHover : SlotColor;
+                view.frame.color = FrameColor(area, index, over);
         }
     }
 
@@ -654,6 +683,7 @@ public class YardPack : MonoBehaviour
     {
         foreach (var view in views)
             Paint(view, Get(view.area, view.index));
+        HighlightHotbar();
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
         ApplyIcon(handIcon, handMark, def);
@@ -664,6 +694,22 @@ public class YardPack : MonoBehaviour
             handCount.text = hand.count.ToString();
             handCount.gameObject.SetActive(hand.count > 1);
         }
+    }
+
+    void HighlightHotbar()
+    {
+        foreach (var view in views)
+        {
+            if (view.area == "hot")
+                view.frame.color = FrameColor("hot", view.index, false);
+        }
+    }
+
+    Color FrameColor(string area, int index, bool over)
+    {
+        if (area == "hot" && index == selectedHot)
+            return over ? new Color(0.56f, 0.48f, 0.22f, 1f) : SlotSelected;
+        return over ? SlotHover : SlotColor;
     }
 
     public bool PaintItem(string id, Image icon, Text mark)

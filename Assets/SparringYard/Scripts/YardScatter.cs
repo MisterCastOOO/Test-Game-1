@@ -66,6 +66,7 @@ public class YardScatter : MonoBehaviour
         float s = height / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
         if (stone) go.AddComponent<YardStone>();
+        else go.AddComponent<YardTree>();
         return sr;
     }
 

@@ -49,5 +49,25 @@ public class SwordSwing : MonoBehaviour
             var bone = hit.GetComponent<SkeletonEnemy>();
             if (bone != null) bone.Hit(damage);
         }
+        ChopTree(aim);
+    }
+
+    void ChopTree(Vector2 aim)
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack == null || pack.SelectedItemId() != "axe") return;
+        YardTree best = null;
+        float bestD = tile * 1.8f;
+        Vector2 from = transform.position;
+        foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
+        {
+            Vector2 to = (Vector2)tree.transform.position - from;
+            float d = to.magnitude;
+            if (d > bestD) continue;
+            if (d > 0.05f && Vector2.Dot(to.normalized, aim) < 0.2f) continue;
+            bestD = d;
+            best = tree;
+        }
+        if (best != null) best.Chop();
     }
 }

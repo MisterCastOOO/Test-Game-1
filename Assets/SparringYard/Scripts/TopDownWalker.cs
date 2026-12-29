@@ -250,8 +250,12 @@ public class TopDownWalker : MonoBehaviour
         }
 
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J)
-            || (Input.GetMouseButtonDown(0) && !overUi);
+        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J);
+        if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen())
+        {
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null && pack.UseSelected()) attackPressed = true;
+        }
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 
         float x = 0f;
