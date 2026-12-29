@@ -98,8 +98,7 @@ public class YardPack : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
-        BuildHotbar(canvasGo.transform);
-        BuildSheet(canvasGo.transform);
+        BuildPack(canvasGo.transform);
         BuildHand(canvasGo.transform);
         sheet.SetActive(false);
         Refresh();
@@ -134,22 +133,43 @@ public class YardPack : MonoBehaviour
         }
     }
 
-    void BuildHotbar(Transform canvas)
+    void BuildPack(Transform canvas)
     {
-        float width = HotCount * Slot + (HotCount - 1) * Gap;
-        var root = NewImage("Hotbar", canvas, null);
-        var rt = root.rectTransform;
-        rt.anchorMin = new Vector2(0.5f, 0f);
-        rt.anchorMax = new Vector2(0.5f, 0f);
-        rt.pivot = new Vector2(0.5f, 0f);
-        rt.anchoredPosition = new Vector2(0f, 28f);
-        rt.sizeDelta = new Vector2(width, Slot);
-        root.color = new Color(0f, 0f, 0f, 0f);
-        root.raycastTarget = false;
+        const float pad = 16f;
+        const float equipW = 110f;
+        const float gapCol = 16f;
+        float gridW = HotCount * Slot + (HotCount - 1) * Gap;
+        float gridH = 4 * Slot + 3 * Gap;
+        float width = pad + equipW + gapCol + gridW + pad;
+        float height = 12f + Slot + 26f + gridH + 36f;
+
+        var rootGo = new GameObject("PackRoot");
+        rootGo.transform.SetParent(canvas, false);
+        var rootRt = rootGo.AddComponent<RectTransform>();
+        rootRt.anchorMin = new Vector2(1f, 1f);
+        rootRt.anchorMax = new Vector2(1f, 1f);
+        rootRt.pivot = new Vector2(1f, 1f);
+        rootRt.anchoredPosition = new Vector2(-28f, -117f);
+        rootRt.sizeDelta = new Vector2(width, height);
+
+        var backdrop = NewImage("Pack", rootGo.transform, null);
+        var brt = backdrop.rectTransform;
+        brt.anchorMin = Vector2.zero;
+        brt.anchorMax = Vector2.one;
+        brt.offsetMin = Vector2.zero;
+        brt.offsetMax = Vector2.zero;
+        backdrop.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+        var rim = backdrop.gameObject.AddComponent<Outline>();
+        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        rim.effectDistance = new Vector2(3f, -3f);
+        sheet = backdrop.gameObject;
+
+        float gridLeft = pad + equipW + gapCol;
+        float hotY = height - 12f - Slot * 0.5f;
         for (int i = 0; i < HotCount; i++)
         {
-            float x = i * (Slot + Gap) + Slot * 0.5f;
-            SlotView view = MakeSlot(root.transform, "hot", i, new Vector2(x, Slot * 0.5f));
+            float x = gridLeft + i * (Slot + Gap) + Slot * 0.5f;
+            SlotView view = MakeSlot(rootGo.transform, "hot", i, new Vector2(x, hotY));
             Text key = MakeText("Key", view.frame.transform, (i + 1).ToString(), 16, TextAnchor.UpperLeft);
             var krt = key.rectTransform;
             krt.anchorMin = Vector2.zero;
@@ -159,56 +179,36 @@ public class YardPack : MonoBehaviour
             key.color = new Color(1f, 1f, 1f, 0.55f);
             key.raycastTarget = false;
         }
-    }
 
-    void BuildSheet(Transform canvas)
-    {
-        float gridW = 5 * Slot + 4 * Gap;
-        float gridH = 4 * Slot + 3 * Gap;
-        float width = 24f + 110f + 24f + gridW + 24f;
-        float height = 24f + 42f + gridH + 36f;
-        var root = NewImage("Pack", canvas, null);
-        var rt = root.rectTransform;
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(width, height);
-        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = root.gameObject.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(3f, -3f);
-        sheet = root.gameObject;
-
-        Text title = MakeText("Title", root.transform, "PACK", 28, TextAnchor.UpperLeft);
-        title.rectTransform.anchorMin = new Vector2(0f, 1f);
-        title.rectTransform.anchorMax = new Vector2(1f, 1f);
-        title.rectTransform.pivot = new Vector2(0f, 1f);
-        title.rectTransform.anchoredPosition = new Vector2(24f, -8f);
-        title.rectTransform.sizeDelta = new Vector2(-48f, 34f);
+        Text title = MakeText("Title", backdrop.transform, "PACK", 28, TextAnchor.MiddleLeft);
+        title.rectTransform.anchorMin = new Vector2(0f, 0f);
+        title.rectTransform.anchorMax = new Vector2(0f, 0f);
+        title.rectTransform.pivot = new Vector2(0f, 0.5f);
+        title.rectTransform.anchoredPosition = new Vector2(pad, hotY);
+        title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", root.transform, "Left click moves   Right click uses   I closes", 16, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "Left click moves   Right click uses   I closes", 16, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
-        hint.rectTransform.anchoredPosition = new Vector2(24f, 8f);
-        hint.rectTransform.sizeDelta = new Vector2(-48f, 24f);
+        hint.rectTransform.anchoredPosition = new Vector2(pad, 8f);
+        hint.rectTransform.sizeDelta = new Vector2(-pad * 2f, 24f);
         hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         hint.raycastTarget = false;
 
-        float gridLeft = 24f + 110f + 24f;
-        float gridBottom = 36f;
-        MakeEquip(root.transform, "WEAPON", "weapon", new Vector2(24f + 55f, gridBottom + gridH - Slot * 0.5f));
-        MakeEquip(root.transform, "ARMOR", "armor", new Vector2(24f + 55f, gridBottom + gridH - Slot * 2.5f - Gap));
+        float bagTop = hotY - Slot * 0.5f - 26f - Slot * 0.5f;
+        MakeEquip(backdrop.transform, "WEAPON", "weapon", new Vector2(pad + equipW * 0.5f, bagTop));
+        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(pad + equipW * 0.5f, bagTop - (Slot + Gap)));
 
         int n = 0;
         for (int row = 0; row < 4; row++)
         {
-            for (int col = 0; col < 5; col++)
+            for (int col = 0; col < HotCount; col++)
             {
                 float x = gridLeft + col * (Slot + Gap) + Slot * 0.5f;
-                float y = gridBottom + (3 - row) * (Slot + Gap) + Slot * 0.5f;
-                MakeSlot(root.transform, "bag", n, new Vector2(x, y));
+                float y = bagTop - row * (Slot + Gap);
+                MakeSlot(backdrop.transform, "bag", n, new Vector2(x, y));
                 n++;
             }
         }
