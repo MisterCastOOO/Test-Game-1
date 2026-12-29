@@ -4,6 +4,7 @@ using UnityEngine;
 public class YardScatter : MonoBehaviour
 {
     readonly List<SpriteRenderer> trees = new List<SpriteRenderer>();
+    TopDownWalker player;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
     {
@@ -48,11 +49,24 @@ public class YardScatter : MonoBehaviour
 
     void LateUpdate()
     {
+        if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        float radius = tile * 1.8f;
+        Vector2 at = player != null ? (Vector2)player.transform.position : Vector2.zero;
         for (int i = 0; i < trees.Count; i++)
         {
             SpriteRenderer sr = trees[i];
             if (sr == null || sr.sprite == null) continue;
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
+            float alpha = 1f;
+            if (player != null && at.y > sr.bounds.min.y)
+            {
+                Vector2 closest = sr.bounds.ClosestPoint(at);
+                float dist = Vector2.Distance(at, closest);
+                if (dist < radius)
+                    alpha = Mathf.Lerp(0.28f, 1f, dist / radius);
+            }
+            sr.color = new Color(1f, 1f, 1f, alpha);
         }
     }
 
