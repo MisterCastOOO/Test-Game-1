@@ -134,7 +134,6 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null) return false;
         if (hand == null) return true;
-        if (fromChest || area != originArea || index != originIndex) return false;
         return hand.id == slot.id;
     }
 
@@ -144,7 +143,6 @@ public class YardPack : MonoBehaviour
         int count;
         if (!chest.Peek(index, out id, out count)) return false;
         if (hand == null) return true;
-        if (!fromChest || index != chestIndex) return false;
         return hand.id == id;
     }
 
@@ -722,13 +720,13 @@ public class YardPack : MonoBehaviour
     }
 }
 
-public class PackSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerExitHandler
 {
     public YardPack pack;
     public string area;
     public int index;
 
-    public void OnPointerClick(PointerEventData eventData)
+    public void OnPointerDown(PointerEventData eventData)
     {
         if (pack == null) return;
         if (eventData.button == PointerEventData.InputButton.Left)

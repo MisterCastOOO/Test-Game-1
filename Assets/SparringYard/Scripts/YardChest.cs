@@ -444,12 +444,12 @@ public class YardChest : MonoBehaviour
     }
 }
 
-public class ChestSlot : MonoBehaviour, IPointerClickHandler
+public class ChestSlot : MonoBehaviour, IPointerDownHandler
 {
     public YardChest chest;
     public int index;
 
-    public void OnPointerClick(PointerEventData eventData)
+    public void OnPointerDown(PointerEventData eventData)
     {
         if (chest == null) return;
         if (eventData.button == PointerEventData.InputButton.Left)
