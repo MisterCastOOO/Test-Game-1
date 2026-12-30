@@ -50,6 +50,7 @@ public class SwordSwing : MonoBehaviour
             if (bone != null) bone.Hit(damage);
         }
         ChopTree(aim);
+        HitBush(aim);
     }
 
     void ChopTree(Vector2 aim)
@@ -74,5 +75,25 @@ public class SwordSwing : MonoBehaviour
             best = tree;
         }
         if (best != null) best.Chop();
+    }
+
+    void HitBush(Vector2 aim)
+    {
+        YardBush best = null;
+        float bestD = tile * 1.35f;
+        Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
+        foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
+        {
+            SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            Vector2 at = sr.bounds.center;
+            Vector2 to = at - from;
+            float d = to.magnitude;
+            if (d > bestD || d < 0.01f) continue;
+            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
+            bestD = d;
+            best = bush;
+        }
+        if (best != null) best.Hit();
     }
 }

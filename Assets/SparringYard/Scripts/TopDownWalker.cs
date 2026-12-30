@@ -364,6 +364,13 @@ public class TopDownWalker : MonoBehaviour
             Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
             at = PushCircle(at, trunk, span * 0.5f);
         }
+        foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
+        {
+            SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+            at = PushCircle(at, stump, span * 0.32f);
+        }
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null)
         {

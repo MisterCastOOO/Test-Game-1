@@ -24,6 +24,9 @@ public class YardScatter : MonoBehaviour
         Sprite stone = Resources.Load<Sprite>("Items/Stone");
         if (stone == null) stone = Circle(new Color(0.60f, 0.62f, 0.64f, 1f), 32);
 
+        Sprite bush = Resources.Load<Sprite>("World/Bush");
+        if (bush == null) bush = Block(new Color(0.32f, 0.55f, 0.24f, 1f), 48, 40);
+
         Vector2[] trees =
         {
             new Vector2(3.0f, 2.2f),
@@ -33,7 +36,7 @@ public class YardScatter : MonoBehaviour
         };
         for (int i = 0; i < trees.Length; i++)
         {
-            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 3.2f, false);
+            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 3.2f, "tree");
             if (sr != null) this.trees.Add(sr);
         }
 
@@ -44,7 +47,16 @@ public class YardScatter : MonoBehaviour
             new Vector2(3.2f, -0.8f)
         };
         for (int i = 0; i < stones.Length; i++)
-            Place("Stone", origin, stones[i], tile, stone, tile * 0.42f, true);
+            Place("Stone", origin, stones[i], tile, stone, tile * 0.42f, "stone");
+
+        Vector2[] bushes =
+        {
+            new Vector2(1.1f, -2.4f),
+            new Vector2(-2.5f, -1.6f),
+            new Vector2(4.1f, 0.5f)
+        };
+        for (int i = 0; i < bushes.Length; i++)
+            Place("Bush", origin, bushes[i], tile, bush, tile * 1.05f, "bush");
     }
 
     void LateUpdate()
@@ -78,7 +90,7 @@ public class YardScatter : MonoBehaviour
         }
     }
 
-    static SpriteRenderer Place(string name, Vector3 origin, Vector2 tiles, float tile, Sprite sprite, float height, bool stone)
+    static SpriteRenderer Place(string name, Vector3 origin, Vector2 tiles, float tile, Sprite sprite, float height, string kind)
     {
         var go = new GameObject(name);
         go.transform.position = origin + new Vector3(tiles.x * tile, tiles.y * tile, 0f);
@@ -87,7 +99,8 @@ public class YardScatter : MonoBehaviour
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
-        if (stone) go.AddComponent<YardStone>();
+        if (kind == "stone") go.AddComponent<YardStone>();
+        else if (kind == "bush") go.AddComponent<YardBush>();
         else go.AddComponent<YardTree>();
         return sr;
     }
