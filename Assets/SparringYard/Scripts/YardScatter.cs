@@ -19,7 +19,8 @@ public class YardScatter : MonoBehaviour
         Vector3 origin = player != null ? player.transform.position : Vector3.zero;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
 
-        Sprite tree = Resources.Load<Sprite>("World/Tree");
+        Sprite tree = Resources.Load<Sprite>("World/PineStand");
+        if (tree == null) tree = Resources.Load<Sprite>("World/Tree");
         if (tree == null) tree = Block(new Color(0.48f, 0.29f, 0.16f, 1f), 32, 96);
         Sprite stone = Resources.Load<Sprite>("Items/Stone");
         if (stone == null) stone = Circle(new Color(0.60f, 0.62f, 0.64f, 1f), 32);
@@ -38,7 +39,7 @@ public class YardScatter : MonoBehaviour
         };
         for (int i = 0; i < trees.Length; i++)
         {
-            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 3.2f, "tree");
+            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 2.7f, "tree");
             if (sr != null) this.trees.Add(sr);
         }
 
@@ -78,12 +79,21 @@ public class YardScatter : MonoBehaviour
             SpriteRenderer sr = trees[i];
             if (sr == null || sr.sprite == null) continue;
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
+            YardTree felled = sr.GetComponent<YardTree>();
+            if (felled != null && felled.Down)
+            {
+                Color solid = sr.color;
+                solid.a = 1f;
+                sr.color = solid;
+                continue;
+            }
             float alpha = 1f;
             if (player != null)
             {
                 Vector2 feet = player.Feet();
                 float rise = feet.y - sr.bounds.min.y;
                 float halfW = sr.bounds.extents.x;
+                if (sr.sprite.rect.width >= 200f) halfW *= 148f / 256f;
                 float height = sr.bounds.size.y;
                 // Only while the feet are under the canopy. Standing south stays solid.
                 if (rise > tile * 0.08f && rise < height && Mathf.Abs(feet.x - sr.bounds.center.x) < halfW)

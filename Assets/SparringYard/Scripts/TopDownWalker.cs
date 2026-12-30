@@ -364,9 +364,14 @@ public class TopDownWalker : MonoBehaviour
         {
             SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
             if (sr == null || sr.sprite == null) continue;
-            // One tile at the trunk base. The rest of the trunk stays walkable.
+            if (tree.Down)
+            {
+                at = PushRect(at, tree.FallenBody(), span * 0.04f);
+                continue;
+            }
+            // One tile at the trunk base. The rest of the canopy stays walkable.
             Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-            at = PushCircle(at, trunk, span * 0.5f);
+            at = PushCircle(at, trunk, span * 0.38f);
         }
         foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
         {
@@ -381,6 +386,13 @@ public class TopDownWalker : MonoBehaviour
             if (sr == null || sr.sprite == null) continue;
             Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
             at = PushCircle(at, foot, span * 0.42f);
+        }
+        foreach (YardStump stump in Object.FindObjectsOfType<YardStump>())
+        {
+            SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
+            at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
         }
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null)
