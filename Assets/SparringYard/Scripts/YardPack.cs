@@ -20,6 +20,7 @@ public class YardPack : MonoBehaviour
         public string mark;
         public Sprite sprite;
         public bool stack;
+        public bool usable;
     }
 
     class Stack
@@ -210,29 +211,34 @@ public class YardPack : MonoBehaviour
 
     public bool UseSelected()
     {
+        if (ConsumeSelected()) return false;
+        if (hand != null) return false;
+        Stack slot = hot[selectedHot];
+        if (slot == null || !defs.ContainsKey(slot.id)) return false;
+        return defs[slot.id].kind == "weapon";
+    }
+
+    bool ConsumeSelected()
+    {
         if (hand != null) return false;
         Stack slot = hot[selectedHot];
         if (slot == null || !defs.ContainsKey(slot.id)) return false;
         Def def = defs[slot.id];
+        if (!def.usable) return false;
+        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         if (def.kind == "potion")
         {
-            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
             if (player == null || !player.Heal(def.heal)) return false;
-            slot.count--;
-            if (slot.count <= 0) hot[selectedHot] = null;
-            Refresh();
-            return false;
         }
-        if (def.kind == "water")
+        else if (def.kind == "water")
         {
-            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
             if (player == null || !player.Drink(def.drink)) return false;
-            slot.count--;
-            if (slot.count <= 0) hot[selectedHot] = null;
-            Refresh();
-            return false;
         }
-        return def.kind == "weapon";
+        else return false;
+        slot.count--;
+        if (slot.count <= 0) hot[selectedHot] = null;
+        Refresh();
+        return true;
     }
 
     public bool Stacks(string id)
@@ -257,12 +263,12 @@ public class YardPack : MonoBehaviour
 
     void Awake()
     {
-        defs["tonic"] = new Def { name = "Health potion", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true };
+        defs["tonic"] = new Def { name = "Health potion", kind = "potion", heal = 35, color = new Color(0.80f, 0.16f, 0.13f), mark = "T", stack = true, usable = true };
         defs["sword"] = new Def { name = "Sword", kind = "weapon", color = new Color(0.78f, 0.80f, 0.84f), mark = "S" };
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
-        defs["skin"] = new Def { name = "Water skin", kind = "water", drink = 50, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true };
+        defs["skin"] = new Def { name = "Water skin", kind = "water", drink = 50, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true, usable = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
@@ -318,7 +324,8 @@ public class YardPack : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
             {
-                selectedHot = i;
+                if (selectedHot == i) ConsumeSelected();
+                else selectedHot = i;
                 Refresh();
             }
         }
