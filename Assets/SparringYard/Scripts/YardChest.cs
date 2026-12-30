@@ -113,9 +113,9 @@ public class YardChest : MonoBehaviour
     void LateUpdate()
     {
         if (body == null || player == null) return;
-        float mine = body.sprite != null ? body.bounds.min.y : transform.position.y;
-        SpriteRenderer theirs = player.GetComponentInChildren<SpriteRenderer>();
-        float other = theirs != null && theirs.sprite != null ? theirs.bounds.min.y : player.transform.position.y;
+        float mine = body.bounds.min.y;
+        if (body.sprite != null) mine += body.bounds.size.y * (7f / 48f);
+        float other = player.Feet().y;
         int order = YardFit.FootOrder(mine);
         int playerOrder = YardFit.FootOrder(other);
         if (mine <= other) order = Mathf.Max(order, playerOrder + 2);

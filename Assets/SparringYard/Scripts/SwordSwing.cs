@@ -55,16 +55,21 @@ public class SwordSwing : MonoBehaviour
     void ChopTree(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
+        // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
         if (pack == null || pack.SelectedItemId() != "axe") return;
         YardTree best = null;
-        float bestD = tile * 1.8f;
-        Vector2 from = transform.position;
+        float bestD = tile * 1.35f;
+        Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
         foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
         {
-            Vector2 to = (Vector2)tree.transform.position - from;
+            SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            // The pivot sits on the ground. Aim from the feet so the south side connects.
+            Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y + tile * 0.2f);
+            Vector2 to = trunk - from;
             float d = to.magnitude;
-            if (d > bestD) continue;
-            if (d > 0.05f && Vector2.Dot(to.normalized, aim) < 0.2f) continue;
+            if (d > bestD || d < 0.01f) continue;
+            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
             bestD = d;
             best = tree;
         }

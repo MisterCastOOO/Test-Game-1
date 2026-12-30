@@ -292,7 +292,6 @@ public class YardPack : MonoBehaviour
 
     void Start()
     {
-        weapon = new Stack { id = "sword", count = 1 };
         armor = new Stack { id = "mail", count = 1 };
         hot[0] = new Stack { id = "tonic", count = 3 };
         bag[0] = new Stack { id = "tonic", count = 1 };
@@ -426,8 +425,7 @@ public class YardPack : MonoBehaviour
 
         float equipX = pad + gridW + gapCol + equipW * 0.5f;
         float bagTop = hotY - Slot * 0.5f - 26f - Slot * 0.5f;
-        MakeEquip(backdrop.transform, "WEAPON", "weapon", new Vector2(equipX, bagTop));
-        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(equipX, bagTop - (Slot + Gap)));
+        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(equipX, bagTop));
 
         int n = 0;
         for (int row = 0; row < 4; row++)

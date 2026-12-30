@@ -369,7 +369,7 @@ public class TopDownWalker : MonoBehaviour
         {
             SpriteRenderer box = chest.GetComponent<SpriteRenderer>();
             if (box != null && box.sprite != null)
-                at = PushRect(at, box.bounds, span * 0.08f);
+                at = PushRect(at, ChestBody(box), span * 0.02f);
         }
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)
@@ -382,6 +382,22 @@ public class TopDownWalker : MonoBehaviour
         Vector2 p = transform.position;
         if (tile > 0.0001f) p.y -= tile;
         return p;
+    }
+
+    // The frame is 48px with the wood in the lower middle. The back of the lid stays open
+    // so the player can stand behind the chest instead of being pushed a body-length north.
+    static Bounds ChestBody(SpriteRenderer box)
+    {
+        Bounds b = box.bounds;
+        const float left = 6f / 48f;
+        const float right = 44f / 48f;
+        const float bottom = 7f / 48f;
+        const float top = 7f / 48f + (34f / 48f) * 0.55f;
+        var solid = new Bounds();
+        solid.SetMinMax(
+            new Vector3(b.min.x + b.size.x * left, b.min.y + b.size.y * bottom, b.min.z),
+            new Vector3(b.min.x + b.size.x * right, b.min.y + b.size.y * top, b.max.z));
+        return solid;
     }
 
     static Vector2 PushCircle(Vector2 point, Vector2 other, float gap)
