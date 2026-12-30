@@ -5,7 +5,7 @@ using UnityEngine.UI;
 public class YardChest : MonoBehaviour
 {
     const float OpenTime = 0.9f;
-    const int LootSlots = 4;
+    const int LootSlots = 20;
 
     enum Phase { Idle, Opening, Open, Closing }
 
@@ -133,7 +133,9 @@ public class YardChest : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
-        rt.sizeDelta = new Vector2(pr.sizeDelta.x, 94f);
+        float gridW = 5f * 70f + 4f * 8f;
+        float gridH = 4f * 70f + 3f * 8f;
+        rt.sizeDelta = new Vector2(gridW + 32f, gridH + 32f);
         rt.anchoredPosition = pr.anchoredPosition + new Vector2(0f, -(pr.sizeDelta.y + 8f));
     }
 
@@ -214,7 +216,7 @@ public class YardChest : MonoBehaviour
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(28f, -480f);
-        rt.sizeDelta = new Vector2(540f, 94f);
+        rt.sizeDelta = new Vector2(5f * 70f + 4f * 8f + 32f, 4f * 70f + 3f * 8f + 32f);
         root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
         var rim = root.gameObject.AddComponent<Outline>();
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
@@ -224,14 +226,18 @@ public class YardChest : MonoBehaviour
 
         float slot = 70f;
         float gap = 8f;
+        float gridH = 4f * slot + 3f * gap;
+        float height = gridH + 32f;
         for (int i = 0; i < LootSlots; i++)
         {
+            int col = i % 5;
+            int row = i / 5;
             var frame = NewImage("Slot" + i, root.transform);
             var fr = frame.rectTransform;
             fr.anchorMin = new Vector2(0f, 0f);
             fr.anchorMax = new Vector2(0f, 0f);
             fr.pivot = new Vector2(0.5f, 0.5f);
-            fr.anchoredPosition = new Vector2(16f + i * (slot + gap) + slot * 0.5f, 47f);
+            fr.anchoredPosition = new Vector2(16f + col * (slot + gap) + slot * 0.5f, height - 16f - row * (slot + gap) - slot * 0.5f);
             fr.sizeDelta = new Vector2(slot, slot);
             frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
             var click = frame.gameObject.AddComponent<ChestSlot>();
@@ -451,7 +457,7 @@ public class YardChest : MonoBehaviour
     }
 }
 
-public class ChestSlot : MonoBehaviour, IPointerDownHandler
+public class ChestSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerExitHandler
 {
     public YardChest chest;
     public int index;
@@ -463,5 +469,21 @@ public class ChestSlot : MonoBehaviour, IPointerDownHandler
             chest.Click(index);
         else if (eventData.button == PointerEventData.InputButton.Right)
             chest.AltClick(index);
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (chest == null) return;
+        string id;
+        int count;
+        if (!chest.Peek(index, out id, out count)) return;
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.ShowName(pack.ItemName(id), (RectTransform)transform);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.HideName();
     }
 }

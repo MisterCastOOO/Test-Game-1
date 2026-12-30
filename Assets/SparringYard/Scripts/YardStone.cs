@@ -17,7 +17,7 @@ public class YardStone : MonoBehaviour
         prompt.text = "E";
         prompt.anchor = TextAnchor.MiddleCenter;
         prompt.alignment = TextAlignment.Center;
-        prompt.characterSize = 0.35f;
+        prompt.characterSize = 0.16f;
         prompt.fontSize = 32;
         prompt.color = new Color(0.96f, 0.94f, 0.88f, 1f);
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

@@ -121,6 +121,9 @@ public class TopDownWalker : MonoBehaviour
     public int Hunger { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
 
+    float hp = 100f;
+    float seenMinutes = -1f;
+
     const float BodyPixels = 62f;
 
     Transform visual;
@@ -145,6 +148,7 @@ public class TopDownWalker : MonoBehaviour
     {
         PixelLibrary.Load();
         Health = maxHealth;
+        hp = maxHealth;
         Thirst = maxThirst / 2;
         Hunger = maxHunger;
         // Thirst empties in 20 game hours, about two drinks a day.
@@ -243,6 +247,7 @@ public class TopDownWalker : MonoBehaviour
 
     void Update()
     {
+        DrainNeeds();
         if (hurt > 0f)
         {
             hurt -= Time.deltaTime;
@@ -368,6 +373,7 @@ public class TopDownWalker : MonoBehaviour
     {
         if (Health <= 0) return;
         Health = Mathf.Max(0, Health - amount);
+        hp = Health;
         hurt = 0.15f;
     }
 
@@ -375,6 +381,7 @@ public class TopDownWalker : MonoBehaviour
     {
         if (!Alive || amount <= 0 || Health >= maxHealth) return false;
         Health = Mathf.Min(maxHealth, Health + amount);
+        hp = Health;
         return true;
     }
 
@@ -400,6 +407,33 @@ public class TopDownWalker : MonoBehaviour
     void OnHunger(float value, float max)
     {
         Hunger = Mathf.RoundToInt(value);
+    }
+
+    // At 10 or below, health lasts three game days. Either need being that low is enough.
+    void DrainNeeds()
+    {
+        if (!Alive) return;
+        YardTime clock = YardTime.Current;
+        if (clock == null) return;
+        float now = clock.GameMinutes;
+        if (seenMinutes < 0f)
+        {
+            seenMinutes = now;
+            hp = Health;
+            return;
+        }
+        float delta = now - seenMinutes;
+        seenMinutes = now;
+        if (delta <= 0f) return;
+        if (Hunger > 10 && Thirst > 10) return;
+        hp -= delta * (maxHealth / (3f * 1440f));
+        if (hp < 0f) hp = 0f;
+        Health = Mathf.CeilToInt(hp);
+        if (Health <= 0)
+        {
+            Health = 0;
+            hp = 0f;
+        }
     }
 
 #if UNITY_EDITOR
