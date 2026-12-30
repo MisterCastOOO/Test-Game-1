@@ -51,22 +51,30 @@ public class YardScatter : MonoBehaviour
     {
         if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        float radius = tile * 1.8f;
-        Vector2 at = player != null ? (Vector2)player.transform.position : Vector2.zero;
         for (int i = 0; i < trees.Count; i++)
         {
             SpriteRenderer sr = trees[i];
             if (sr == null || sr.sprite == null) continue;
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
             float alpha = 1f;
-            if (player != null && at.y > sr.bounds.min.y)
+            if (player != null)
             {
-                Vector2 closest = sr.bounds.ClosestPoint(at);
-                float dist = Vector2.Distance(at, closest);
-                if (dist < radius)
-                    alpha = Mathf.Lerp(0.28f, 1f, dist / radius);
+                Vector2 feet = player.Feet();
+                float rise = feet.y - sr.bounds.min.y;
+                float halfW = sr.bounds.extents.x;
+                float height = sr.bounds.size.y;
+                // Only while the feet are under the canopy. Standing south stays solid.
+                if (rise > tile * 0.08f && rise < height && Mathf.Abs(feet.x - sr.bounds.center.x) < halfW)
+                {
+                    float nx = Mathf.Abs(feet.x - sr.bounds.center.x) / Mathf.Max(0.0001f, halfW);
+                    float ny = rise / Mathf.Max(0.0001f, height);
+                    float dist = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny));
+                    alpha = Mathf.Lerp(0.32f, 1f, dist);
+                }
             }
-            sr.color = new Color(1f, 1f, 1f, alpha);
+            Color tint = sr.color;
+            tint.a = alpha;
+            sr.color = tint;
         }
     }
 

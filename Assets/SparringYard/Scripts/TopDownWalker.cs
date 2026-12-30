@@ -308,6 +308,7 @@ public class TopDownWalker : MonoBehaviour
         }
 
         KeepOffDummy();
+        KeepOffSolids();
 
         if (attackT > 0f) attackT += Time.deltaTime;
         if (attackT >= 0.48f) attackT = 0f;
@@ -348,6 +349,67 @@ public class TopDownWalker : MonoBehaviour
         if (stopGap <= 0.0001f) return;
         PracticeDummy dummy = Object.FindObjectOfType<PracticeDummy>();
         if (dummy != null) PushOut(dummy.transform.position, stopGap);
+    }
+
+    void KeepOffSolids()
+    {
+        float span = Mathf.Max(0.0001f, tile);
+        Vector2 feet = Feet();
+        Vector2 at = feet;
+        foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
+        {
+            SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            // One tile at the trunk base. The rest of the trunk stays walkable.
+            Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+            at = PushCircle(at, trunk, span * 0.5f);
+        }
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        if (chest != null)
+        {
+            SpriteRenderer box = chest.GetComponent<SpriteRenderer>();
+            if (box != null && box.sprite != null)
+                at = PushRect(at, box.bounds, span * 0.08f);
+        }
+        Vector2 delta = at - feet;
+        if (delta.sqrMagnitude > 0f)
+            transform.position += (Vector3)delta;
+    }
+
+    public Vector2 Feet()
+    {
+        // The drawn body is two tiles tall and the pivot sits in the middle.
+        Vector2 p = transform.position;
+        if (tile > 0.0001f) p.y -= tile;
+        return p;
+    }
+
+    static Vector2 PushCircle(Vector2 point, Vector2 other, float gap)
+    {
+        Vector2 away = point - other;
+        if (away.sqrMagnitude < 0.0001f) away = Vector2.down;
+        if (away.magnitude < gap)
+            point += away.normalized * (gap - away.magnitude);
+        return point;
+    }
+
+    static Vector2 PushRect(Vector2 point, Bounds box, float pad)
+    {
+        float minX = box.min.x - pad;
+        float maxX = box.max.x + pad;
+        float minY = box.min.y - pad;
+        float maxY = box.max.y + pad;
+        if (point.x <= minX || point.x >= maxX || point.y <= minY || point.y >= maxY) return point;
+        float left = point.x - minX;
+        float right = maxX - point.x;
+        float down = point.y - minY;
+        float up = maxY - point.y;
+        float nearest = Mathf.Min(Mathf.Min(left, right), Mathf.Min(down, up));
+        if (nearest == left) point.x = minX;
+        else if (nearest == right) point.x = maxX;
+        else if (nearest == down) point.y = minY;
+        else point.y = maxY;
+        return point;
     }
 
     void PushOut(Vector3 other, float gap)
@@ -410,6 +472,7 @@ public class TopDownWalker : MonoBehaviour
     }
 
     // At 10 or below, health lasts three game days. Either need being that low is enough.
+    // Both empty is one and a half times that drain.
     void DrainNeeds()
     {
         if (!Alive) return;
@@ -426,7 +489,9 @@ public class TopDownWalker : MonoBehaviour
         seenMinutes = now;
         if (delta <= 0f) return;
         if (Hunger > 10 && Thirst > 10) return;
-        hp -= delta * (maxHealth / (3f * 1440f));
+        float rate = maxHealth / (3f * 1440f);
+        if (Hunger <= 0 && Thirst <= 0) rate *= 1.5f;
+        hp -= delta * rate;
         if (hp < 0f) hp = 0f;
         Health = Mathf.CeilToInt(hp);
         if (Health <= 0)

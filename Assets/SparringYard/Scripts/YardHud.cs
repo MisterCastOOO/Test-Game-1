@@ -75,6 +75,7 @@ public class YardHud : MonoBehaviour
         var thirstSprite = Sprite.Create(thirstTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
         MakeLayer(thirstRoot.transform, "ThirstFill", thirstSprite);
         MakeLayer(thirstRoot.transform, "ThirstFrame", bar);
+        MakeTitle(thirstRoot.transform, "Thirst");
         Paint(thirstTex, 0.5f, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f));
 
         var hungerRoot = new GameObject("HungerBar");
@@ -92,6 +93,7 @@ public class YardHud : MonoBehaviour
         var hungerSprite = Sprite.Create(hungerTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
         MakeLayer(hungerRoot.transform, "HungerFill", hungerSprite);
         MakeLayer(hungerRoot.transform, "HungerFrame", bar);
+        MakeTitle(hungerRoot.transform, "Hunger");
         Paint(hungerTex, 1f, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
     }
 
@@ -109,6 +111,31 @@ public class YardHud : MonoBehaviour
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
         return img;
+    }
+
+    static void MakeTitle(Transform parent, string value)
+    {
+        var go = new GameObject(value);
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (text.font == null) text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.text = value;
+        text.fontSize = 36;
+        text.fontStyle = FontStyle.Bold;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        text.raycastTarget = false;
+        var rt = text.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        var outline = go.AddComponent<Outline>();
+        outline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
+        outline.effectDistance = new Vector2(2f, -2f);
     }
 
     void Update()
