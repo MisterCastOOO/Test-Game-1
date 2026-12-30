@@ -39,7 +39,7 @@ public class YardScatter : MonoBehaviour
         };
         for (int i = 0; i < trees.Length; i++)
         {
-            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 5.4f, "tree");
+            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 6.3f, "tree");
             if (sr != null) this.trees.Add(sr);
         }
 

@@ -9,7 +9,9 @@ public class YardShake : MonoBehaviour
 
     public void Kick()
     {
-        Capture();
+        rest = transform.position;
+        tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        placed = true;
         time = 0.16f;
     }
 

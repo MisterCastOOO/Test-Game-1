@@ -66,6 +66,22 @@ public class SwordSwing : MonoBehaviour
         {
             SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
             if (sr == null || sr.sprite == null) continue;
+            if (tree.Down)
+            {
+                Bounds box = tree.FallenBody();
+                Vector2 point = new Vector2(
+                    Mathf.Clamp(from.x, box.min.x, box.max.x),
+                    Mathf.Clamp(from.y, box.min.y, box.max.y));
+                float gap = Vector2.Distance(from, point);
+                if (gap > tile * 1.2f) continue;
+                if (gap > 0.05f && Vector2.Dot((point - from).normalized, aim) < 0.05f) continue;
+                if (gap < bestD)
+                {
+                    bestD = gap;
+                    best = tree;
+                }
+                continue;
+            }
             // The pivot sits on the ground. Aim from the feet so the south side connects.
             Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y + tile * 0.2f);
             Vector2 to = trunk - from;

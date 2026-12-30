@@ -5,6 +5,7 @@ public class YardTree : MonoBehaviour
     const float FrameTime = 0.07f;
 
     int left = 3;
+    int logsLeft = 3;
     float flash;
     int frame;
     float frameT;
@@ -16,6 +17,7 @@ public class YardTree : MonoBehaviour
     SpriteRenderer body;
     YardShake shake;
     Sprite[] fall;
+    Vector3 standScale;
 
     public bool Down { get { return down; } }
 
@@ -23,6 +25,7 @@ public class YardTree : MonoBehaviour
     {
         body = GetComponent<SpriteRenderer>();
         planted = transform.position;
+        standScale = transform.localScale;
         shake = gameObject.AddComponent<YardShake>();
         fall = new Sprite[9];
         for (int i = 0; i < fall.Length; i++)
@@ -31,6 +34,17 @@ public class YardTree : MonoBehaviour
 
     public void Chop()
     {
+        if (down)
+        {
+            if (logsLeft <= 0) return;
+            logsLeft--;
+            flash = 0.12f;
+            if (shake != null) shake.Kick();
+            if (logsLeft > 0) return;
+            DropLogs();
+            Destroy(gameObject);
+            return;
+        }
         if (dying || left <= 0) return;
         left--;
         flash = 0.12f;
@@ -74,7 +88,7 @@ public class YardTree : MonoBehaviour
         sr.sprite = sprite;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
-        float s = (tile * 1.4f) / Mathf.Max(0.0001f, world);
+        float s = (tile * 0.82f) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
         go.AddComponent<YardStump>();
     }
@@ -99,7 +113,6 @@ public class YardTree : MonoBehaviour
             }
         }
         if (dying) Settle();
-        if (down) return;
         if (flash > 0f)
         {
             flash -= Time.deltaTime;
@@ -108,16 +121,31 @@ public class YardTree : MonoBehaviour
         else body.color = new Color(1f, 1f, 1f, body.color.a);
     }
 
+    void DropLogs()
+    {
+        Vector2 origin = FallenBody().center;
+        for (int i = 0; i < 3; i++)
+        {
+            float ang = 50f * i + Random.Range(-18f, 18f);
+            float rad = ang * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            if (dir.y < 0.25f) dir.y = 0.35f;
+            YardTwig.Spawn(origin, dir.normalized, "log", "Items/Log", 0.85f);
+        }
+    }
+
     // The clip keeps the trunk on the pivot. Slide it as it tips so the
     // root end finishes just beside the stump, on the side it fell.
     void Settle()
     {
         float along = frame <= 2 ? 0f : Mathf.Clamp01((frame - 2) / 6f);
         if (down) along = 1f;
+        float grow = Mathf.Lerp(1f, 1.18f, along);
+        transform.localScale = standScale * grow;
         float wpp = body.bounds.size.y > 0.001f ? body.bounds.size.y / 256f : 0.01f;
         float dir = fallLeft ? -1f : 1f;
         Vector3 p = planted;
-        p.x += dir * 140f * along * wpp;
+        p.x += dir * 124f * along * wpp;
         transform.position = p;
     }
 }
