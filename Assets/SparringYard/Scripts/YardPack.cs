@@ -67,9 +67,10 @@ public class YardPack : MonoBehaviour
 
     public void SetOpen(bool value)
     {
-        if (dragging) CancelDrag();
+        if (hand != null) ReturnHeld();
         open = value;
         if (sheet != null) sheet.SetActive(open);
+        Refresh();
     }
 
     public void Click(string area, int index)
