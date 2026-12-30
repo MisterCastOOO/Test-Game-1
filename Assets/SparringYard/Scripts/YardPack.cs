@@ -15,6 +15,7 @@ public class YardPack : MonoBehaviour
         public string name;
         public string kind;
         public int heal;
+        public int drink;
         public Color color;
         public string mark;
         public Sprite sprite;
@@ -221,6 +222,15 @@ public class YardPack : MonoBehaviour
             Refresh();
             return false;
         }
+        if (def.kind == "water")
+        {
+            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+            if (player == null || !player.Drink(def.drink)) return false;
+            slot.count--;
+            if (slot.count <= 0) hot[selectedHot] = null;
+            Refresh();
+            return false;
+        }
         return def.kind == "weapon";
     }
 
@@ -251,9 +261,11 @@ public class YardPack : MonoBehaviour
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
+        defs["skin"] = new Def { name = "Water skin", kind = "water", drink = 50, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
+        defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
     }
 
     void Start()
