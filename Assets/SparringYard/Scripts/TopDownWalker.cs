@@ -117,6 +117,8 @@ public class TopDownWalker : MonoBehaviour
     public int Health { get; private set; } = 100;
     public int maxThirst = 100;
     public int Thirst { get; private set; } = 50;
+    public int maxHunger = 100;
+    public int Hunger { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
 
     const float BodyPixels = 62f;
@@ -144,6 +146,11 @@ public class TopDownWalker : MonoBehaviour
         PixelLibrary.Load();
         Health = maxHealth;
         Thirst = maxThirst / 2;
+        Hunger = maxHunger;
+        // Thirst empties in 20 game hours, about two drinks a day.
+        // Hunger empties in 36 game hours, about one meal a day.
+        YardTime.Watch("thirst", Thirst, maxThirst, -100f / (20f * 60f), OnThirst);
+        YardTime.Watch("hunger", Hunger, maxHunger, -100f / (36f * 60f), OnHunger);
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -373,9 +380,26 @@ public class TopDownWalker : MonoBehaviour
 
     public bool Drink(int amount)
     {
-        if (!Alive || amount <= 0 || Thirst >= maxThirst) return false;
-        Thirst = Mathf.Min(maxThirst, Thirst + amount);
+        if (!Alive || amount <= 0 || YardTime.Get("thirst") >= maxThirst - 0.01f) return false;
+        YardTime.Change("thirst", amount);
         return true;
+    }
+
+    public bool Eat(int amount)
+    {
+        if (!Alive || amount <= 0 || YardTime.Get("hunger") >= maxHunger - 0.01f) return false;
+        YardTime.Change("hunger", amount);
+        return true;
+    }
+
+    void OnThirst(float value, float max)
+    {
+        Thirst = Mathf.RoundToInt(value);
+    }
+
+    void OnHunger(float value, float max)
+    {
+        Hunger = Mathf.RoundToInt(value);
     }
 
 #if UNITY_EDITOR

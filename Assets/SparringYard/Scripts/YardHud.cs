@@ -6,8 +6,10 @@ public class YardHud : MonoBehaviour
     Image fill;
     Texture2D fillTex;
     Texture2D thirstTex;
+    Texture2D hungerTex;
     float shown = -1f;
     float thirstShown = -1f;
+    float hungerShown = -1f;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -56,7 +58,7 @@ public class YardHud : MonoBehaviour
         var fillSprite = Sprite.Create(fillTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
         fill = MakeLayer(root.transform, "HealthFill", fillSprite);
         MakeLayer(root.transform, "HealthFrame", bar);
-        Paint(fillTex, 1f, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f), true);
+        Paint(fillTex, 1f, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f));
 
         var thirstRoot = new GameObject("ThirstBar");
         thirstRoot.transform.SetParent(canvasGo.transform, false);
@@ -73,7 +75,24 @@ public class YardHud : MonoBehaviour
         var thirstSprite = Sprite.Create(thirstTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
         MakeLayer(thirstRoot.transform, "ThirstFill", thirstSprite);
         MakeLayer(thirstRoot.transform, "ThirstFrame", bar);
-        Paint(thirstTex, 0.5f, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f), false);
+        Paint(thirstTex, 0.5f, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f));
+
+        var hungerRoot = new GameObject("HungerBar");
+        hungerRoot.transform.SetParent(canvasGo.transform, false);
+        var hungerRt = hungerRoot.AddComponent<RectTransform>();
+        hungerRt.anchorMin = new Vector2(1f, 1f);
+        hungerRt.anchorMax = new Vector2(1f, 1f);
+        hungerRt.pivot = new Vector2(1f, 1f);
+        hungerRt.anchoredPosition = new Vector2(-28f, -192f);
+        hungerRt.sizeDelta = new Vector2(483f, 75f);
+
+        hungerTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        hungerTex.filterMode = FilterMode.Point;
+        hungerTex.wrapMode = TextureWrapMode.Clamp;
+        var hungerSprite = Sprite.Create(hungerTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        MakeLayer(hungerRoot.transform, "HungerFill", hungerSprite);
+        MakeLayer(hungerRoot.transform, "HungerFrame", bar);
+        Paint(hungerTex, 1f, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
     }
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
@@ -94,24 +113,36 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
-        if (fillTex == null || thirstTex == null) return;
+        if (fillTex == null || thirstTex == null || hungerTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
         float thirst = 0.5f;
+        float hunger = 1f;
         if (player != null && player.maxHealth > 0)
             frac = Mathf.Clamp01((float)player.Health / player.maxHealth);
         if (player != null && player.maxThirst > 0)
             thirst = Mathf.Clamp01((float)player.Thirst / player.maxThirst);
+        if (player != null && player.maxHunger > 0)
+            hunger = Mathf.Clamp01((float)player.Hunger / player.maxHunger);
         if (Mathf.Abs(frac - shown) >= 0.001f)
-            Paint(fillTex, frac, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f), true);
+        {
+            shown = frac;
+            Paint(fillTex, frac, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f));
+        }
         if (Mathf.Abs(thirst - thirstShown) >= 0.001f)
-            Paint(thirstTex, thirst, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f), false);
+        {
+            thirstShown = thirst;
+            Paint(thirstTex, thirst, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f));
+        }
+        if (Mathf.Abs(hunger - hungerShown) >= 0.001f)
+        {
+            hungerShown = hunger;
+            Paint(hungerTex, hunger, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
+        }
     }
 
-    void Paint(Texture2D tex, float frac, Color ink, bool health)
+    void Paint(Texture2D tex, float frac, Color ink)
     {
-        if (health) shown = frac;
-        else thirstShown = frac;
         var clear = new Color(0f, 0f, 0f, 0f);
         var grey = new Color(58f / 255f, 58f / 255f, 58f / 255f, 1f);
         int tip = frac <= 0f ? 19 : 20 + Mathf.RoundToInt(134f * frac);
