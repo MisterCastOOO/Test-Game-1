@@ -26,6 +26,8 @@ public class YardScatter : MonoBehaviour
 
         Sprite bush = Resources.Load<Sprite>("World/Bush");
         if (bush == null) bush = Block(new Color(0.32f, 0.55f, 0.24f, 1f), 48, 40);
+        Sprite boulder = Resources.Load<Sprite>("World/Boulder");
+        if (boulder == null) boulder = Block(new Color(0.55f, 0.56f, 0.58f, 1f), 40, 28);
 
         Vector2[] trees =
         {
@@ -57,6 +59,14 @@ public class YardScatter : MonoBehaviour
         };
         for (int i = 0; i < bushes.Length; i++)
             Place("Bush", origin, bushes[i], tile, bush, tile * 1.05f, "bush");
+
+        Vector2[] boulders =
+        {
+            new Vector2(-4.2f, -0.5f),
+            new Vector2(0.3f, 3.4f)
+        };
+        for (int i = 0; i < boulders.Length; i++)
+            Place("Boulder", origin, boulders[i], tile, boulder, tile * 0.95f, "boulder");
     }
 
     void LateUpdate()
@@ -101,6 +111,7 @@ public class YardScatter : MonoBehaviour
         go.transform.localScale = new Vector3(s, s, 1f);
         if (kind == "stone") go.AddComponent<YardStone>();
         else if (kind == "bush") go.AddComponent<YardBush>();
+        else if (kind == "boulder") go.AddComponent<YardBoulder>();
         else go.AddComponent<YardTree>();
         return sr;
     }

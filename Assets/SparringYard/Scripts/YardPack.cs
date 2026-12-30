@@ -329,6 +329,7 @@ public class YardPack : MonoBehaviour
         defs["mail"] = new Def { name = "Mail", kind = "armor", color = new Color(0.42f, 0.55f, 0.64f), mark = "M" };
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
+        defs["pick"] = new Def { name = "Pickaxe", kind = "weapon", color = new Color(0.62f, 0.64f, 0.68f), mark = "P" };
         defs["skin"] = new Def { name = "Water skin", kind = "water", drink = 50, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true, usable = true };
         defs["bread"] = new Def { name = "Bread", kind = "food", food = 50, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
@@ -336,6 +337,7 @@ public class YardPack : MonoBehaviour
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
+        defs["pick"].sprite = Resources.Load<Sprite>("Items/Pickaxe");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");

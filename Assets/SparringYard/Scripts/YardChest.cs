@@ -63,6 +63,8 @@ public class YardChest : MonoBehaviour
         lootCount[0] = 2;
         lootId[1] = "axe";
         lootCount[1] = 1;
+        lootId[4] = "pick";
+        lootCount[4] = 1;
         lootId[2] = "skin";
         lootCount[2] = 1;
         lootId[3] = "bread";

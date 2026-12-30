@@ -375,6 +375,13 @@ public class TopDownWalker : MonoBehaviour
             Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
             at = PushCircle(at, stump, span * 0.32f);
         }
+        foreach (YardBoulder rock in Object.FindObjectsOfType<YardBoulder>())
+        {
+            SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) continue;
+            Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+            at = PushCircle(at, foot, span * 0.42f);
+        }
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null)
         {
@@ -382,7 +389,7 @@ public class TopDownWalker : MonoBehaviour
             if (box != null && box.sprite != null)
             {
                 Bounds wood = ChestBody(box);
-                const float gap = 0.12f;
+                const float gap = 0.18f;
                 var wider = new Bounds();
                 wider.SetMinMax(
                     new Vector3(wood.min.x - span * gap, wood.min.y - span * gap, wood.min.z),

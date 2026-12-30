@@ -1,9 +1,11 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(120)]
 public class YardStone : MonoBehaviour
 {
     SpriteRenderer body;
     TextMesh prompt;
+    MeshRenderer promptRend;
     TopDownWalker player;
     bool taken;
 
@@ -23,6 +25,7 @@ public class YardStone : MonoBehaviour
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font != null) prompt.font = font;
         prompt.GetComponent<MeshRenderer>().sortingOrder = 8000;
+        promptRend = prompt.GetComponent<MeshRenderer>();
         label.SetActive(false);
     }
 
@@ -30,6 +33,16 @@ public class YardStone : MonoBehaviour
     {
         if (body != null && body.sprite != null)
             body.sortingOrder = YardFit.FootOrder(body.bounds.min.y);
+        if (promptRend == null || player == null) return;
+        bool south = player.Feet().y < transform.position.y;
+        if (!south)
+        {
+            promptRend.sortingOrder = 8000;
+            return;
+        }
+        SpriteRenderer playerBody = player.GetComponentInChildren<SpriteRenderer>();
+        int playerOrder = playerBody != null ? playerBody.sortingOrder : YardFit.FootOrder(player.Feet().y);
+        promptRend.sortingOrder = playerOrder - 2;
     }
 
     void Update()
