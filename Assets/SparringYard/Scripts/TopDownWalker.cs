@@ -115,6 +115,8 @@ public class TopDownWalker : MonoBehaviour
     public float speed = 3.6f;
     public int maxHealth = 100;
     public int Health { get; private set; } = 100;
+    public int maxThirst = 100;
+    public int Thirst { get; private set; } = 50;
     public bool Alive { get { return Health > 0; } }
 
     const float BodyPixels = 62f;
@@ -141,6 +143,7 @@ public class TopDownWalker : MonoBehaviour
     {
         PixelLibrary.Load();
         Health = maxHealth;
+        Thirst = maxThirst / 2;
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -250,8 +253,12 @@ public class TopDownWalker : MonoBehaviour
         }
 
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J)
-            || (Input.GetMouseButtonDown(0) && !overUi);
+        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J);
+        if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen())
+        {
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null && pack.UseSelected()) attackPressed = true;
+        }
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 
         float x = 0f;
@@ -361,6 +368,13 @@ public class TopDownWalker : MonoBehaviour
     {
         if (!Alive || amount <= 0 || Health >= maxHealth) return false;
         Health = Mathf.Min(maxHealth, Health + amount);
+        return true;
+    }
+
+    public bool Drink(int amount)
+    {
+        if (!Alive || amount <= 0 || Thirst >= maxThirst) return false;
+        Thirst = Mathf.Min(maxThirst, Thirst + amount);
         return true;
     }
 

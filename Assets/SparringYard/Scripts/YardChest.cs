@@ -60,6 +60,10 @@ public class YardChest : MonoBehaviour
 
         lootId[0] = "tonic";
         lootCount[0] = 2;
+        lootId[1] = "axe";
+        lootCount[1] = 1;
+        lootId[2] = "skin";
+        lootCount[2] = 1;
         BuildUi();
     }
 

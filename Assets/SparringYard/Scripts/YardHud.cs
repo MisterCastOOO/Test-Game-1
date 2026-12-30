@@ -5,7 +5,9 @@ public class YardHud : MonoBehaviour
 {
     Image fill;
     Texture2D fillTex;
+    Texture2D thirstTex;
     float shown = -1f;
+    float thirstShown = -1f;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -54,7 +56,24 @@ public class YardHud : MonoBehaviour
         var fillSprite = Sprite.Create(fillTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
         fill = MakeLayer(root.transform, "HealthFill", fillSprite);
         MakeLayer(root.transform, "HealthFrame", bar);
-        Paint(1f);
+        Paint(fillTex, 1f, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f), true);
+
+        var thirstRoot = new GameObject("ThirstBar");
+        thirstRoot.transform.SetParent(canvasGo.transform, false);
+        var thirstRt = thirstRoot.AddComponent<RectTransform>();
+        thirstRt.anchorMin = new Vector2(1f, 1f);
+        thirstRt.anchorMax = new Vector2(1f, 1f);
+        thirstRt.pivot = new Vector2(1f, 1f);
+        thirstRt.anchoredPosition = new Vector2(-28f, -108f);
+        thirstRt.sizeDelta = new Vector2(483f, 75f);
+
+        thirstTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        thirstTex.filterMode = FilterMode.Point;
+        thirstTex.wrapMode = TextureWrapMode.Clamp;
+        var thirstSprite = Sprite.Create(thirstTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        MakeLayer(thirstRoot.transform, "ThirstFill", thirstSprite);
+        MakeLayer(thirstRoot.transform, "ThirstFrame", bar);
+        Paint(thirstTex, 0.5f, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f), false);
     }
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
@@ -75,26 +94,31 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
-        if (fillTex == null) return;
+        if (fillTex == null || thirstTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
+        float thirst = 0.5f;
         if (player != null && player.maxHealth > 0)
             frac = Mathf.Clamp01((float)player.Health / player.maxHealth);
-        if (Mathf.Abs(frac - shown) < 0.001f) return;
-        Paint(frac);
+        if (player != null && player.maxThirst > 0)
+            thirst = Mathf.Clamp01((float)player.Thirst / player.maxThirst);
+        if (Mathf.Abs(frac - shown) >= 0.001f)
+            Paint(fillTex, frac, new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f), true);
+        if (Mathf.Abs(thirst - thirstShown) >= 0.001f)
+            Paint(thirstTex, thirst, new Color(46f / 255f, 126f / 255f, 196f / 255f, 1f), false);
     }
 
-    void Paint(float frac)
+    void Paint(Texture2D tex, float frac, Color ink, bool health)
     {
-        shown = frac;
+        if (health) shown = frac;
+        else thirstShown = frac;
         var clear = new Color(0f, 0f, 0f, 0f);
         var grey = new Color(58f / 255f, 58f / 255f, 58f / 255f, 1f);
-        var red = new Color(205f / 255f, 34f / 255f, 29f / 255f, 1f);
         int tip = frac <= 0f ? 19 : 20 + Mathf.RoundToInt(134f * frac);
         for (int y = 0; y < 25; y++)
         {
             for (int x = 0; x < 161; x++)
-                fillTex.SetPixel(x, y, clear);
+                tex.SetPixel(x, y, clear);
         }
         for (int i = 0; i < RowLeft.Length; i++)
         {
@@ -102,8 +126,8 @@ public class YardHud : MonoBehaviour
             int right = tip - inset;
             int texY = 24 - (RowY + i);
             for (int x = RowLeft[i]; x <= RowRight[i]; x++)
-                fillTex.SetPixel(x, texY, x <= right ? red : grey);
+                tex.SetPixel(x, texY, x <= right ? ink : grey);
         }
-        fillTex.Apply();
+        tex.Apply();
     }
 }
