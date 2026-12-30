@@ -380,14 +380,14 @@ public class TopDownWalker : MonoBehaviour
 
     public bool Drink(int amount)
     {
-        if (!Alive || amount <= 0 || YardTime.Get("thirst") >= maxThirst - 0.01f) return false;
+        if (!Alive || amount <= 0 || Thirst >= maxThirst) return false;
         YardTime.Change("thirst", amount);
         return true;
     }
 
     public bool Eat(int amount)
     {
-        if (!Alive || amount <= 0 || YardTime.Get("hunger") >= maxHunger - 0.01f) return false;
+        if (!Alive || amount <= 0 || Hunger >= maxHunger) return false;
         YardTime.Change("hunger", amount);
         return true;
     }

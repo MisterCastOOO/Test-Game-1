@@ -212,11 +212,12 @@ public class YardPack : MonoBehaviour
 
     public bool UseSelected()
     {
-        if (ConsumeSelected()) return false;
         if (hand != null) return false;
         Stack slot = hot[selectedHot];
-        if (slot == null || !defs.ContainsKey(slot.id)) return false;
-        return defs[slot.id].kind == "weapon";
+        if (slot == null || !defs.ContainsKey(slot.id)) return true;
+        Def def = defs[slot.id];
+        if (def.usable) return !ConsumeSelected();
+        return def.kind == "weapon";
     }
 
     bool ConsumeSelected()

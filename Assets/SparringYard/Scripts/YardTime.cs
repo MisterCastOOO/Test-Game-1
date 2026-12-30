@@ -56,6 +56,8 @@ public class YardTime : MonoBehaviour
 
     void Update()
     {
+        if (Input.GetKeyDown(KeyCode.LeftBracket)) AddMinutes(-60f);
+        if (Input.GetKeyDown(KeyCode.RightBracket)) AddMinutes(60f);
         if (realSecondsPerGameMinute <= 0f) return;
         float step = Time.deltaTime / realSecondsPerGameMinute;
         GameMinutes += step;
@@ -79,6 +81,19 @@ public class YardTime : MonoBehaviour
         }
         if (clock != null)
             clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
+    }
+
+    public void AddMinutes(float minutes)
+    {
+        GameMinutes = Mathf.Max(0f, GameMinutes + minutes);
+        for (int i = 0; i < needs.Count; i++)
+        {
+            Need n = needs[i];
+            float before = n.value;
+            n.value = Mathf.Clamp(n.value + n.perMinute * minutes, 0f, n.max);
+            if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
+                n.changed(n.value, n.max);
+        }
     }
 
     public static void Watch(string id, float start, float max, float perGameMinute, Action<float, float> changed)
