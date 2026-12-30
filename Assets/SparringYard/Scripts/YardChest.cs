@@ -156,11 +156,7 @@ public class YardChest : MonoBehaviour
         if (prompt != null) prompt.gameObject.SetActive(false);
         PaintLoot();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null)
-        {
-            pack.Looting(true);
-            if (!pack.IsOpen) pack.SetOpen(true);
-        }
+        if (pack != null && !pack.IsOpen) pack.SetOpen(true);
         AlignToPack();
     }
 
@@ -171,11 +167,7 @@ public class YardChest : MonoBehaviour
         animT = 0f;
         if (panel != null) panel.SetActive(false);
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null)
-        {
-            if (pack.IsOpen) pack.SetOpen(false);
-            pack.Looting(false);
-        }
+        if (pack != null && pack.IsOpen) pack.SetOpen(false);
     }
 
     int Last()
