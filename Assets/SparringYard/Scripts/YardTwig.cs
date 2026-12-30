@@ -13,22 +13,29 @@ public class YardTwig : MonoBehaviour
     float tile = 1f;
     float retry;
     bool flying;
+    string itemId = "twig";
 
     public static void Spawn(Vector2 origin, Vector2 dir)
     {
-        Sprite sprite = Resources.Load<Sprite>("Items/Twig");
+        Spawn(origin, dir, "twig", "Items/Twig", 0.55f);
+    }
+
+    public static void Spawn(Vector2 origin, Vector2 dir, string id, string spritePath, float lengthTiles)
+    {
+        Sprite sprite = Resources.Load<Sprite>(spritePath);
         if (sprite == null) sprite = Fallback();
-        var go = new GameObject("Twig");
+        var go = new GameObject(id);
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (sprite != null)
         {
             float world = sprite.rect.width / Mathf.Max(1f, sprite.pixelsPerUnit);
-            float s = (tile * 0.55f) / Mathf.Max(0.0001f, world);
+            float s = (tile * lengthTiles) / Mathf.Max(0.0001f, world);
             go.transform.localScale = new Vector3(s, s, 1f);
         }
         var twig = go.AddComponent<YardTwig>();
+        twig.itemId = id;
         twig.Begin(origin, dir, tile, sr);
     }
 
@@ -91,7 +98,7 @@ public class YardTwig : MonoBehaviour
             if (Vector2.Distance(ground, target) <= tile * 0.18f)
             {
                 YardPack pack = Object.FindObjectOfType<YardPack>();
-                if (pack != null && pack.Give("twig", 1))
+                if (pack != null && pack.Give(itemId, 1))
                 {
                     Destroy(gameObject);
                     return;

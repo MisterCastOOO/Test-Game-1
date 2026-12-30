@@ -4,21 +4,26 @@ public class YardBush : MonoBehaviour
 {
     int left = 3;
     float flash;
+    float die;
+    bool dying;
     SpriteRenderer body;
+    YardShake shake;
 
     void Awake()
     {
         body = GetComponent<SpriteRenderer>();
+        shake = gameObject.AddComponent<YardShake>();
     }
 
     public void Hit()
     {
-        if (left <= 0) return;
+        if (dying || left <= 0) return;
         left--;
         flash = 0.12f;
+        if (shake != null) shake.Kick();
         if (left > 0) return;
-        DropTwigs();
-        Destroy(gameObject);
+        dying = true;
+        die = 0.14f;
     }
 
     void DropTwigs()
@@ -43,6 +48,17 @@ public class YardBush : MonoBehaviour
     void Update()
     {
         if (body == null) return;
+        if (dying)
+        {
+            die -= Time.deltaTime;
+            body.color = new Color(0.78f, 1f, 0.7f, body.color.a);
+            if (die <= 0f)
+            {
+                DropTwigs();
+                Destroy(gameObject);
+            }
+            return;
+        }
         if (flash > 0f)
         {
             flash -= Time.deltaTime;

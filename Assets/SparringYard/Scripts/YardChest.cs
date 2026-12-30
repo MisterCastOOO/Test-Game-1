@@ -154,7 +154,11 @@ public class YardChest : MonoBehaviour
         if (prompt != null) prompt.gameObject.SetActive(false);
         PaintLoot();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null && !pack.IsOpen) pack.SetOpen(true);
+        if (pack != null)
+        {
+            pack.Looting(true);
+            if (!pack.IsOpen) pack.SetOpen(true);
+        }
         AlignToPack();
     }
 
@@ -165,7 +169,11 @@ public class YardChest : MonoBehaviour
         animT = 0f;
         if (panel != null) panel.SetActive(false);
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null && pack.IsOpen) pack.SetOpen(false);
+        if (pack != null)
+        {
+            if (pack.IsOpen) pack.SetOpen(false);
+            pack.Looting(false);
+        }
     }
 
     int Last()
@@ -271,6 +279,12 @@ public class YardChest : MonoBehaviour
             lootCountText[i] = count;
         }
         PaintLoot();
+    }
+
+    public void ShiftClick(int index)
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null) pack.ShiftFromChest(index);
     }
 
     public void Click(int index)
@@ -467,7 +481,11 @@ public class ChestSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandle
     {
         if (chest == null) return;
         if (eventData.button == PointerEventData.InputButton.Left)
-            chest.Click(index);
+        {
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (shift) chest.ShiftClick(index);
+            else chest.Click(index);
+        }
         else if (eventData.button == PointerEventData.InputButton.Right)
             chest.AltClick(index);
     }

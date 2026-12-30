@@ -4,29 +4,60 @@ public class YardTree : MonoBehaviour
 {
     int left = 3;
     float flash;
+    float die;
+    bool dying;
     SpriteRenderer body;
+    YardShake shake;
 
     void Awake()
     {
         body = GetComponent<SpriteRenderer>();
+        shake = gameObject.AddComponent<YardShake>();
     }
 
     public void Chop()
     {
-        if (left <= 0) return;
+        if (dying || left <= 0) return;
         left--;
         flash = 0.12f;
-        if (left <= 0) Destroy(gameObject);
+        if (shake != null) shake.Kick();
+        if (left > 0) return;
+        dying = true;
+        die = 0.14f;
+    }
+
+    void DropLogs()
+    {
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Vector2 origin = (Vector2)transform.position + Vector2.up * (tile * 0.3f);
+        for (int i = 0; i < 2; i++)
+        {
+            float ang = 180f * i + Random.Range(-40f, 40f);
+            float rad = ang * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            YardTwig.Spawn(origin, dir, "log", "Items/Log", 0.72f);
+        }
     }
 
     void Update()
     {
         if (body == null) return;
+        if (dying)
+        {
+            die -= Time.deltaTime;
+            body.color = new Color(1f, 0.72f, 0.55f, body.color.a);
+            if (die <= 0f)
+            {
+                DropLogs();
+                Destroy(gameObject);
+            }
+            return;
+        }
         if (flash > 0f)
         {
             flash -= Time.deltaTime;
-            body.color = new Color(1f, 0.72f, 0.55f, 1f);
+            body.color = new Color(1f, 0.72f, 0.55f, body.color.a);
         }
-        else body.color = Color.white;
+        else body.color = new Color(1f, 1f, 1f, body.color.a);
     }
 }

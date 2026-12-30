@@ -135,6 +135,7 @@ public class TopDownWalker : MonoBehaviour
     float stopGap;
     float hurt;
     bool pixel;
+    float zoom = 5.5f;
 
     public bool Attacking { get { return attackT > 0f; } }
 
@@ -189,7 +190,7 @@ public class TopDownWalker : MonoBehaviour
         if (cam != null)
         {
             cam.orthographic = true;
-            cam.orthographicSize = tile * 5.5f;
+            cam.orthographicSize = tile * zoom;
             cam.transparencySortMode = TransparencySortMode.CustomAxis;
             cam.transparencySortAxis = new Vector3(0f, 0f, 1f);
             Vector3 p = transform.position;
@@ -265,6 +266,9 @@ public class TopDownWalker : MonoBehaviour
         }
 
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        float wheel = Input.mouseScrollDelta.y;
+        if (!overUi && Mathf.Abs(wheel) > 0.01f)
+            zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
         bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J);
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen())
         {
@@ -376,7 +380,15 @@ public class TopDownWalker : MonoBehaviour
         {
             SpriteRenderer box = chest.GetComponent<SpriteRenderer>();
             if (box != null && box.sprite != null)
-                at = PushRect(at, ChestBody(box), span * 0.02f);
+            {
+                Bounds wood = ChestBody(box);
+                const float gap = 0.12f;
+                var wider = new Bounds();
+                wider.SetMinMax(
+                    new Vector3(wood.min.x - span * gap, wood.min.y - span * gap, wood.min.z),
+                    new Vector3(wood.max.x + span * gap, wood.max.y, wood.max.z));
+                at = PushRect(at, wider, span * 0.02f);
+            }
         }
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)

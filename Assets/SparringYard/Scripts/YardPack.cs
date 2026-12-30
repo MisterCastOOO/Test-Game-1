@@ -30,6 +30,13 @@ public class YardPack : MonoBehaviour
         public int count;
     }
 
+    class Trail
+    {
+        public bool home;
+        public string area;
+        public int index;
+    }
+
     class SlotView
     {
         public Image frame;
@@ -47,6 +54,9 @@ public class YardPack : MonoBehaviour
     Stack armor;
     Stack hand;
     readonly Stack[] craft = new Stack[9];
+    readonly Trail[] craftHome = new Trail[9];
+    Trail handTrail;
+    bool looting;
     GameObject craftRoot;
     Text tip;
 
@@ -73,10 +83,44 @@ public class YardPack : MonoBehaviour
     public void SetOpen(bool value)
     {
         if (hand != null) ReturnHeld();
+        if (!value) ReturnCraft();
         open = value;
         if (sheet != null) sheet.SetActive(open);
-        if (craftRoot != null) craftRoot.SetActive(open);
+        if (craftRoot != null) craftRoot.SetActive(open && !looting);
         HideName();
+        Refresh();
+    }
+
+    public void Looting(bool value)
+    {
+        looting = value;
+        if (value) ReturnCraft();
+        if (craftRoot != null) craftRoot.SetActive(open && !looting);
+        HideName();
+        Refresh();
+    }
+
+    public void ShiftClick(string area, int index)
+    {
+        if (hand != null) return;
+        if (area != "bag" && area != "hot" && area != "craft") return;
+        Stack slot = Get(area, index);
+        if (slot == null) return;
+        if (!MoveToTop(slot.id, slot.count, area, index)) return;
+        Set(area, index, null);
+        Refresh();
+    }
+
+    public void ShiftFromChest(int index)
+    {
+        if (hand != null) return;
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        string id;
+        int count;
+        if (chest == null || !chest.Peek(index, out id, out count)) return;
+        if (!CanMoveToTop(id, count, null, -1)) return;
+        if (!chest.Lift(index, out id, out count)) return;
+        if (!MoveToTop(id, count, null, -1)) chest.Restore(index, id, count);
         Refresh();
     }
 
@@ -121,6 +165,7 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null) return;
         hand = slot;
+        handTrail = CopyTrail(area, index);
         originArea = area;
         originIndex = index;
         fromChest = false;
@@ -135,6 +180,7 @@ public class YardPack : MonoBehaviour
         int count;
         if (chest == null || !chest.Lift(index, out id, out count)) return;
         hand = new Stack { id = id, count = count };
+        handTrail = null;
         fromChest = true;
         chestIndex = index;
         dragging = true;
@@ -167,6 +213,7 @@ public class YardPack : MonoBehaviour
         if (hand == null)
         {
             hand = new Stack { id = slot.id, count = 0 };
+            handTrail = CopyTrail(area, index);
             originArea = area;
             originIndex = index;
             fromChest = false;
@@ -189,6 +236,7 @@ public class YardPack : MonoBehaviour
         if (hand == null)
         {
             hand = new Stack { id = id, count = 0 };
+            handTrail = null;
             fromChest = true;
             chestIndex = index;
             dragging = true;
@@ -284,12 +332,14 @@ public class YardPack : MonoBehaviour
         defs["skin"] = new Def { name = "Water skin", kind = "water", drink = 50, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true, usable = true };
         defs["bread"] = new Def { name = "Bread", kind = "food", food = 50, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
+        defs["log"] = new Def { name = "Log", kind = "material", color = new Color(0.45f, 0.28f, 0.14f), mark = "L", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");
+        defs["log"].sprite = Resources.Load<Sprite>("Items/Log");
     }
 
     void Start()
@@ -692,10 +742,13 @@ public class YardPack : MonoBehaviour
     bool TryPlaceOne(string area, int index)
     {
         if (hand == null || !Accepts(area, hand)) return false;
+        if (area == "craft" && looting) return false;
         Stack slot = Get(area, index);
+        bool wasEmpty = slot == null;
         if (slot == null)
         {
             Set(area, index, new Stack { id = hand.id, count = 1 });
+            if (area == "craft" && wasEmpty) craftHome[index] = handTrail;
             return true;
         }
         if (slot.id == hand.id && defs[hand.id].stack)
@@ -713,15 +766,17 @@ public class YardPack : MonoBehaviour
             ReturnHeld();
             return;
         }
-        if (!Accepts(area, hand))
+        if (!Accepts(area, hand) || (area == "craft" && looting))
         {
             ReturnHeld();
             return;
         }
         Stack slot = Get(area, index);
+        bool wasEmpty = slot == null;
         if (slot == null)
         {
             Set(area, index, hand);
+            if (area == "craft" && wasEmpty) craftHome[index] = handTrail;
             ClearHand();
             return;
         }
@@ -733,6 +788,7 @@ public class YardPack : MonoBehaviour
         }
         Stack displaced = slot;
         Set(area, index, hand);
+        if (area == "craft") craftHome[index] = handTrail;
         if (fromChest)
         {
             YardChest chest = Object.FindObjectOfType<YardChest>();
@@ -788,9 +844,127 @@ public class YardPack : MonoBehaviour
         ClearHand();
     }
 
+    void ReturnCraft()
+    {
+        for (int i = 0; i < craft.Length; i++)
+        {
+            Stack slot = craft[i];
+            if (slot == null) continue;
+            Trail home = craftHome[i];
+            craft[i] = null;
+            craftHome[i] = null;
+            if (home != null && home.home)
+            {
+                Stack dest = Get(home.area, home.index);
+                if (dest == null)
+                {
+                    Set(home.area, home.index, slot);
+                    continue;
+                }
+                if (dest.id == slot.id && defs.ContainsKey(slot.id) && defs[slot.id].stack)
+                {
+                    dest.count += slot.count;
+                    continue;
+                }
+            }
+            if (!MoveToTop(slot.id, slot.count, null, -1))
+            {
+                craft[i] = slot;
+                craftHome[i] = home;
+            }
+        }
+    }
+
+    Trail CopyTrail(string area, int index)
+    {
+        if (area == "craft")
+        {
+            Trail src = index >= 0 && index < craftHome.Length ? craftHome[index] : null;
+            if (src == null) return null;
+            return new Trail { home = src.home, area = src.area, index = src.index };
+        }
+        if (area == "bag" || area == "hot")
+            return new Trail { home = true, area = area, index = index };
+        return null;
+    }
+
+    bool CanMoveToTop(string id, int count, string skipArea, int skipIndex)
+    {
+        int hotIndex;
+        int bagIndex;
+        bool merge;
+        return FindTop(id, skipArea, skipIndex, out hotIndex, out bagIndex, out merge);
+    }
+
+    bool MoveToTop(string id, int count, string skipArea, int skipIndex)
+    {
+        int hotIndex;
+        int bagIndex;
+        bool merge;
+        if (!FindTop(id, skipArea, skipIndex, out hotIndex, out bagIndex, out merge)) return false;
+        if (merge)
+        {
+            if (hotIndex >= 0) hot[hotIndex].count += count;
+            else bag[bagIndex].count += count;
+            return true;
+        }
+        Stack made = new Stack { id = id, count = count };
+        if (hotIndex >= 0) hot[hotIndex] = made;
+        else bag[bagIndex] = made;
+        return true;
+    }
+
+    bool FindTop(string id, string skipArea, int skipIndex, out int hotIndex, out int bagIndex, out bool merge)
+    {
+        hotIndex = -1;
+        bagIndex = -1;
+        merge = false;
+        int limit = RankOf(skipArea, skipIndex);
+        bool stackable = defs.ContainsKey(id) && defs[id].stack;
+        for (int i = 0; i < hot.Length; i++)
+        {
+            if (RankOf("hot", i) >= limit) break;
+            if (stackable && hot[i] != null && hot[i].id == id)
+            {
+                hotIndex = i;
+                merge = true;
+                return true;
+            }
+            if (hot[i] == null)
+            {
+                hotIndex = i;
+                return true;
+            }
+        }
+        for (int i = 0; i < bag.Length; i++)
+        {
+            if (RankOf("bag", i) >= limit) break;
+            if (stackable && bag[i] != null && bag[i].id == id)
+            {
+                bagIndex = i;
+                merge = true;
+                return true;
+            }
+            if (bag[i] == null)
+            {
+                bagIndex = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    int RankOf(string area, int index)
+    {
+        if (area == "hot") return index;
+        if (area == "bag") return hot.Length + index;
+        return int.MaxValue;
+    }
+
     void ClearHand()
     {
         hand = null;
+        handTrail = null;
         dragging = false;
         fromChest = false;
     }
@@ -872,7 +1046,11 @@ public class YardPack : MonoBehaviour
     {
         if (area == "bag") bag[index] = stack;
         else if (area == "hot") hot[index] = stack;
-        else if (area == "craft" && index >= 0 && index < craft.Length) craft[index] = stack;
+        else if (area == "craft" && index >= 0 && index < craft.Length)
+        {
+            craft[index] = stack;
+            if (stack == null) craftHome[index] = null;
+        }
         else if (area == "weapon") weapon = stack;
         else if (area != "result") armor = stack;
     }
@@ -1006,7 +1184,12 @@ public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler
     {
         if (pack == null) return;
         if (eventData.button == PointerEventData.InputButton.Left)
-            pack.Click(area, index);
+        {
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool pocket = area == "bag" || area == "hot" || area == "craft";
+            if (shift && pocket) pack.ShiftClick(area, index);
+            else pack.Click(area, index);
+        }
         else if (eventData.button == PointerEventData.InputButton.Right)
             pack.AltClick(area, index);
     }
