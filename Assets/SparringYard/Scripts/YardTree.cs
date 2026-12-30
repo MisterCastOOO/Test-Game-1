@@ -12,6 +12,7 @@ public class YardTree : MonoBehaviour
     bool down;
     bool fallLeft;
     bool stumpMade;
+    Vector3 planted;
     SpriteRenderer body;
     YardShake shake;
     Sprite[] fall;
@@ -21,6 +22,7 @@ public class YardTree : MonoBehaviour
     void Awake()
     {
         body = GetComponent<SpriteRenderer>();
+        planted = transform.position;
         shake = gameObject.AddComponent<YardShake>();
         fall = new Sprite[9];
         for (int i = 0; i < fall.Length; i++)
@@ -32,8 +34,11 @@ public class YardTree : MonoBehaviour
         if (dying || left <= 0) return;
         left--;
         flash = 0.12f;
-        if (shake != null) shake.Kick();
-        if (left > 0) return;
+        if (left > 0)
+        {
+            if (shake != null) shake.Kick();
+            return;
+        }
         dying = true;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         // The clip falls to the right. Flip it when the player is on that side.
@@ -64,12 +69,12 @@ public class YardTree : MonoBehaviour
         Sprite sprite = Resources.Load<Sprite>("World/PineStump");
         if (sprite == null) return;
         var go = new GameObject("Stump");
-        go.transform.position = transform.position;
+        go.transform.position = planted;
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
-        float s = (tile * 0.7f) / Mathf.Max(0.0001f, world);
+        float s = (tile * 1.4f) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
         go.AddComponent<YardStump>();
     }
@@ -93,6 +98,7 @@ public class YardTree : MonoBehaviour
                 SpawnStump();
             }
         }
+        if (dying) Settle();
         if (down) return;
         if (flash > 0f)
         {
@@ -100,6 +106,19 @@ public class YardTree : MonoBehaviour
             body.color = new Color(1f, 0.72f, 0.55f, body.color.a);
         }
         else body.color = new Color(1f, 1f, 1f, body.color.a);
+    }
+
+    // The clip keeps the trunk on the pivot. Slide it as it tips so the
+    // root end finishes just beside the stump, on the side it fell.
+    void Settle()
+    {
+        float along = frame <= 2 ? 0f : Mathf.Clamp01((frame - 2) / 6f);
+        if (down) along = 1f;
+        float wpp = body.bounds.size.y > 0.001f ? body.bounds.size.y / 256f : 0.01f;
+        float dir = fallLeft ? -1f : 1f;
+        Vector3 p = planted;
+        p.x += dir * 140f * along * wpp;
+        transform.position = p;
     }
 }
 

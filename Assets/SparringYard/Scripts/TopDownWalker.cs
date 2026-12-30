@@ -371,7 +371,7 @@ public class TopDownWalker : MonoBehaviour
             }
             // One tile at the trunk base. The rest of the canopy stays walkable.
             Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-            at = PushCircle(at, trunk, span * 0.38f);
+            at = PushCircle(at, trunk, span * 0.62f);
         }
         foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
         {
