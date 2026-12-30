@@ -12,7 +12,7 @@ public class YardStone : MonoBehaviour
         body = GetComponent<SpriteRenderer>();
         var label = new GameObject("Prompt");
         label.transform.SetParent(transform, false);
-        label.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+        label.transform.localPosition = new Vector3(0f, 0.7f, 0f);
         prompt = label.AddComponent<TextMesh>();
         prompt.text = "E";
         prompt.anchor = TextAnchor.MiddleCenter;

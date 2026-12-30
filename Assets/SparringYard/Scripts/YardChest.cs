@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
+[DefaultExecutionOrder(100)]
 public class YardChest : MonoBehaviour
 {
     const float OpenTime = 0.9f;
@@ -115,12 +116,12 @@ public class YardChest : MonoBehaviour
         if (body == null || player == null) return;
         float mine = body.bounds.min.y;
         if (body.sprite != null) mine += body.bounds.size.y * (7f / 48f);
-        float other = player.Feet().y;
-        int order = YardFit.FootOrder(mine);
-        int playerOrder = YardFit.FootOrder(other);
-        if (mine <= other) order = Mathf.Max(order, playerOrder + 2);
-        else order = Mathf.Min(order, playerOrder - 2);
-        body.sortingOrder = order;
+        bool behind = player.Feet().y >= mine;
+        SpriteRenderer playerBody = player.GetComponentInChildren<SpriteRenderer>();
+        int playerOrder = playerBody != null ? playerBody.sortingOrder : YardFit.FootOrder(player.Feet().y);
+        // Player sort uses the padded frame, which sits south of the boots.
+        // Step the chest in front of that order once the feet are behind it.
+        body.sortingOrder = behind ? playerOrder + 4 : playerOrder - 4;
         if (panel != null && panel.activeSelf) AlignToPack();
     }
 
