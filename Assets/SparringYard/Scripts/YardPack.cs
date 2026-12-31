@@ -136,6 +136,12 @@ public class YardPack : MonoBehaviour
                     }
                 }
             }
+            if (!placed)
+            {
+                // Preserve a split stack even when every pack slot is occupied.
+                slot.heldId = hand.id;
+                slot.heldCount = hand.count;
+            }
         }
 
         for (int i = 0; i < BagCount; i++)
@@ -185,6 +191,14 @@ public class YardPack : MonoBehaviour
         if (!string.IsNullOrEmpty(slot.armorId) && slot.armorCount > 0 && defs.ContainsKey(slot.armorId))
             armor = new Stack { id = slot.armorId, count = slot.armorCount };
 
+        if (!string.IsNullOrEmpty(slot.heldId) && slot.heldCount > 0 && defs.ContainsKey(slot.heldId))
+        {
+            hand = new Stack { id = slot.heldId, count = slot.heldCount };
+            fromChest = false;
+            originArea = "bag";
+            originIndex = -1;
+            dragging = true;
+        }
         selectedHot = Mathf.Clamp(slot.selectedHot, 0, HotCount - 1);
         Refresh();
     }

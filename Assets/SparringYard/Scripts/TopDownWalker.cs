@@ -510,13 +510,9 @@ public class TopDownWalker : MonoBehaviour
     {
         if (hasPos)
         {
-            Vector3 p = new Vector3(pos.x, pos.y, transform.position.z);
-            if (YardMap.Ready)
-            {
-                p.x = Mathf.Clamp(p.x, YardMap.Min.x, YardMap.Max.x);
-                p.y = Mathf.Clamp(p.y, YardMap.Min.y, YardMap.Max.y);
-            }
-            transform.position = p;
+            // The saved position is from gameplay, which keeps the player's feet
+            // (below the body's center) inside the map. Restore it exactly.
+            transform.position = new Vector3(pos.x, pos.y, transform.position.z);
         }
         hp = Mathf.Clamp(health, 0f, maxHealth);
         Health = hp <= 0f ? 0 : Mathf.CeilToInt(hp);

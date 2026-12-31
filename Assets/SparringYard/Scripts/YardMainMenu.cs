@@ -115,7 +115,7 @@ public class YardMainMenu : MonoBehaviour
     void NewGame()
     {
         YardSave.PendingLoad = false;
-        YardSave.CreateNew();
+        if (!YardSave.CreateNew()) return;
         SceneManager.LoadScene(YardSave.YardScene);
     }
 

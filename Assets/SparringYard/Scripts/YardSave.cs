@@ -12,6 +12,10 @@ public static class YardSave
 
     // Set by YardMainMenu.ContinueGame before loading SampleScene.
     public static bool PendingLoad;
+    static string savedCreated;
+    static bool readWarningLogged;
+    static bool writeWarningLogged;
+    public static bool LoadFailed;
 
     [Serializable]
     public class SlotItem
@@ -69,6 +73,9 @@ public static class YardSave
         public string armorId;
         public int armorCount;
         public int selectedHot;
+        // A cursor item that could not fit into the pack is kept here.
+        public string heldId;
+        public int heldCount;
 
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();
@@ -117,7 +124,7 @@ public static class YardSave
     }
 
     // One slot. A new game replaces whatever was saved before.
-    public static void CreateNew()
+    public static bool CreateNew()
     {
         PendingLoad = false;
         var slot = new Slot();
@@ -129,20 +136,47 @@ public static class YardSave
         slot.hunger = table.survival.startHunger;
         slot.created = DateTime.UtcNow.ToString("o");
         slot.volume = Volume();
-        WriteSlot(slot);
+        if (!WriteSlot(slot)) return false;
+        savedCreated = slot.created;
+        LoadFailed = false;
         Debug.Log("New save written to " + FilePath);
+        return true;
+    }
+
+    public static bool IsYard()
+    {
+        return SceneManager.GetActiveScene().name == YardScene;
     }
 
     public static bool SaveCurrent()
     {
-        if (InMenu()) return false;
+        // Never write from the main menu or after a Continue load failed.
+        if (!IsYard() || LoadFailed || PendingLoad) return false;
+        try
+        {
+            return SaveYard();
+        }
+        catch (Exception ex)
+        {
+            WarnWrite(ex.Message);
+            return false;
+        }
+    }
+
+    static bool SaveYard()
+    {
         TopDownWalker player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
         if (player == null) return false;
 
-        Slot previous;
-        string created = TryRead(out previous) && !string.IsNullOrEmpty(previous.created)
-            ? previous.created
-            : DateTime.UtcNow.ToString("o");
+        string created = savedCreated;
+        if (string.IsNullOrEmpty(created))
+        {
+            Slot previous;
+            created = TryRead(out previous) && !string.IsNullOrEmpty(previous.created)
+                ? previous.created
+                : DateTime.UtcNow.ToString("o");
+            savedCreated = created;
+        }
 
         var slot = new Slot();
         slot.version = CurrentVersion;
@@ -191,10 +225,11 @@ public static class YardSave
         Slot slot;
         if (!TryRead(out slot))
         {
-            Debug.LogWarning("No readable save found at " + FilePath);
+            WarnRead("No readable save found at " + FilePath);
             return false;
         }
 
+        savedCreated = slot.created;
         float minutes = slot.minutes >= 0f ? slot.minutes : YardTuning.Current.time.startHour * 60f;
         YardTime time = YardTime.Current;
         if (time != null) time.SetGameMinutes(minutes);
@@ -246,6 +281,20 @@ public static class YardSave
         return true;
     }
 
+    static void WarnRead(string message)
+    {
+        if (readWarningLogged) return;
+        readWarningLogged = true;
+        Debug.LogWarning(message);
+    }
+
+    static void WarnWrite(string reason)
+    {
+        if (writeWarningLogged) return;
+        writeWarningLogged = true;
+        Debug.LogWarning("Could not write save to " + FilePath + ": " + reason);
+    }
+
     static bool TryRead(out Slot slot)
     {
         slot = null;
@@ -255,11 +304,12 @@ public static class YardSave
             string json = File.ReadAllText(FilePath);
             if (string.IsNullOrWhiteSpace(json)) return false;
             slot = JsonUtility.FromJson<Slot>(json);
+            if (slot != null) readWarningLogged = false;
             return slot != null;
         }
         catch (Exception ex)
         {
-            Debug.LogWarning("Could not read save at " + FilePath + ": " + ex.Message);
+            WarnRead("Could not read save at " + FilePath + ": " + ex.Message);
             slot = null;
             return false;
         }
@@ -271,11 +321,12 @@ public static class YardSave
         {
             Directory.CreateDirectory(Application.persistentDataPath);
             File.WriteAllText(FilePath, JsonUtility.ToJson(slot, true));
+            writeWarningLogged = false;
             return true;
         }
         catch (Exception ex)
         {
-            Debug.LogWarning("Could not write save to " + FilePath + ": " + ex.Message);
+            WarnWrite(ex.Message);
             return false;
         }
     }
@@ -288,11 +339,11 @@ public class YardSaveRunner : MonoBehaviour
 {
     bool ready;
     float autosaveTimer;
-    float lastSaveRealtime = -999f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
+        YardSave.LoadFailed = false;
         SceneManager.sceneLoaded -= Enter;
         SceneManager.sceneLoaded += Enter;
         Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
@@ -300,7 +351,7 @@ public class YardSaveRunner : MonoBehaviour
 
     static void Enter(Scene scene, LoadSceneMode mode)
     {
-        if (YardSave.InMenu()) return;
+        if (scene.name != YardSave.YardScene) return;
         if (UnityEngine.Object.FindObjectOfType<YardSaveRunner>() != null) return;
         var go = new GameObject("YardSaveRunner");
         go.AddComponent<YardSaveRunner>();
@@ -311,7 +362,21 @@ public class YardSaveRunner : MonoBehaviour
         if (YardSave.PendingLoad)
         {
             YardSave.PendingLoad = false;
-            YardSave.LoadIntoScene();
+            bool loaded = false;
+            try
+            {
+                loaded = YardSave.LoadIntoScene();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Could not restore save: " + ex.Message);
+            }
+            if (!loaded)
+            {
+                // Keep the existing file instead of overwriting it with a fresh or partial yard.
+                YardSave.LoadFailed = true;
+                return;
+            }
         }
         ready = true;
         autosaveTimer = 0f;
@@ -320,7 +385,8 @@ public class YardSaveRunner : MonoBehaviour
     void Update()
     {
         if (!ready) return;
-        float interval = YardTuning.Current.save.autosaveSeconds;
+        YardTuning tuning = YardTuning.Current;
+        float interval = tuning.save != null ? tuning.save.autosaveSeconds : 60f;
         if (interval <= 0f) return;
         autosaveTimer += Time.unscaledDeltaTime;
         if (autosaveTimer >= interval) SaveNow();
@@ -336,17 +402,15 @@ public class YardSaveRunner : MonoBehaviour
         if (ready && paused) SaveNow();
     }
 
-    void OnApplicationFocus(bool focused)
-    {
-        if (ready && !focused && Time.unscaledTime - lastSaveRealtime >= 2f) SaveNow();
-    }
+    // No save on focus loss: clicking between the Game view and other Unity
+    // panels changes focus constantly, and each save writes the whole yard to disk.
 
     void SaveNow()
     {
+        if (!YardSave.IsYard() || gameObject.scene.name != YardSave.YardScene) return;
         // Reset the timers whether or not the save succeeded, so a failed save
         // waits for the next interval instead of retrying every frame.
         autosaveTimer = 0f;
-        lastSaveRealtime = Time.unscaledTime;
         YardSave.SaveCurrent();
     }
 }
