@@ -27,67 +27,81 @@ public class YardScatter : MonoBehaviour
         TopDownWalker player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
         Vector3 origin = player != null ? player.transform.position : Vector3.zero;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Bounds map = MapBounds(origin, tile);
+        var rng = new System.Random(41);
+        var taken = new List<Vector4>();
 
         Sprite tree = Resources.Load<Sprite>("World/PineStand");
         if (tree == null) tree = Resources.Load<Sprite>("World/Tree");
         if (tree == null) tree = Block(new Color(0.48f, 0.29f, 0.16f, 1f), 32, 96);
         Sprite stone = Resources.Load<Sprite>("Items/Stone");
         if (stone == null) stone = Circle(new Color(0.60f, 0.62f, 0.64f, 1f), 32);
-
         Sprite bush = Resources.Load<Sprite>("World/Bush");
         if (bush == null) bush = Block(new Color(0.32f, 0.55f, 0.24f, 1f), 48, 40);
         Sprite boulder = Resources.Load<Sprite>("World/Boulder");
         if (boulder == null) boulder = Block(new Color(0.55f, 0.56f, 0.58f, 1f), 40, 28);
 
-        Vector2[] trees =
-        {
-            new Vector2(3.0f, 2.2f),
-            new Vector2(-3.2f, 1.8f),
-            new Vector2(2.4f, -2.6f),
-            new Vector2(-1.8f, 2.8f)
-        };
-        for (int i = 0; i < trees.Length; i++)
-        {
-            SpriteRenderer sr = Place("Tree", origin, trees[i], tile, tree, tile * 6.3f, "tree");
-            if (sr != null) this.trees.Add(sr);
-        }
-
-        Vector2[] stones =
-        {
-            new Vector2(1.6f, 1.4f),
-            new Vector2(-1.2f, -1.6f),
-            new Vector2(3.2f, -0.8f)
-        };
-        for (int i = 0; i < stones.Length; i++)
-            Place("Stone", origin, stones[i], tile, stone, tile * 0.42f, "stone");
-
-        Vector2[] flints =
-        {
-            new Vector2(2.2f, -1.1f),
-            new Vector2(-0.8f, 1.7f),
-            new Vector2(3.5f, 0.6f)
-        };
+        Fill(origin, tile, map, rng, taken, "Tree", tree, tile * 6.3f, "tree", 3.4f, 0.85f, 1.15f, 1f);
+        Fill(origin, tile, map, rng, taken, "Boulder", boulder, tile * 0.95f, "boulder", 5.4f, 1.05f, 0.85f, 1f);
+        Fill(origin, tile, map, rng, taken, "Bush", bush, tile * 1.05f, "bush", 3.8f, 0.9f, 0.7f, 0.8f);
+        Fill(origin, tile, map, rng, taken, "Stone", stone, tile * 0.42f, "stone", 3.1f, 0.8f, 0.45f, 0.72f);
         Sprite flint = Resources.Load<Sprite>("Items/Flint");
         if (flint == null) flint = stone;
-        for (int i = 0; i < flints.Length; i++)
-            Place("Flint", origin, flints[i], tile, flint, tile * 0.36f, "flint");
+        Fill(origin, tile, map, rng, taken, "Flint", flint, tile * 0.36f, "flint", 4.6f, 1f, 0.4f, 0.55f);
+    }
 
-        Vector2[] bushes =
+    static Bounds MapBounds(Vector3 origin, float tile)
+    {
+        foreach (SpriteRenderer r in UnityEngine.Object.FindObjectsOfType<SpriteRenderer>())
         {
-            new Vector2(1.1f, -2.4f),
-            new Vector2(-2.5f, -1.6f),
-            new Vector2(4.1f, 0.5f)
-        };
-        for (int i = 0; i < bushes.Length; i++)
-            Place("Bush", origin, bushes[i], tile, bush, tile * 1.05f, "bush");
+            if (r == null) continue;
+            bool yard = r.gameObject.name == "Yard";
+            bool named = r.sprite != null && r.sprite.name == "ground";
+            if (yard || named) return r.bounds;
+        }
+        return new Bounds(origin, new Vector3(tile * 16f, tile * 16f, 0.1f));
+    }
 
-        Vector2[] boulders =
+    void Fill(Vector3 origin, float tile, Bounds map, System.Random rng, List<Vector4> taken, string name, Sprite sprite, float height, string kind, float spacing, float jitter, float radius, float chance)
+    {
+        if (sprite == null) return;
+        float clear = tile * 3.3f;
+        float inset = tile * 1.15f;
+        float step = Mathf.Max(tile, spacing * tile);
+        float minX = map.min.x + inset;
+        float maxX = map.max.x - inset;
+        float minY = map.min.y + inset;
+        float maxY = map.max.y - inset;
+        if (maxX <= minX || maxY <= minY) return;
+        for (float y = minY; y <= maxY + 0.01f; y += step)
         {
-            new Vector2(-4.2f, -0.5f),
-            new Vector2(0.3f, 3.4f)
-        };
-        for (int i = 0; i < boulders.Length; i++)
-            Place("Boulder", origin, boulders[i], tile, boulder, tile * 0.95f, "boulder");
+            for (float x = minX; x <= maxX + 0.01f; x += step)
+            {
+                if (rng.NextDouble() > chance) continue;
+                float jx = ((float)rng.NextDouble() * 2f - 1f) * jitter * tile;
+                float jy = ((float)rng.NextDouble() * 2f - 1f) * jitter * tile;
+                var p = new Vector2(
+                    Mathf.Clamp(x + jx, minX, maxX),
+                    Mathf.Clamp(y + jy, minY, maxY));
+                if (Vector2.Distance(p, origin) < clear) continue;
+                float need = radius * tile;
+                bool blocked = false;
+                for (int i = 0; i < taken.Count; i++)
+                {
+                    var spot = taken[i];
+                    if (Vector2.Distance(new Vector2(spot.x, spot.y), p) < spot.z + need)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked) continue;
+                Vector2 tiles = (p - (Vector2)origin) / tile;
+                SpriteRenderer sr = Place(name, origin, tiles, tile, sprite, height, kind);
+                if (kind == "tree" && sr != null) trees.Add(sr);
+                taken.Add(new Vector4(p.x, p.y, need, 0f));
+            }
+        }
     }
 
     void LateUpdate()
