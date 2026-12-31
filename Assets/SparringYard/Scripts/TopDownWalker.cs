@@ -315,10 +315,14 @@ public class TopDownWalker : MonoBehaviour
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        // An unsplinted fracture stops running.
+        if (running && YardWounds.Current != null && !YardWounds.Current.CanRun()) running = false;
 
         if (moving)
         {
             float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
+            // Bruises and unsplinted fractures slow movement.
+            if (YardWounds.Current != null) pace *= YardWounds.Current.SpeedMultiplier();
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
@@ -516,6 +520,21 @@ public class TopDownWalker : MonoBehaviour
         Health = Mathf.Max(0, Health - amount);
         hp = Health;
         hurt = 0.15f;
+        // A heavy combat hit can cause a wound (YardWounds). Hunger, thirst, and bleeding use LoseHealth instead.
+        if (YardWounds.Current != null) YardWounds.Current.OnCombatHit(amount, Alive);
+    }
+
+    // Health loss that is not a combat hit (bleeding). Never causes a wound.
+    public void LoseHealth(float amount)
+    {
+        if (Health <= 0 || amount <= 0f) return;
+        hp = Mathf.Max(0f, hp - amount);
+        Health = Mathf.CeilToInt(hp);
+        if (Health <= 0)
+        {
+            Health = 0;
+            hp = 0f;
+        }
     }
 
     public bool Heal(int amount)

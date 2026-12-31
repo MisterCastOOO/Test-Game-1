@@ -11,6 +11,8 @@ public class YardHud : MonoBehaviour
     float shown = -1f;
     float thirstShown = -1f;
     float hungerShown = -1f;
+    Text woundsText;
+    string woundsShown = "";
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -104,6 +106,30 @@ public class YardHud : MonoBehaviour
         MakeLayer(hungerRoot.transform, "HungerFrame", bar);
         MakeTitle(hungerRoot.transform, "Hunger");
         Paint(hungerTex, 1f, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
+
+        // Active wounds, just left of the health bar.
+        var woundsGo = new GameObject("Wounds");
+        woundsGo.transform.SetParent(canvasGo.transform, false);
+        woundsText = woundsGo.AddComponent<Text>();
+        woundsText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (woundsText.font == null) woundsText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        woundsText.fontSize = 24;
+        woundsText.fontStyle = FontStyle.Bold;
+        woundsText.alignment = TextAnchor.UpperRight;
+        woundsText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        woundsText.verticalOverflow = VerticalWrapMode.Overflow;
+        woundsText.color = new Color(0.96f, 0.62f, 0.58f, 1f);
+        woundsText.raycastTarget = false;
+        woundsText.text = "";
+        var woundsOutline = woundsGo.AddComponent<Outline>();
+        woundsOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
+        woundsOutline.effectDistance = new Vector2(2f, -2f);
+        var wrt = woundsText.rectTransform;
+        wrt.anchorMin = new Vector2(1f, 1f);
+        wrt.anchorMax = new Vector2(1f, 1f);
+        wrt.pivot = new Vector2(1f, 1f);
+        wrt.anchoredPosition = new Vector2(-525f, -30f);
+        wrt.sizeDelta = new Vector2(420f, 110f);
     }
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
@@ -149,6 +175,15 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
+        if (woundsText != null)
+        {
+            string w = YardWounds.Current != null ? YardWounds.Current.HudText() : "";
+            if (w != woundsShown)
+            {
+                woundsShown = w;
+                woundsText.text = w;
+            }
+        }
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;

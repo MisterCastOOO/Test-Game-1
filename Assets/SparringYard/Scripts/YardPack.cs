@@ -250,6 +250,12 @@ public class YardPack : MonoBehaviour
         Stack slot = hot[selectedHot];
         if (slot == null || !defs.ContainsKey(slot.id)) return true;
         Def def = defs[slot.id];
+        if (def.kind == "treatment")
+        {
+            // Using a bandage or splint never swings, whether or not it was needed.
+            ConsumeSelected();
+            return false;
+        }
         if (def.usable) return !ConsumeSelected();
         return def.kind == "weapon";
     }
@@ -273,6 +279,11 @@ public class YardPack : MonoBehaviour
         else if (def.kind == "food")
         {
             if (player == null || !player.Eat(def.food)) return false;
+        }
+        else if (def.kind == "treatment")
+        {
+            // Only consumed when it treats a matching wound.
+            if (player == null || !player.Alive || YardWounds.Current == null || !YardWounds.Current.TryTreat(slot.id)) return false;
         }
         else return false;
         slot.count--;
@@ -325,6 +336,9 @@ public class YardPack : MonoBehaviour
         defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
         defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
+        // Wound treatments. Placeholder icons (colored square with a letter) until art arrives.
+        defs["bandage"] = new Def { name = "Bandage", kind = "treatment", color = new Color(0.92f, 0.90f, 0.82f), mark = "+", stack = true, usable = true };
+        defs["splint"] = new Def { name = "Splint", kind = "treatment", color = new Color(0.62f, 0.45f, 0.24f), mark = "=", stack = true, usable = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
