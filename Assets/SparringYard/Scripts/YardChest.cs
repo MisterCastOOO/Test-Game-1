@@ -85,7 +85,7 @@ public class YardChest : MonoBehaviour
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
-        if (Input.GetKeyDown(KeyCode.E))
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE)
         {
             if (phase == Phase.Idle && near) BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();

@@ -181,7 +181,8 @@ public class TopDownWalker : MonoBehaviour
     bool MenusOpen()
     {
         YardChest chest = Object.FindObjectOfType<YardChest>();
-        return chest != null && chest.IsOpen;
+        if (chest != null && chest.IsOpen) return true;
+        return YardCamp.Opened() != null;
     }
 
     void LateUpdate()
@@ -273,7 +274,16 @@ public class TopDownWalker : MonoBehaviour
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen())
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
-            if (pack != null && pack.UseSelected()) attackPressed = true;
+            string held = pack != null ? pack.SelectedItemId() : null;
+            if (held == "camp")
+            {
+                if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+            }
+            else if (held == "starter")
+            {
+                YardCamp.TryLight(this);
+            }
+            else if (pack != null && pack.UseSelected()) attackPressed = true;
         }
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 

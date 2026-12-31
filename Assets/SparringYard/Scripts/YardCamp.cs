@@ -1,0 +1,508 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+// A placed campfire. Fresh until it is lit, then it burns fuel, then it is burnt out.
+public class YardCamp : MonoBehaviour
+{
+    enum Stage { Fresh, Lit, Burnt }
+
+    public static bool ClaimedE { get { return claimFrame == Time.frameCount && claimed; } }
+    static bool claimed;
+    static int claimFrame = -1;
+    static int handledFrame = -1;
+
+    Stage stage = Stage.Fresh;
+    SpriteRenderer body;
+    Sprite fresh;
+    Sprite lit;
+    Sprite burnt;
+    TextMesh prompt;
+    MeshRenderer promptRend;
+    TopDownWalker player;
+    float burnLeft;
+    float seen = -1f;
+    string inId;
+    int inN;
+    string outId;
+    int outN;
+    string fuelId;
+    int fuelN;
+    bool menu;
+    GameObject ui;
+    Text fuelRead;
+    Text lightLabel;
+    Image lightFrame;
+    Font font;
+
+    public bool IsOpen { get { return menu; } }
+
+    public static YardCamp Opened()
+    {
+        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+            if (camp.menu) return camp;
+        return null;
+    }
+
+    public static bool TryPlace(TopDownWalker walker)
+    {
+        if (walker == null) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Vector2 aim = walker.AimDirection();
+        if (aim.sqrMagnitude < 0.01f) aim = Vector2.down;
+        Vector2 at = walker.Feet() + aim.normalized * tile * 1.05f;
+        foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
+        {
+            if (Vector2.Distance(other.transform.position, at) < tile * 0.8f) return false;
+        }
+        var go = new GameObject("Campfire");
+        go.transform.position = at;
+        go.AddComponent<YardCamp>();
+        return true;
+    }
+
+    public static bool TryLight(TopDownWalker walker)
+    {
+        YardCamp camp = Aimed(walker, false);
+        return camp != null && camp.Light();
+    }
+
+    void Awake()
+    {
+        fresh = Resources.Load<Sprite>("World/CampFresh");
+        lit = Resources.Load<Sprite>("World/CampLit");
+        burnt = Resources.Load<Sprite>("World/CampBurnt");
+        body = gameObject.AddComponent<SpriteRenderer>();
+        body.sprite = fresh;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (fresh != null)
+        {
+            float world = fresh.rect.height / Mathf.Max(1f, fresh.pixelsPerUnit);
+            float s = (tile * 1.15f) / Mathf.Max(0.0001f, world);
+            transform.localScale = new Vector3(s, s, 1f);
+        }
+        var label = new GameObject("Prompt");
+        label.transform.SetParent(transform, false);
+        label.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+        prompt = label.AddComponent<TextMesh>();
+        prompt.text = "E";
+        prompt.anchor = TextAnchor.MiddleCenter;
+        prompt.alignment = TextAlignment.Center;
+        prompt.characterSize = 0.12f;
+        prompt.fontSize = 32;
+        prompt.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        Font builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (builtin != null) prompt.font = builtin;
+        promptRend = prompt.GetComponent<MeshRenderer>();
+        promptRend.sortingOrder = 8000;
+        label.SetActive(false);
+        font = builtin;
+    }
+
+    void LateUpdate()
+    {
+        if (body != null && body.sprite != null)
+            body.sortingOrder = YardFit.FootOrder(body.bounds.min.y);
+        if (promptRend == null || player == null) return;
+        bool south = player.Feet().y < transform.position.y;
+        if (!south)
+        {
+            promptRend.sortingOrder = 8000;
+            return;
+        }
+        SpriteRenderer playerBody = player.GetComponentInChildren<SpriteRenderer>();
+        int playerOrder = playerBody != null ? playerBody.sortingOrder : YardFit.FootOrder(player.Feet().y);
+        promptRend.sortingOrder = playerOrder - 2;
+    }
+
+    void Update()
+    {
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
+        Burn();
+        if (prompt != null) prompt.gameObject.SetActive(!menu && Near() && this == Nearest());
+        if (handledFrame == Time.frameCount) return;
+        handledFrame = Time.frameCount;
+        claimed = false;
+        if (!Input.GetKeyDown(KeyCode.E)) return;
+        YardChest chest = Object.FindObjectOfType<YardChest>();
+        if (chest != null && chest.IsOpen) return;
+        YardCamp open = Opened();
+        if (open != null)
+        {
+            open.Close();
+            claimed = true;
+            claimFrame = Time.frameCount;
+            return;
+        }
+        YardCamp nearest = NearestAny();
+        if (nearest == null || !nearest.Near()) return;
+        if (chest != null && ChestCloser(chest, nearest)) return;
+        nearest.Open();
+        claimed = true;
+        claimFrame = Time.frameCount;
+    }
+
+    void Burn()
+    {
+        YardTime time = YardTime.Current;
+        if (time == null) return;
+        if (seen < 0f) seen = time.GameMinutes;
+        float delta = time.GameMinutes - seen;
+        seen = time.GameMinutes;
+        if (delta < 0f) delta = 0f;
+        if (stage != Stage.Lit || delta <= 0f)
+        {
+            PaintFuel();
+            return;
+        }
+        while (delta > 0.0001f && stage == Stage.Lit)
+        {
+            if (burnLeft <= 0.0001f && !PullFuel())
+            {
+                Extinguish();
+                break;
+            }
+            float use = Mathf.Min(delta, burnLeft);
+            burnLeft -= use;
+            delta -= use;
+            if (burnLeft <= 0.0001f && fuelN <= 0) Extinguish();
+        }
+        PaintFuel();
+    }
+
+    bool PullFuel()
+    {
+        if (fuelN <= 0) return false;
+        if (fuelId == "log") burnLeft += 60f;
+        else if (fuelId == "twig") burnLeft += 10f;
+        else return false;
+        fuelN--;
+        if (fuelN <= 0) fuelId = null;
+        return true;
+    }
+
+    public bool Light()
+    {
+        if (stage == Stage.Lit) return false;
+        if (burnLeft <= 0.0001f && !PullFuel()) return false;
+        stage = Stage.Lit;
+        if (body != null && lit != null) body.sprite = lit;
+        YardTime time = YardTime.Current;
+        if (time != null) seen = time.GameMinutes;
+        PaintFuel();
+        return true;
+    }
+
+    void Extinguish()
+    {
+        stage = Stage.Burnt;
+        burnLeft = 0f;
+        if (body != null && burnt != null) body.sprite = burnt;
+    }
+
+    void Open()
+    {
+        menu = true;
+        if (ui == null) BuildUi();
+        ui.SetActive(true);
+        PaintFuel();
+        PaintSlots();
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null && !pack.IsOpen) pack.SetOpen(true);
+    }
+
+    public void Close()
+    {
+        menu = false;
+        if (ui != null) ui.SetActive(false);
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack != null && pack.IsOpen) pack.SetOpen(false);
+    }
+
+    bool Near()
+    {
+        if (player == null) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        return Vector2.Distance(transform.position, player.Feet()) <= tile * 1.35f;
+    }
+
+    YardCamp Nearest()
+    {
+        return NearestAny();
+    }
+
+    static YardCamp NearestAny()
+    {
+        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) return null;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        YardCamp best = null;
+        float bestD = tile * 1.35f;
+        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        {
+            float d = Vector2.Distance(camp.transform.position, player.Feet());
+            if (d <= bestD)
+            {
+                bestD = d;
+                best = camp;
+            }
+        }
+        return best;
+    }
+
+    static bool ChestCloser(YardChest chest, YardCamp camp)
+    {
+        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null || chest == null || camp == null) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        float chestD = Vector2.Distance(chest.transform.position, player.Feet());
+        if (chestD > tile * 1.25f) return false;
+        float campD = Vector2.Distance(camp.transform.position, player.Feet());
+        return chestD <= campD;
+    }
+
+    static YardCamp Aimed(TopDownWalker walker, bool includeLit)
+    {
+        if (walker == null) return null;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Vector2 from = walker.Feet();
+        Vector2 aim = walker.AimDirection();
+        YardCamp best = null;
+        float bestD = tile * 1.5f;
+        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        {
+            if (!includeLit && camp.stage == Stage.Lit) continue;
+            Vector2 to = (Vector2)camp.transform.position - from;
+            float d = to.magnitude;
+            if (d > bestD || d < 0.01f) continue;
+            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
+            bestD = d;
+            best = camp;
+        }
+        return best;
+    }
+
+    void BuildUi()
+    {
+        var canvasGo = new GameObject("FireCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 140;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+        ui = canvasGo;
+
+        var panel = NewImage(canvasGo.transform, new Color(0.10f, 0.11f, 0.09f, 0.94f));
+        var prt = panel.rectTransform;
+        prt.anchorMin = new Vector2(0f, 1f);
+        prt.anchorMax = new Vector2(0f, 1f);
+        prt.pivot = new Vector2(0f, 1f);
+        prt.anchoredPosition = new Vector2(620f, -24f);
+        prt.sizeDelta = new Vector2(340f, 230f);
+        var rim = panel.gameObject.AddComponent<Outline>();
+        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        rim.effectDistance = new Vector2(3f, -3f);
+
+        Heading(panel.transform, "CAMPFIRE", new Vector2(16f, -12f));
+        Slot(panel.transform, "in", "IN", new Vector2(40f, -110f));
+        Slot(panel.transform, "out", "OUT", new Vector2(150f, -110f));
+        Slot(panel.transform, "fuel", "FUEL", new Vector2(270f, -110f));
+        fuelRead = Heading(panel.transform, "", new Vector2(16f, -168f));
+        fuelRead.fontSize = 16;
+        fuelRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+
+        lightFrame = NewImage(panel.transform, new Color(0.46f, 0.40f, 0.18f, 1f));
+        var lrt = lightFrame.rectTransform;
+        lrt.anchorMin = new Vector2(0f, 1f);
+        lrt.anchorMax = new Vector2(0f, 1f);
+        lrt.pivot = new Vector2(0f, 1f);
+        lrt.anchoredPosition = new Vector2(190f, -16f);
+        lrt.sizeDelta = new Vector2(130f, 36f);
+        var click = lightFrame.gameObject.AddComponent<YardCampLight>();
+        click.camp = this;
+        lightLabel = Heading(lightFrame.transform, "Light", new Vector2(0f, -6f));
+        lightLabel.alignment = TextAnchor.MiddleCenter;
+        lightLabel.rectTransform.sizeDelta = new Vector2(130f, 24f);
+    }
+
+    void Slot(Transform parent, string which, string title, Vector2 center)
+    {
+        Heading(parent, title, new Vector2(center.x - 28f, center.y + 36f)).fontSize = 14;
+        Image frame = NewImage(parent, new Color(0.227f, 0.227f, 0.227f, 1f));
+        var rt = frame.rectTransform;
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = center;
+        rt.sizeDelta = new Vector2(64f, 64f);
+        var slot = frame.gameObject.AddComponent<YardCampSlot>();
+        slot.camp = this;
+        slot.which = which;
+        var icon = NewImage(frame.transform, Color.white);
+        icon.raycastTarget = false;
+        icon.preserveAspect = true;
+        var irt = icon.rectTransform;
+        irt.anchorMin = new Vector2(0.12f, 0.12f);
+        irt.anchorMax = new Vector2(0.88f, 0.88f);
+        irt.offsetMin = Vector2.zero;
+        irt.offsetMax = Vector2.zero;
+        slot.icon = icon;
+        Text count = Heading(frame.transform, "", new Vector2(8f, -40f));
+        count.fontSize = 14;
+        count.alignment = TextAnchor.LowerRight;
+        count.rectTransform.sizeDelta = new Vector2(48f, 20f);
+        slot.count = count;
+    }
+
+    public void ClickSlot(string which)
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack == null) return;
+        string id;
+        int count;
+        Read(which, out id, out count);
+        bool fuel = which == "fuel";
+        if (!pack.Holding)
+        {
+            if (count <= 0) return;
+            pack.SetHeld(id, count);
+            Write(which, null, 0);
+        }
+        else
+        {
+            string held = pack.HeldId;
+            if (fuel && held != "twig" && held != "log") return;
+            if (which != "fuel" && (held == "twig" || held == "log"))
+            {
+                // Twigs and logs can still sit in the input. Fuel is the only restricted slot.
+            }
+            if (count <= 0 || id == held)
+            {
+                int next = count + pack.HeldCount;
+                if (count > 0 && id != held) return;
+                Write(which, held, next);
+                pack.ClearHeld();
+            }
+            else
+            {
+                int heldN = pack.HeldCount;
+                pack.SetHeld(id, count);
+                Write(which, held, heldN);
+            }
+        }
+        PaintSlots();
+        PaintFuel();
+    }
+
+    public void ClickLight()
+    {
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (pack == null || pack.SelectedItemId() != "starter") return;
+        Light();
+    }
+
+    void Read(string which, out string id, out int count)
+    {
+        if (which == "out") { id = outId; count = outN; return; }
+        if (which == "fuel") { id = fuelId; count = fuelN; return; }
+        id = inId;
+        count = inN;
+    }
+
+    void Write(string which, string id, int count)
+    {
+        if (count <= 0) { id = null; count = 0; }
+        if (which == "out") { outId = id; outN = count; return; }
+        if (which == "fuel") { fuelId = id; fuelN = count; return; }
+        inId = id;
+        inN = count;
+    }
+
+    void PaintSlots()
+    {
+        if (ui == null) return;
+        foreach (YardCampSlot slot in ui.GetComponentsInChildren<YardCampSlot>(true))
+        {
+            string id;
+            int count;
+            Read(slot.which, out id, out count);
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            Sprite sprite = pack != null ? pack.ItemSprite(id) : null;
+            bool filled = count > 0 && sprite != null;
+            slot.icon.gameObject.SetActive(filled);
+            slot.icon.sprite = sprite;
+            slot.icon.color = Color.white;
+            slot.count.text = count > 1 ? count.ToString() : "";
+        }
+    }
+
+    void PaintFuel()
+    {
+        if (fuelRead == null) return;
+        int mins = Mathf.CeilToInt(burnLeft);
+        string pile = fuelN > 0 ? fuelN + " " + fuelId : "no fuel";
+        string state = stage == Stage.Lit ? "lit" : stage == Stage.Burnt ? "burnt out" : "unlit";
+        fuelRead.text = state + "   " + pile + (mins > 0 ? "   " + mins + " min" : "");
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        bool can = pack != null && pack.SelectedItemId() == "starter" && stage != Stage.Lit && (burnLeft > 0.01f || fuelN > 0);
+        if (lightFrame != null) lightFrame.color = can ? new Color(0.46f, 0.40f, 0.18f, 1f) : new Color(0.22f, 0.22f, 0.20f, 1f);
+        if (lightLabel != null) lightLabel.text = can ? "Light" : "Light";
+    }
+
+    Image NewImage(Transform parent, Color color)
+    {
+        var go = new GameObject("Image");
+        go.transform.SetParent(parent, false);
+        var image = go.AddComponent<Image>();
+        image.color = color;
+        return image;
+    }
+
+    Text Heading(Transform parent, string value, Vector2 pos)
+    {
+        var go = new GameObject("Text");
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.font = font;
+        text.text = value;
+        text.fontSize = 22;
+        text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        text.raycastTarget = false;
+        var rt = text.rectTransform;
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = new Vector2(220f, 28f);
+        return text;
+    }
+}
+
+public class YardCampSlot : MonoBehaviour, IPointerClickHandler
+{
+    public YardCamp camp;
+    public string which;
+    public Image icon;
+    public Text count;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (camp != null) camp.ClickSlot(which);
+    }
+}
+
+public class YardCampLight : MonoBehaviour, IPointerClickHandler
+{
+    public YardCamp camp;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (camp != null) camp.ClickLight();
+    }
+}

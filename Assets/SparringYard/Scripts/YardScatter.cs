@@ -61,6 +61,17 @@ public class YardScatter : MonoBehaviour
         for (int i = 0; i < stones.Length; i++)
             Place("Stone", origin, stones[i], tile, stone, tile * 0.42f, "stone");
 
+        Vector2[] flints =
+        {
+            new Vector2(2.2f, -1.1f),
+            new Vector2(-0.8f, 1.7f),
+            new Vector2(3.5f, 0.6f)
+        };
+        Sprite flint = Resources.Load<Sprite>("Items/Flint");
+        if (flint == null) flint = stone;
+        for (int i = 0; i < flints.Length; i++)
+            Place("Flint", origin, flints[i], tile, flint, tile * 0.36f, "flint");
+
         Vector2[] bushes =
         {
             new Vector2(1.1f, -2.4f),
@@ -128,7 +139,11 @@ public class YardScatter : MonoBehaviour
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
-        if (kind == "stone") go.AddComponent<YardStone>();
+        if (kind == "stone" || kind == "flint")
+        {
+            var pickup = go.AddComponent<YardStone>();
+            pickup.itemId = kind == "flint" ? "flint" : "stone";
+        }
         else if (kind == "bush") go.AddComponent<YardBush>();
         else if (kind == "boulder") go.AddComponent<YardBoulder>();
         else go.AddComponent<YardTree>();

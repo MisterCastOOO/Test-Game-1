@@ -7,6 +7,7 @@ public class YardStone : MonoBehaviour
     TextMesh prompt;
     MeshRenderer promptRend;
     TopDownWalker player;
+    public string itemId = "stone";
     bool taken;
 
     void Awake()
@@ -53,10 +54,10 @@ public class YardStone : MonoBehaviour
         bool near = player != null && Vector2.Distance(transform.position, player.transform.position) <= tile * 1.15f;
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
         if (prompt != null) prompt.gameObject.SetActive(show);
-        if (!show || !Input.GetKeyDown(KeyCode.E)) return;
+        if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give("stone", 1)) return;
+        if (pack == null || !pack.Give(itemId, 1)) return;
         taken = true;
         Destroy(gameObject);
     }

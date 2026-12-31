@@ -37,6 +37,13 @@ public class YardBush : MonoBehaviour
             Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             YardTwig.Spawn(origin, dir);
         }
+        for (int i = 0; i < 2; i++)
+        {
+            float ang = 90f + 80f * i + Random.Range(-20f, 20f);
+            float rad = ang * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            YardTwig.Spawn(origin, dir, "thatch", "Items/Thatch", 0.45f);
+        }
     }
 
     void LateUpdate()

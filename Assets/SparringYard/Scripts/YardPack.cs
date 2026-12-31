@@ -314,6 +314,10 @@ public class YardPack : MonoBehaviour
         defs["bread"] = new Def { name = "Bread", kind = "food", food = 50, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
         defs["log"] = new Def { name = "Log", kind = "material", color = new Color(0.45f, 0.28f, 0.14f), mark = "L", stack = true };
+        defs["thatch"] = new Def { name = "Thatch", kind = "material", color = new Color(0.72f, 0.62f, 0.28f), mark = "h", stack = true };
+        defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
+        defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
+        defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
@@ -322,6 +326,10 @@ public class YardPack : MonoBehaviour
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");
         defs["log"].sprite = Resources.Load<Sprite>("Items/Log");
+        defs["thatch"].sprite = Resources.Load<Sprite>("Items/Thatch");
+        defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
+        defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
+        defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
     }
 
     void Start()
@@ -360,6 +368,12 @@ public class YardPack : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Tab))
         {
+            YardCamp fire = YardCamp.Opened();
+            if (fire != null)
+            {
+                fire.Close();
+                return;
+            }
             YardChest chest = Object.FindObjectOfType<YardChest>();
             if (chest != null && chest.IsOpen)
             {
@@ -700,6 +714,11 @@ public class YardPack : MonoBehaviour
         }
         else
         {
+            if (originIndex < 0)
+            {
+                if (Give(hand.id, hand.count)) ClearHand();
+                return;
+            }
             Stack occupied = Get(originArea, originIndex);
             if (occupied == null) Set(originArea, originIndex, hand);
             else if (occupied.id == hand.id && defs[hand.id].stack) occupied.count += hand.count;
@@ -786,6 +805,78 @@ public class YardPack : MonoBehaviour
         hand = null;
         dragging = false;
         fromChest = false;
+    }
+
+    public bool Holding { get { return hand != null; } }
+    public string HeldId { get { return hand == null ? null : hand.id; } }
+    public int HeldCount { get { return hand == null ? 0 : hand.count; } }
+
+    public void SetHeld(string id, int count)
+    {
+        if (count <= 0 || !defs.ContainsKey(id)) return;
+        hand = new Stack { id = id, count = count };
+        dragging = true;
+        fromChest = false;
+        originArea = "bag";
+        originIndex = -1;
+        Refresh();
+    }
+
+    public void ClearHeld()
+    {
+        ClearHand();
+        Refresh();
+    }
+
+    public int Count(string id)
+    {
+        int n = 0;
+        for (int i = 0; i < bag.Length; i++)
+            if (bag[i] != null && bag[i].id == id) n += bag[i].count;
+        for (int i = 0; i < hot.Length; i++)
+            if (hot[i] != null && hot[i].id == id) n += hot[i].count;
+        return n;
+    }
+
+    public bool Consume(string id, int count)
+    {
+        if (count <= 0) return true;
+        if (Count(id) < count) return false;
+        int left = Drain(bag, id, count);
+        left = Drain(hot, id, left);
+        Refresh();
+        return left <= 0;
+    }
+
+    public bool ConsumeSelectedOne()
+    {
+        if (selectedHot < 0 || selectedHot >= hot.Length) return false;
+        Stack slot = hot[selectedHot];
+        if (slot == null || slot.count <= 0) return false;
+        slot.count--;
+        if (slot.count <= 0) hot[selectedHot] = null;
+        Refresh();
+        return true;
+    }
+
+    static int Drain(Stack[] slots, string id, int left)
+    {
+        for (int i = 0; i < slots.Length && left > 0; i++)
+        {
+            if (slots[i] == null || slots[i].id != id) continue;
+            int take = Mathf.Min(left, slots[i].count);
+            slots[i].count -= take;
+            left -= take;
+            if (slots[i].count <= 0) slots[i] = null;
+        }
+        return left;
+    }
+
+    public Sprite ItemSprite(string id)
+    {
+        Def def;
+        if (string.IsNullOrEmpty(id) || !defs.TryGetValue(id, out def)) return null;
+        return def.sprite;
     }
 
     public bool Give(string id, int count)
