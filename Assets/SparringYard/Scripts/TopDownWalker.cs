@@ -279,10 +279,6 @@ public class TopDownWalker : MonoBehaviour
             {
                 if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
             }
-            else if (held == "starter")
-            {
-                YardCamp.TryLight(this);
-            }
             else if (pack != null && pack.UseSelected()) attackPressed = true;
         }
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
