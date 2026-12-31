@@ -60,6 +60,46 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
+  weapons:
+    baselineHitRadiusTiles: 0.7
+    baselineHitAheadTiles: 0.9
+    swordDamage: 20
+    swordAttackSeconds: 0.48
+    swordHitContactSeconds: 0.28
+    swordHitRadiusTiles: 0.7
+    swordHitAheadTiles: 0.9
+    axeMaceDamage: 32
+    axeMaceAttackSeconds: 0.8
+    axeMaceHitContactSeconds: 0.48
+    axeMaceHitRadiusTiles: 0.7
+    axeMaceHitAheadTiles: 0.9
+    daggerDamage: 10
+    daggerAttackSeconds: 0.28
+    daggerHitContactSeconds: 0.15
+    daggerHitRadiusTiles: 0.45
+    daggerHitAheadTiles: 0.55
+    spearDamage: 18
+    spearAttackSeconds: 0.56
+    spearHitContactSeconds: 0.32
+    spearReachTiles: 2.6
+    spearHalfWidthTiles: 0.3
+    weaponSkillXpPerHit: 10
+    weaponSkillStartLevel: 0
+    weaponSkillMaxLevel: 10
+    weaponSkillXpForFirstLevel: 100
+    weaponSkillDamagePercentPerLevel: 5
+    weaponSkillMessageSeconds: 3
+    daggerTwigs: 1
+    daggerFlint: 1
+    daggerThatch: 1
+    spearTwigs: 3
+    spearFlint: 1
+    spearThatch: 1
+    daggerWeightKg: 0.5
+    maceWeightKg: 3
+    spearWeightKg: 2
+    swordWeightKg: 2
+    axeWeightKg: 2
   future:
     stackLimit: 99
     cookedMeatHunger: 45

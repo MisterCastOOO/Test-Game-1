@@ -317,6 +317,9 @@ public class YardPack : MonoBehaviour
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
         defs["pick"] = new Def { name = "Pickaxe", kind = "weapon", color = new Color(0.62f, 0.64f, 0.68f), mark = "P" };
+        defs["dagger"] = new Def { name = "Dagger", kind = "weapon", color = new Color(0.70f, 0.72f, 0.76f), mark = "D" };
+        defs["mace"] = new Def { name = "Mace", kind = "weapon", color = new Color(0.50f, 0.50f, 0.54f), mark = "m" };
+        defs["spear"] = new Def { name = "Spear", kind = "weapon", color = new Color(0.60f, 0.45f, 0.25f), mark = "/" };
         defs["skin"] = new Def { name = "Water skin", kind = "water", drink = YardTuning.Current.consumables.waterSkinThirst, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true, usable = true };
         defs["bread"] = new Def { name = "Bread", kind = "food", food = YardTuning.Current.consumables.breadHunger, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
@@ -329,6 +332,10 @@ public class YardPack : MonoBehaviour
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
         defs["pick"].sprite = Resources.Load<Sprite>("Items/Pickaxe");
+        defs["sword"].sprite = Resources.Load<Sprite>("Items/Sword");
+        defs["dagger"].sprite = Resources.Load<Sprite>("Items/Dagger");
+        defs["mace"].sprite = Resources.Load<Sprite>("Items/Mace");
+        defs["spear"].sprite = Resources.Load<Sprite>("Items/Spear");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");
@@ -607,6 +614,19 @@ public class YardPack : MonoBehaviour
         tip.gameObject.SetActive(true);
     }
 
+    // Hover text. A weapon with its own skill also shows that skill's level and XP.
+    string WeaponTip(string id)
+    {
+        string label = ItemName(id);
+        YardWeaponType type = YardWeapons.TypeOf(id);
+        YardWeaponStats stats = YardWeapons.StatsFor(id, false);
+        if (!stats.IsWeaponSkill) return label;
+        string skill = YardWeaponSkills.Name(type);
+        int lvl = YardWeaponSkills.GetLevel(type);
+        string xp = lvl >= YardWeaponSkills.MaxLevel ? "Max level" : YardWeaponSkills.GetXp(type) + "/" + YardWeaponSkills.XpToNext(type) + " XP";
+        return label + "\n" + skill + " skill: level " + lvl + " (" + xp + ")";
+    }
+
     public void HideName()
     {
         if (tip != null) tip.gameObject.SetActive(false);
@@ -627,7 +647,7 @@ public class YardPack : MonoBehaviour
             return;
         }
         Stack held = Get(area, index);
-        ShowName(held == null ? null : ItemName(held.id), slot);
+        ShowName(held == null ? null : WeaponTip(held.id), slot);
     }
 
     void CancelDrag()
