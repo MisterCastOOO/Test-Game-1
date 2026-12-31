@@ -49,9 +49,15 @@ public class YardScatter : MonoBehaviour
         if (flint == null) flint = stone;
         Fill(origin, tile, map, rng, taken, "Flint", flint, tile * 0.36f, "flint", 4.6f, 1f, 0.4f, 0.55f);
         // Branches go last so the existing trees, boulders, bushes, stones and flint keep their places.
-        Sprite branch = Resources.Load<Sprite>("Items/Stick");
+        Sprite branch = Resources.Load<Sprite>("World/FallenBranch");
         if (branch != null)
-            Fill(origin, tile, map, rng, taken, "Branch", branch, tile * 0.65f, "stick", 4.2f, 1f, 0.4f, 0.7f);
+            Fill(origin, tile, map, rng, taken, "Branch", branch, 0f, "stick", 4.2f, 1f, 0.4f, 0.7f, true);
+        else
+        {
+            branch = Resources.Load<Sprite>("Items/Stick");
+            if (branch != null)
+                Fill(origin, tile, map, rng, taken, "Branch", branch, tile * 0.65f, "stick", 4.2f, 1f, 0.4f, 0.7f);
+        }
     }
 
     static Bounds MapBounds(Vector3 origin, float tile)
@@ -66,7 +72,7 @@ public class YardScatter : MonoBehaviour
         return new Bounds(origin, new Vector3(tile * 16f, tile * 16f, 0.1f));
     }
 
-    void Fill(Vector3 origin, float tile, Bounds map, System.Random rng, List<Vector4> taken, string name, Sprite sprite, float height, string kind, float spacing, float jitter, float radius, float chance)
+    void Fill(Vector3 origin, float tile, Bounds map, System.Random rng, List<Vector4> taken, string name, Sprite sprite, float height, string kind, float spacing, float jitter, float radius, float chance, bool nativeScale = false)
     {
         if (sprite == null) return;
         float clear = tile * 3.3f;
@@ -101,7 +107,7 @@ public class YardScatter : MonoBehaviour
                 }
                 if (blocked) continue;
                 Vector2 tiles = (p - (Vector2)origin) / tile;
-                SpriteRenderer sr = Place(name, origin, tiles, tile, sprite, height, kind);
+                SpriteRenderer sr = Place(name, origin, tiles, tile, sprite, height, kind, nativeScale);
                 if (kind == "tree" && sr != null) trees.Add(sr);
                 taken.Add(new Vector4(p.x, p.y, need, 0f));
             }
@@ -148,7 +154,7 @@ public class YardScatter : MonoBehaviour
         }
     }
 
-    static SpriteRenderer Place(string name, Vector3 origin, Vector2 tiles, float tile, Sprite sprite, float height, string kind)
+    static SpriteRenderer Place(string name, Vector3 origin, Vector2 tiles, float tile, Sprite sprite, float height, string kind, bool nativeScale = false)
     {
         var go = new GameObject(name);
         go.transform.position = origin + new Vector3(tiles.x * tile, tiles.y * tile, 0f);
@@ -156,7 +162,7 @@ public class YardScatter : MonoBehaviour
         sr.sprite = sprite;
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
-        go.transform.localScale = new Vector3(s, s, 1f);
+        go.transform.localScale = nativeScale ? Vector3.one : new Vector3(s, s, 1f);
         if (kind == "stone" || kind == "flint" || kind == "stick")
         {
             var pickup = go.AddComponent<YardStone>();
