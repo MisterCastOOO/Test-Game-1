@@ -51,20 +51,63 @@ public static class YardEnter
 
     static void MakeGround()
     {
-        const int n = 1024;
+        const float tile = 1f;
+        const float play = 32f;
+        float halfView = tile * 9f;
+        float aspect = 21f / 9f;
+        if (Camera.main != null) aspect = Mathf.Max(aspect, Camera.main.aspect);
+        float skirt = halfView * aspect + tile * 3f;
+        float visual = play * tile + skirt * 2f;
+        YardMap.Set(new Vector2(-play * 0.5f * tile, -play * 0.5f * tile), new Vector2(play * 0.5f * tile, play * 0.5f * tile));
+
+        const int n = 64;
         var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
         tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Repeat;
         var pixels = new Color[n * n];
-        Color dirt = new Color(0.34f, 0.46f, 0.24f, 1f);
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = dirt;
+        Color grass = new Color(0.36f, 0.49f, 0.26f, 1f);
+        Color dark = new Color(0.27f, 0.39f, 0.19f, 1f);
+        Color light = new Color(0.48f, 0.58f, 0.32f, 1f);
+        for (int y = 0; y < n; y++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                int h = (x * 47 + y * 17) & 255;
+                Color c = grass;
+                if (h < 28) c = dark;
+                else if (h > 230) c = light;
+                if (x == 0 || y == 0) c = Color.Lerp(c, dark, 0.45f);
+                pixels[y * n + x] = c;
+            }
+        }
         tex.SetPixels(pixels);
         tex.Apply();
-        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f), 64f);
+        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f), 64f, 0, SpriteMeshType.FullRect);
         sprite.name = "ground";
 
         var go = new GameObject("Yard");
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.size = new Vector2(visual, visual);
         sr.sortingOrder = -20;
+        go.transform.position = Vector3.zero;
+
+        Camera cam = Camera.main;
+        if (cam != null) cam.backgroundColor = grass;
+    }
+}
+
+public static class YardMap
+{
+    public static bool Ready { get; private set; }
+    public static Vector2 Min { get; private set; }
+    public static Vector2 Max { get; private set; }
+
+    public static void Set(Vector2 min, Vector2 max)
+    {
+        Min = min;
+        Max = max;
+        Ready = true;
     }
 }

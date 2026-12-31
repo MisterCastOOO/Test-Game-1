@@ -194,6 +194,7 @@ public class TopDownWalker : MonoBehaviour
             cam.orthographicSize = tile * zoom;
             cam.transparencySortMode = TransparencySortMode.CustomAxis;
             cam.transparencySortAxis = new Vector3(0f, 0f, 1f);
+            cam.backgroundColor = new Color(0.36f, 0.49f, 0.26f, 1f);
             Vector3 p = transform.position;
             cam.transform.position = new Vector3(p.x, p.y, -10f);
         }
@@ -319,6 +320,7 @@ public class TopDownWalker : MonoBehaviour
 
         KeepOffDummy();
         KeepOffSolids();
+        StayInside();
 
         if (attackT > 0f) attackT += Time.deltaTime;
         if (attackT >= 0.48f) attackT = 0f;
@@ -416,6 +418,17 @@ public class TopDownWalker : MonoBehaviour
             }
         }
         Vector2 delta = at - feet;
+        if (delta.sqrMagnitude > 0f)
+            transform.position += (Vector3)delta;
+    }
+
+    void StayInside()
+    {
+        if (!YardMap.Ready) return;
+        Vector2 feet = Feet();
+        float x = Mathf.Clamp(feet.x, YardMap.Min.x, YardMap.Max.x);
+        float y = Mathf.Clamp(feet.y, YardMap.Min.y, YardMap.Max.y);
+        Vector2 delta = new Vector2(x, y) - feet;
         if (delta.sqrMagnitude > 0f)
             transform.position += (Vector3)delta;
     }
