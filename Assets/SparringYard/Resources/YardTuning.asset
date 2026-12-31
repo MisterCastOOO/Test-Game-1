@@ -47,6 +47,12 @@ MonoBehaviour:
     felledPineLogs: 3
     boulderHits: 3
     boulderStones: 3
+  picking:
+    pickSeconds: 3
+    picksPerGrowth: 2
+    firstPickTwigs: 1
+    laterPickThatch: 1
+    bushRegrowDays: 1
   fire:
     twigBurnMinutes: 10
     logBurnMinutes: 60
@@ -60,12 +66,6 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
-  picking:
-    pickSeconds: 3
-    picksPerGrowth: 2
-    firstPickTwigs: 1
-    laterPickThatch: 1
-    bushRegrowDays: 1
   future:
     stackLimit: 99
     cookedMeatHunger: 45

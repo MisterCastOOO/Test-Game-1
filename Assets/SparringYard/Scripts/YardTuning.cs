@@ -149,6 +149,30 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class PickingGroup
+    {
+        // Real seconds one hand pick takes.
+        [Tooltip("Real seconds one hand pick takes. A progress bar shows above the bush.")]
+        public float pickSeconds = 3f;
+
+        // How many times a bush can be picked by hand before it has to regrow.
+        [Tooltip("How many times a bush can be picked by hand before it has to regrow. A depleted bush can still be broken.")]
+        public int picksPerGrowth = 2;
+
+        // Twigs dropped by the first hand pick of a bush.
+        [Tooltip("Twigs dropped by the first hand pick of a bush.")]
+        public int firstPickTwigs = 1;
+
+        // Thatch dropped by the second (and any later) hand pick of a bush.
+        [Tooltip("Thatch dropped by the second (and any later) hand pick of a bush.")]
+        public int laterPickThatch = 1;
+
+        // Game days until a picked bush grows back, counted from its first pick.
+        [Tooltip("Game days until a picked bush grows back, counted from its first pick. 1 game day is 24 game hours.")]
+        public float bushRegrowDays = 1f;
+    }
+
+    [System.Serializable]
     public class FireGroup
     {
         // Game minutes one twig burns in a campfire.
@@ -201,30 +225,6 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
-    public class PickingGroup
-    {
-        // Real seconds one hand pick takes.
-        [Tooltip("Real seconds one hand pick takes. A progress bar shows above the bush.")]
-        public float pickSeconds = 3f;
-
-        // How many times a bush can be picked by hand before it has to regrow.
-        [Tooltip("How many times a bush can be picked by hand before it has to regrow. A depleted bush can still be broken.")]
-        public int picksPerGrowth = 2;
-
-        // Twigs dropped by the first hand pick of a bush.
-        [Tooltip("Twigs dropped by the first hand pick of a bush.")]
-        public int firstPickTwigs = 1;
-
-        // Thatch dropped by the second (and any later) hand pick of a bush.
-        [Tooltip("Thatch dropped by the second (and any later) hand pick of a bush.")]
-        public int laterPickThatch = 1;
-
-        // Game days until a picked bush grows back, counted from its first pick.
-        [Tooltip("Game days until a picked bush grows back, counted from its first pick. 1 game day is 24 game hours.")]
-        public float bushRegrowDays = 1f;
-    }
-
-    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -252,10 +252,10 @@ public class YardTuning : ScriptableObject
     public CombatGroup combat = new CombatGroup();
     public MovementGroup movement = new MovementGroup();
     public GatheringGroup gathering = new GatheringGroup();
+    public PickingGroup picking = new PickingGroup();
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
-    public PickingGroup picking = new PickingGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
