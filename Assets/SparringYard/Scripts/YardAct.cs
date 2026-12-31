@@ -75,7 +75,12 @@ public class YardAct : MonoBehaviour
     void Update()
     {
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (Input.GetMouseButtonDown(1) && !(open && overUi))
+        if (Input.GetMouseButtonDown(1) && YardDefense.SuppressesMenus)
+        {
+            // This press was chosen for blocking. Just close any options list.
+            Close();
+        }
+        else if (Input.GetMouseButtonDown(1) && !(open && overUi))
         {
             if (overUi)
             {
@@ -95,6 +100,8 @@ public class YardAct : MonoBehaviour
     public static void Show(Vector2 screen, List<Choice> choices)
     {
         if (current == null || choices == null || choices.Count == 0) return;
+        // Applies to every object menu, including bushes, when the press is a block.
+        if (Input.GetMouseButtonDown(1) && YardDefense.SuppressesMenus) return;
         current.Build(screen, choices);
     }
 

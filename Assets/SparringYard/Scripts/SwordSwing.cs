@@ -26,9 +26,21 @@ public class SwordSwing : MonoBehaviour
         range = tile * 1.5f;
     }
 
+    public void Cancel()
+    {
+        swingStart = -1f;
+        hitThis = false;
+    }
+
     void Update()
     {
         if (walker == null) return;
+        if (Application.isPlaying && walker.EnsureDefense() != null)
+        {
+            YardDefense defense = walker.Defense;
+            defense.Refresh();
+            if (defense.PreventsAttack) return;
+        }
 
         if (!walker.Attacking)
         {

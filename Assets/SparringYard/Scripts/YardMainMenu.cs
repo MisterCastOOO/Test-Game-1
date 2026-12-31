@@ -87,6 +87,8 @@ public class YardMainMenu : MonoBehaviour
             "Move          W A S D, or the arrow keys\n" +
             "Run           hold Shift\n" +
             "Attack        left click, Space, or J\n" +
+            "Block         hold right click with a weapon or shield (Ctrl over objects)\n" +
+            "Dodge         Q\n" +
             "Hotbar        1 2 3 4 5, press again to eat or drink\n" +
             "Pack          Tab\n" +
             "Pick up       E, also opens and closes a chest\n" +

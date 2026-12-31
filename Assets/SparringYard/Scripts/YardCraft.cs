@@ -19,7 +19,8 @@ public class YardCraft : MonoBehaviour
     readonly Recipe[] recipes =
     {
         new Recipe { id = "camp", needs = new[] { "twig", "thatch" }, counts = new[] { 6, 2 } },
-        new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } }
+        new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } },
+        new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } }
     };
 
     Font font;
@@ -52,6 +53,11 @@ public class YardCraft : MonoBehaviour
         {
             if (r.id == "camp") r.counts = new[] { crafting.campfireTwigs, crafting.campfireThatch };
             else if (r.id == "starter") r.counts = new[] { crafting.starterFlint, crafting.starterStones };
+            else if (r.id == "shield")
+            {
+                YardTuning.DefenseGroup defense = YardTuning.Current.defense;
+                r.counts = new[] { defense.shieldLogs, defense.shieldTwigs, defense.shieldThatch };
+            }
         }
     }
 

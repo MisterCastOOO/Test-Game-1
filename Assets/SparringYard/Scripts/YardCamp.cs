@@ -163,7 +163,7 @@ public class YardCamp : MonoBehaviour
         if (moving == this) DriveMove();
         if (prompt != null) prompt.gameObject.SetActive(!menu && moving != this && Near() && this == Nearest());
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (Input.GetMouseButtonDown(1) && !overUi && moving != this && this == UnderCursor())
+        if (Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
             OpenMenu();
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
@@ -262,7 +262,7 @@ public class YardCamp : MonoBehaviour
 
     void DriveMove()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
+        if (Input.GetKeyDown(KeyCode.Escape) || (Input.GetMouseButtonDown(1) && YardDefense.CancelsMove))
         {
             moving = null;
             return;

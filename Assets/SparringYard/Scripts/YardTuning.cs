@@ -263,6 +263,90 @@ public class YardTuning : ScriptableObject
         public float minimumMaxFraction = 0.3f;
     }
 
+    [System.Serializable]
+    public class DefenseGroup
+    {
+        // Full angle in front of the player, in degrees, within which attacks can be blocked.
+        [Tooltip("Full angle in front of the player, in degrees, within which attacks can be blocked.")]
+        public float blockArcDegrees = 120.0f;
+
+        // Movement speed while blocking, as a fraction of walking speed.
+        [Tooltip("Movement speed while blocking, as a fraction of walking speed.")]
+        public float blockMoveFraction = 0.5f;
+
+        // Fraction of combat damage removed by blocking with a weapon. 0.6 removes 60 percent.
+        [Tooltip("Fraction of combat damage removed by blocking with a weapon. 0.6 removes 60 percent.")]
+        public float weaponDamageReduction = 0.6f;
+
+        // Stamina used by each combat hit blocked with a weapon. Holding a block costs nothing.
+        [Tooltip("Stamina used by each combat hit blocked with a weapon. Holding a block costs nothing.")]
+        public float weaponBlockCost = 15.0f;
+
+        // Fraction of combat damage removed by blocking with a shield. 0.85 removes 85 percent.
+        [Tooltip("Fraction of combat damage removed by blocking with a shield. 0.85 removes 85 percent.")]
+        public float shieldDamageReduction = 0.85f;
+
+        // Stamina used by each combat hit blocked with a shield. Holding a block costs nothing.
+        [Tooltip("Stamina used by each combat hit blocked with a shield. Holding a block costs nothing.")]
+        public float shieldBlockCost = 10.0f;
+
+        // Stamina needed and used for one dodge roll.
+        [Tooltip("Stamina needed and used for one dodge roll.")]
+        public float dodgeCost = 25.0f;
+
+        // Distance of a dodge roll, in tiles.
+        [Tooltip("Distance of a dodge roll, in tiles.")]
+        public float dodgeTiles = 2.0f;
+
+        // Real seconds a dodge roll lasts.
+        [Tooltip("Real seconds a dodge roll lasts.")]
+        public float dodgeSeconds = 0.3f;
+
+        // Real seconds from the start of a dodge during which combat hits are ignored.
+        [Tooltip("Real seconds from the start of a dodge during which combat hits are ignored.")]
+        public float dodgeSafeSeconds = 0.25f;
+
+        // Real seconds after a dodge roll ends before another dodge can start.
+        [Tooltip("Real seconds after a dodge roll ends before another dodge can start.")]
+        public float dodgeCooldownSeconds = 0.3f;
+
+        // Maximum distance moved between collision checks during a dodge, in tiles. Smaller values prevent rolling through thin objects.
+        [Tooltip("Maximum distance moved between collision checks during a dodge, in tiles. Smaller values prevent rolling through thin objects.")]
+        public float dodgeCollisionStepTiles = 0.1f;
+
+        // Squared distance below which the cursor or attacker is treated as being on top of the player.
+        [Tooltip("Squared distance below which the cursor or attacker is treated as being on top of the player.")]
+        public float directionDeadZone = 0.0001f;
+
+        // Squared movement input above which the player is considered to be moving.
+        [Tooltip("Squared movement input above which the player is considered to be moving.")]
+        public float movementInputThreshold = 0.01f;
+
+        // Squared correction above which a dodge is considered to have hit a solid object.
+        [Tooltip("Squared correction above which a dodge is considered to have hit a solid object.")]
+        public float collisionTolerance = 0.000001f;
+
+        // Logs needed to craft a shield.
+        [Tooltip("Logs needed to craft a shield.")]
+        public int shieldLogs = 1;
+
+        // Twigs needed to craft a shield.
+        [Tooltip("Twigs needed to craft a shield.")]
+        public int shieldTwigs = 2;
+
+        // Thatch needed to craft a shield.
+        [Tooltip("Thatch needed to craft a shield.")]
+        public int shieldThatch = 2;
+
+        // Placeholder color tint applied to the player while blocking.
+        [Tooltip("Placeholder color tint applied to the player while blocking.")]
+        public Color blockTint = new Color(0.62f, 0.8f, 1f, 1f);
+
+        // Placeholder color tint applied to the player during a dodge roll.
+        [Tooltip("Placeholder color tint applied to the player during a dodge roll.")]
+        public Color dodgeTint = new Color(1f, 1f, 1f, 0.55f);
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -275,6 +359,8 @@ public class YardTuning : ScriptableObject
     public FutureGroup future = new FutureGroup();
 
     public StaminaGroup stamina = new StaminaGroup();
+
+    public DefenseGroup defense = new DefenseGroup();
 
     static YardTuning current;
 
