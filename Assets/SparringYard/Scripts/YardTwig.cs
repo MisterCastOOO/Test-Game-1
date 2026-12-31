@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class YardTwig : MonoBehaviour
 {
     const float FirstHop = 0.42f;
     const float SecondHop = 0.68f;
+
+    public static readonly List<YardTwig> ActiveDrops = new List<YardTwig>();
 
     SpriteRenderer body;
     Vector2 ground;
@@ -13,16 +16,91 @@ public class YardTwig : MonoBehaviour
     float tile = 1f;
     float retry;
     bool flying;
+    bool collected;
     string itemId = "twig";
+    string spritePath = "Items/Twig";
+    float lengthTiles = 0.55f;
+    TopDownWalker cachedPlayer;
+    YardPack cachedPack;
+
+    public bool IsCollected { get { return collected; } }
+    public Vector2 GroundPos { get { return ground; } }
+
+    void OnEnable()
+    {
+        if (!ActiveDrops.Contains(this)) ActiveDrops.Add(this);
+    }
+
+    void OnDestroy()
+    {
+        ActiveDrops.Remove(this);
+    }
+
+    public YardSave.DropData Capture()
+    {
+        return new YardSave.DropData
+        {
+            id = itemId,
+            spritePath = spritePath,
+            lengthTiles = lengthTiles,
+            x = ground.x,
+            y = ground.y,
+            count = 1
+        };
+    }
+
+    public static YardTwig Restore(YardSave.DropData data, Transform parent = null)
+    {
+        if (data == null || string.IsNullOrEmpty(data.id)) return null;
+        string path = !string.IsNullOrEmpty(data.spritePath) ? data.spritePath : DefaultSpritePath(data.id);
+        float len = data.lengthTiles > 0.05f ? data.lengthTiles : DefaultLengthTiles(data.id);
+        Sprite sprite = Resources.Load<Sprite>(path);
+        if (sprite == null) sprite = Fallback();
+        var go = new GameObject(data.id);
+        if (parent != null) go.transform.SetParent(parent, false);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        float t = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (sprite != null)
+        {
+            float world = sprite.rect.width / Mathf.Max(1f, sprite.pixelsPerUnit);
+            float s = (t * len) / Mathf.Max(0.0001f, world);
+            go.transform.localScale = new Vector3(s, s, 1f);
+        }
+        var twig = go.AddComponent<YardTwig>();
+        twig.itemId = data.id;
+        twig.spritePath = path;
+        twig.lengthTiles = len;
+        twig.BeginSettled(new Vector2(data.x, data.y), t, sr);
+        return twig;
+    }
+
+    static string DefaultSpritePath(string id)
+    {
+        if (id == "log") return "Items/Log";
+        if (id == "stone") return "Items/Stone";
+        if (id == "thatch") return "Items/Thatch";
+        if (id == "flint") return "Items/Flint";
+        return "Items/Twig";
+    }
+
+    static float DefaultLengthTiles(string id)
+    {
+        if (id == "log") return 0.85f;
+        if (id == "stone") return 0.42f;
+        if (id == "thatch") return 0.45f;
+        if (id == "flint") return 0.36f;
+        return 0.55f;
+    }
 
     public static void Spawn(Vector2 origin, Vector2 dir)
     {
         Spawn(origin, dir, "twig", "Items/Twig", 0.55f);
     }
 
-    public static void Spawn(Vector2 origin, Vector2 dir, string id, string spritePath, float lengthTiles)
+    public static void Spawn(Vector2 origin, Vector2 dir, string id, string path, float lenTiles)
     {
-        Sprite sprite = Resources.Load<Sprite>(spritePath);
+        Sprite sprite = Resources.Load<Sprite>(path);
         if (sprite == null) sprite = Fallback();
         var go = new GameObject(id);
         var sr = go.AddComponent<SpriteRenderer>();
@@ -31,11 +109,13 @@ public class YardTwig : MonoBehaviour
         if (sprite != null)
         {
             float world = sprite.rect.width / Mathf.Max(1f, sprite.pixelsPerUnit);
-            float s = (tile * lengthTiles) / Mathf.Max(0.0001f, world);
+            float s = (tile * lenTiles) / Mathf.Max(0.0001f, world);
             go.transform.localScale = new Vector3(s, s, 1f);
         }
         var twig = go.AddComponent<YardTwig>();
         twig.itemId = id;
+        twig.spritePath = path;
+        twig.lengthTiles = lenTiles;
         twig.Begin(origin, dir, tile, sr);
     }
 
@@ -61,8 +141,21 @@ public class YardTwig : MonoBehaviour
         transform.position = ground;
     }
 
+    void BeginSettled(Vector2 pos, float tileSize, SpriteRenderer sr)
+    {
+        tile = tileSize;
+        body = sr;
+        ground = pos;
+        vel = Vector2.zero;
+        spin = 0f;
+        age = SecondHop;
+        transform.position = ground;
+        if (body != null) body.sortingOrder = YardFit.FootOrder(ground.y);
+    }
+
     void Update()
     {
+        if (collected) return;
         age += Time.deltaTime;
         if (retry > 0f) retry -= Time.deltaTime;
         float hop = 0f;
@@ -83,23 +176,24 @@ public class YardTwig : MonoBehaviour
             transform.Rotate(0f, 0f, spin * Time.deltaTime);
         }
 
-        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-        if (!flying && retry <= 0f && age >= SecondHop && player != null)
+        if (cachedPlayer == null) cachedPlayer = Object.FindObjectOfType<TopDownWalker>();
+        if (!flying && retry <= 0f && age >= SecondHop && cachedPlayer != null)
         {
-            if (Vector2.Distance(ground, player.Feet()) <= tile * 1.5f)
+            if (Vector2.Distance(ground, cachedPlayer.Feet()) <= tile * 1.5f)
                 flying = true;
         }
 
-        if (flying && player != null)
+        if (flying && cachedPlayer != null)
         {
-            Vector2 target = player.Feet() + Vector2.up * (tile * 0.35f);
+            Vector2 target = cachedPlayer.Feet() + Vector2.up * (tile * 0.35f);
             ground = Vector2.MoveTowards(ground, target, tile * 8f * Time.deltaTime);
             hop = Mathf.Max(hop, tile * 0.12f);
             if (Vector2.Distance(ground, target) <= tile * 0.18f)
             {
-                YardPack pack = Object.FindObjectOfType<YardPack>();
-                if (pack != null && pack.Give(itemId, 1))
+                if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+                if (cachedPack != null && cachedPack.Give(itemId, 1))
                 {
+                    collected = true;
                     Destroy(gameObject);
                     return;
                 }

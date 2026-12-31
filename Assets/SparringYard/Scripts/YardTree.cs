@@ -23,6 +23,7 @@ public class YardTree : MonoBehaviour
     public bool IsFalling { get { return dying; } }
     public bool FallLeft { get { return fallLeft; } }
     public int LogsLeft { get { return logsLeft; } }
+    public bool IsCleared { get { return down && logsLeft <= 0; } }
 
     public void RestoreFelled(bool leftSide, int remainingLogs)
     {
@@ -109,6 +110,7 @@ public class YardTree : MonoBehaviour
         Sprite sprite = Resources.Load<Sprite>("World/PineStump");
         if (sprite == null) return;
         var go = new GameObject("Stump");
+        if (transform.parent != null) go.transform.SetParent(transform.parent, false);
         go.transform.position = planted;
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
@@ -116,7 +118,8 @@ public class YardTree : MonoBehaviour
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = (tile * 0.82f) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
-        go.AddComponent<YardStump>();
+        YardStump stump = go.AddComponent<YardStump>();
+        YardChunks.RegisterStump(stump, planted);
     }
 
     void Update()

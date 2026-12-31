@@ -1,0 +1,667 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Streams the open world in square chunks around the player.
+// Each chunk is generated deterministically from (WorldSeed, cx, cy) using YardScatter
+// and saves/restores its own changes both on unload/reload and across Continue.
+public class YardChunks : MonoBehaviour
+{
+    public readonly struct ChunkCoord : IEquatable<ChunkCoord>
+    {
+        public readonly int x;
+        public readonly int y;
+
+        public ChunkCoord(int x, int y)
+        {
+            this.x = x;
+            this.y = y;
+        }
+
+        public bool Equals(ChunkCoord other) { return x == other.x && y == other.y; }
+        public override bool Equals(object obj) { return obj is ChunkCoord other && Equals(other); }
+        public override int GetHashCode()
+        {
+            unchecked { return (x * 397) ^ y; }
+        }
+        public static bool operator ==(ChunkCoord a, ChunkCoord b) { return a.x == b.x && a.y == b.y; }
+        public static bool operator !=(ChunkCoord a, ChunkCoord b) { return !(a == b); }
+        public override string ToString() { return "(" + x + "," + y + ")"; }
+    }
+
+    public class LoadedChunk
+    {
+        public ChunkCoord coord;
+        public GameObject root;
+        public SpriteRenderer ground;
+        public List<YardScatter.PlannedItem> plan;
+        public int nextPlanIndex;
+
+        public readonly Dictionary<int, YardSave.TreeData> savedTrees = new Dictionary<int, YardSave.TreeData>();
+        public readonly HashSet<int> clearedTreeIds = new HashSet<int>();
+        public readonly HashSet<int> savedBrokenBushes = new HashSet<int>();
+        public readonly HashSet<int> savedBrokenBoulders = new HashSet<int>();
+        public readonly HashSet<int> savedTakenPickups = new HashSet<int>();
+
+        public readonly Dictionary<int, YardTree> treesById = new Dictionary<int, YardTree>();
+        public readonly Dictionary<int, YardBush> bushesById = new Dictionary<int, YardBush>();
+        public readonly Dictionary<int, YardBoulder> bouldersById = new Dictionary<int, YardBoulder>();
+        public readonly Dictionary<int, YardStone> pickupsById = new Dictionary<int, YardStone>();
+
+        public readonly List<YardTree> trees = new List<YardTree>();
+        public readonly List<SpriteRenderer> treeRenderers = new List<SpriteRenderer>();
+        public readonly List<YardBush> bushes = new List<YardBush>();
+        public readonly List<YardBoulder> boulders = new List<YardBoulder>();
+        public readonly List<YardStump> stumps = new List<YardStump>();
+        public readonly List<YardStone> pickups = new List<YardStone>();
+
+        public bool FullySpawned { get { return plan == null || nextPlanIndex >= plan.Count; } }
+    }
+
+    public static YardChunks Current { get; private set; }
+
+    public int WorldSeed { get; private set; }
+    public int LoadedCount { get { return loadedChunks.Count; } }
+
+    readonly Dictionary<ChunkCoord, LoadedChunk> loadedChunks = new Dictionary<ChunkCoord, LoadedChunk>();
+    readonly Dictionary<ChunkCoord, YardSave.ChunkData> savedChunks = new Dictionary<ChunkCoord, YardSave.ChunkData>();
+    readonly List<LoadedChunk> canopyChunks = new List<LoadedChunk>(9);
+    readonly List<LoadedChunk> spawnQueue = new List<LoadedChunk>(16);
+
+    TopDownWalker player;
+    float tile = 1f;
+    bool started;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        SceneManager.sceneLoaded -= Enter;
+        SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    static void Enter(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != YardSave.YardScene) return;
+        if (YardSave.InMenu()) return;
+        if (UnityEngine.Object.FindObjectOfType<YardChunks>() != null) return;
+        var go = new GameObject("YardChunks");
+        go.AddComponent<YardChunks>();
+    }
+
+    void Awake()
+    {
+        Current = this;
+        YardTuning.WorldGroup world = YardTuning.Current.world;
+        WorldSeed = world != null ? world.worldSeed : 41;
+    }
+
+    void OnDestroy()
+    {
+        if (Current == this) Current = null;
+    }
+
+    void Start()
+    {
+        tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        // If Continue is pending, wait for YardSaveRunner to move the player and call RestoreFromSave.
+        if (!YardSave.PendingLoad)
+            EnsureStarted();
+    }
+
+    public void EnsureStarted()
+    {
+        if (started) return;
+        started = true;
+        tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        Vector2 pos = player != null ? player.Feet() : Vector2.zero;
+        ChunkCoord pc = WorldToChunk(pos);
+        // Load the player's starting chunk synchronously so they never spawn on bare grass.
+        LoadedChunk center = BeginLoadChunk(pc);
+        FinishSpawning(center);
+        StreamAround(pos);
+    }
+
+    public float ChunkWorld()
+    {
+        YardTuning.WorldGroup world = YardTuning.Current.world;
+        int tiles = world != null ? Mathf.Max(16, world.chunkSizeTiles) : 32;
+        return tiles * tile;
+    }
+
+    public ChunkCoord WorldToChunk(Vector2 worldPos)
+    {
+        float cw = ChunkWorld();
+        int cx = Mathf.FloorToInt(worldPos.x / cw + 0.5f);
+        int cy = Mathf.FloorToInt(worldPos.y / cw + 0.5f);
+        return new ChunkCoord(cx, cy);
+    }
+
+    public static void RegisterStump(YardStump stump, Vector3 worldPos)
+    {
+        if (Current == null || stump == null) return;
+        ChunkCoord coord = Current.WorldToChunk(worldPos);
+        LoadedChunk chunk;
+        if (Current.loadedChunks.TryGetValue(coord, out chunk))
+        {
+            if (chunk.root != null && stump.transform.parent == null)
+                stump.transform.SetParent(chunk.root.transform, true);
+            chunk.stumps.Add(stump);
+        }
+    }
+
+    // Fills results with loaded chunks whose bounds are within margin of worldPos.
+    public void FillNearbyChunks(Vector2 worldPos, float margin, List<LoadedChunk> results)
+    {
+        results.Clear();
+        float cw = ChunkWorld();
+        int minCx = Mathf.FloorToInt((worldPos.x - margin) / cw + 0.5f);
+        int maxCx = Mathf.FloorToInt((worldPos.x + margin) / cw + 0.5f);
+        int minCy = Mathf.FloorToInt((worldPos.y - margin) / cw + 0.5f);
+        int maxCy = Mathf.FloorToInt((worldPos.y + margin) / cw + 0.5f);
+        for (int cy = minCy; cy <= maxCy; cy++)
+        {
+            for (int cx = minCx; cx <= maxCx; cx++)
+            {
+                LoadedChunk chunk;
+                if (loadedChunks.TryGetValue(new ChunkCoord(cx, cy), out chunk))
+                    results.Add(chunk);
+            }
+        }
+    }
+
+    void Update()
+    {
+        if (!started) return;
+        if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) return;
+        StreamAround(player.Feet());
+    }
+
+    void StreamAround(Vector2 playerFeet)
+    {
+        ChunkCoord pc = WorldToChunk(playerFeet);
+        float cw = ChunkWorld();
+
+        YardTuning.WorldGroup world = YardTuning.Current.world;
+        int baseLoad = world != null ? Mathf.Max(1, world.loadRadiusChunks) : 1;
+        int effectiveLoad = baseLoad;
+
+        Camera cam = Camera.main;
+        if (cam != null && cam.orthographic)
+        {
+            float halfH = cam.orthographicSize;
+            float halfW = halfH * Mathf.Max(1f, cam.aspect);
+            int needed = Mathf.CeilToInt((Mathf.Max(halfW, halfH) + tile * 2f) / cw);
+            if (needed > effectiveLoad) effectiveLoad = needed;
+        }
+
+        // Load chunks ring-by-ring from closest to farthest so the player's neighborhood fills first.
+        for (int ring = 0; ring <= effectiveLoad; ring++)
+        {
+            for (int dy = -ring; dy <= ring; dy++)
+            {
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
+                    var coord = new ChunkCoord(pc.x + dx, pc.y + dy);
+                    if (!loadedChunks.ContainsKey(coord))
+                        BeginLoadChunk(coord);
+                }
+            }
+        }
+
+        // Spread scatter object instantiation across frames to prevent hitching.
+        int budget = world != null ? Mathf.Max(1, world.spawnsPerFrame) : 24;
+        StepSpawning(pc, budget);
+
+        // Unload far chunks (at most one per frame) with a small border hysteresis to prevent thrashing.
+        int unloadDist = world != null ? Mathf.Max(effectiveLoad + 1, world.unloadDistanceChunks) : Mathf.Max(effectiveLoad + 1, 2);
+        float unloadWorldThreshold = (unloadDist - 0.5f) * cw + tile * 2f;
+
+        LoadedChunk toUnload = null;
+        int farthestDist = -1;
+        foreach (var kvp in loadedChunks)
+        {
+            LoadedChunk chunk = kvp.Value;
+            int dist = Mathf.Max(Mathf.Abs(chunk.coord.x - pc.x), Mathf.Abs(chunk.coord.y - pc.y));
+            if (dist < unloadDist) continue;
+            float dxWorld = Mathf.Abs(playerFeet.x - chunk.coord.x * cw);
+            float dyWorld = Mathf.Abs(playerFeet.y - chunk.coord.y * cw);
+            if (Mathf.Max(dxWorld, dyWorld) < unloadWorldThreshold) continue;
+            if (dist > farthestDist)
+            {
+                farthestDist = dist;
+                toUnload = chunk;
+            }
+        }
+        if (toUnload != null)
+            UnloadChunk(toUnload);
+    }
+
+    LoadedChunk BeginLoadChunk(ChunkCoord coord)
+    {
+        float cw = ChunkWorld();
+        var chunk = new LoadedChunk();
+        chunk.coord = coord;
+        chunk.root = new GameObject("Chunk_" + coord.x + "_" + coord.y);
+        chunk.root.transform.SetParent(transform, false);
+
+        // Tiled grass ground spawns immediately so the player never sees bare background where a chunk is loading.
+        var groundGo = new GameObject("Ground");
+        groundGo.transform.SetParent(chunk.root.transform, false);
+        groundGo.transform.position = new Vector3(coord.x * cw, coord.y * cw, 0f);
+        var sr = groundGo.AddComponent<SpriteRenderer>();
+        sr.sprite = YardEnter.GetGrassSprite();
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.size = new Vector2(cw, cw);
+        sr.sortingOrder = -20;
+        chunk.ground = sr;
+
+        // Index saved state for this chunk (if any).
+        YardSave.ChunkData saved;
+        if (savedChunks.TryGetValue(coord, out saved) && saved != null)
+        {
+            if (saved.trees != null)
+            {
+                for (int i = 0; i < saved.trees.Count; i++)
+                {
+                    YardSave.TreeData td = saved.trees[i];
+                    if (td != null) chunk.savedTrees[td.id] = td;
+                }
+            }
+            if (saved.brokenBushes != null)
+                for (int i = 0; i < saved.brokenBushes.Count; i++) chunk.savedBrokenBushes.Add(saved.brokenBushes[i]);
+            if (saved.brokenBoulders != null)
+                for (int i = 0; i < saved.brokenBoulders.Count; i++) chunk.savedBrokenBoulders.Add(saved.brokenBoulders[i]);
+            if (saved.takenPickups != null)
+                for (int i = 0; i < saved.takenPickups.Count; i++) chunk.savedTakenPickups.Add(saved.takenPickups[i]);
+
+            float minutes = YardTime.Current != null ? YardTime.Current.GameMinutes : YardTuning.Current.time.startHour * 60f;
+            if (saved.campfires != null)
+            {
+                for (int i = 0; i < saved.campfires.Count; i++)
+                {
+                    YardSave.CampData cd = saved.campfires[i];
+                    if (cd != null) YardCamp.Restore(cd, minutes, chunk.root.transform);
+                }
+            }
+            if (saved.drops != null)
+            {
+                for (int i = 0; i < saved.drops.Count; i++)
+                {
+                    YardSave.DropData dd = saved.drops[i];
+                    if (dd != null) YardTwig.Restore(dd, chunk.root.transform);
+                }
+            }
+        }
+
+        chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile);
+        chunk.nextPlanIndex = 0;
+        loadedChunks[coord] = chunk;
+        return chunk;
+    }
+
+    void FinishSpawning(LoadedChunk chunk)
+    {
+        if (chunk == null || chunk.plan == null) return;
+        while (chunk.nextPlanIndex < chunk.plan.Count)
+            SpawnNextItem(chunk);
+    }
+
+    void StepSpawning(ChunkCoord pc, int budget)
+    {
+        spawnQueue.Clear();
+        foreach (var kvp in loadedChunks)
+        {
+            if (!kvp.Value.FullySpawned) spawnQueue.Add(kvp.Value);
+        }
+        if (spawnQueue.Count == 0) return;
+
+        // Prioritize chunks closest to the player.
+        spawnQueue.Sort((a, b) =>
+        {
+            int da = Mathf.Abs(a.coord.x - pc.x) + Mathf.Abs(a.coord.y - pc.y);
+            int db = Mathf.Abs(b.coord.x - pc.x) + Mathf.Abs(b.coord.y - pc.y);
+            return da.CompareTo(db);
+        });
+
+        int spawned = 0;
+        for (int i = 0; i < spawnQueue.Count && spawned < budget; i++)
+        {
+            LoadedChunk chunk = spawnQueue[i];
+            while (!chunk.FullySpawned && spawned < budget)
+            {
+                if (SpawnNextItem(chunk)) spawned++;
+            }
+        }
+    }
+
+    // Returns true if a GameObject was actually instantiated (skipped broken items are free).
+    bool SpawnNextItem(LoadedChunk chunk)
+    {
+        YardScatter.PlannedItem item = chunk.plan[chunk.nextPlanIndex++];
+
+        if (item.kind == "bush")
+        {
+            if (chunk.savedBrokenBushes.Contains(item.spawnId)) return false;
+            SpriteRenderer sr;
+            GameObject go = YardScatter.SpawnPlanned(item, chunk.root.transform, out sr);
+            YardBush bush = go.GetComponent<YardBush>();
+            chunk.bushesById[item.spawnId] = bush;
+            if (bush != null) chunk.bushes.Add(bush);
+            return true;
+        }
+
+        if (item.kind == "boulder")
+        {
+            if (chunk.savedBrokenBoulders.Contains(item.spawnId)) return false;
+            SpriteRenderer sr;
+            GameObject go = YardScatter.SpawnPlanned(item, chunk.root.transform, out sr);
+            YardBoulder boulder = go.GetComponent<YardBoulder>();
+            chunk.bouldersById[item.spawnId] = boulder;
+            if (boulder != null) chunk.boulders.Add(boulder);
+            return true;
+        }
+
+        if (item.kind == "stone" || item.kind == "flint")
+        {
+            if (chunk.savedTakenPickups.Contains(item.spawnId)) return false;
+            SpriteRenderer sr;
+            GameObject go = YardScatter.SpawnPlanned(item, chunk.root.transform, out sr);
+            YardStone pickup = go.GetComponent<YardStone>();
+            chunk.pickupsById[item.spawnId] = pickup;
+            if (pickup != null) chunk.pickups.Add(pickup);
+            return true;
+        }
+
+        // Tree
+        YardSave.TreeData treeData;
+        if (chunk.savedTrees.TryGetValue(item.spawnId, out treeData) && treeData != null)
+        {
+            if (treeData.state == 2)
+            {
+                chunk.clearedTreeIds.Add(item.spawnId);
+                YardStump stump = YardScatter.SpawnStumpAt(new Vector3(item.worldPos.x, item.worldPos.y, 0f), chunk.root.transform, tile);
+                if (stump != null) chunk.stumps.Add(stump);
+                return true;
+            }
+            if (treeData.state == 1)
+            {
+                SpriteRenderer sr;
+                GameObject go = YardScatter.SpawnPlanned(item, chunk.root.transform, out sr);
+                YardTree felledTree = go.GetComponent<YardTree>();
+                if (felledTree != null) felledTree.RestoreFelled(treeData.fallLeft, treeData.logsLeft);
+                chunk.treesById[item.spawnId] = felledTree;
+                if (felledTree != null) chunk.trees.Add(felledTree);
+                if (sr != null) chunk.treeRenderers.Add(sr);
+                return true;
+            }
+        }
+
+        SpriteRenderer treeSr;
+        GameObject treeGo = YardScatter.SpawnPlanned(item, chunk.root.transform, out treeSr);
+        YardTree tree = treeGo.GetComponent<YardTree>();
+        chunk.treesById[item.spawnId] = tree;
+        if (tree != null) chunk.trees.Add(tree);
+        if (treeSr != null) chunk.treeRenderers.Add(treeSr);
+        return true;
+    }
+
+    void UnloadChunk(LoadedChunk chunk)
+    {
+        CaptureChunkIntoMemory(chunk);
+
+        // Destroy any runtime-placed campfires and dropped items belonging to this chunk.
+        for (int i = YardCamp.ActiveCamps.Count - 1; i >= 0; i--)
+        {
+            YardCamp camp = YardCamp.ActiveCamps[i];
+            if (camp != null && WorldToChunk(camp.transform.position) == chunk.coord)
+            {
+                YardCamp.ActiveCamps.RemoveAt(i);
+                Destroy(camp.gameObject);
+            }
+        }
+        for (int i = YardTwig.ActiveDrops.Count - 1; i >= 0; i--)
+        {
+            YardTwig drop = YardTwig.ActiveDrops[i];
+            if (drop != null && WorldToChunk(drop.GroundPos) == chunk.coord)
+            {
+                YardTwig.ActiveDrops.RemoveAt(i);
+                Destroy(drop.gameObject);
+            }
+        }
+
+        if (chunk.root != null) Destroy(chunk.root);
+        loadedChunks.Remove(chunk.coord);
+    }
+
+    void CaptureChunkIntoMemory(LoadedChunk chunk)
+    {
+        var data = new YardSave.ChunkData { cx = chunk.coord.x, cy = chunk.coord.y };
+
+        // 1. Trees: keep already-cleared stumps, spawned tree states, and any unspawned saved trees.
+        var recordedTrees = new HashSet<int>();
+        foreach (int clearedId in chunk.clearedTreeIds)
+        {
+            recordedTrees.Add(clearedId);
+            data.trees.Add(new YardSave.TreeData { id = clearedId, state = 2, fallLeft = false, logsLeft = 0 });
+        }
+        foreach (var kvp in chunk.treesById)
+        {
+            recordedTrees.Add(kvp.Key);
+            YardTree tree = kvp.Value;
+            if (tree == null || tree.IsCleared)
+            {
+                data.trees.Add(new YardSave.TreeData { id = kvp.Key, state = 2, fallLeft = false, logsLeft = 0 });
+            }
+            else if (tree.Down || tree.IsFalling)
+            {
+                data.trees.Add(new YardSave.TreeData
+                {
+                    id = kvp.Key,
+                    state = 1,
+                    fallLeft = tree.FallLeft,
+                    logsLeft = Mathf.Max(1, tree.LogsLeft)
+                });
+            }
+        }
+        foreach (var kvp in chunk.savedTrees)
+        {
+            if (!recordedTrees.Contains(kvp.Key) && kvp.Value != null)
+                data.trees.Add(kvp.Value);
+        }
+
+        // 2. Bushes
+        var brokenBushes = new HashSet<int>(chunk.savedBrokenBushes);
+        foreach (var kvp in chunk.bushesById)
+            if (kvp.Value == null || kvp.Value.IsBroken) brokenBushes.Add(kvp.Key);
+        foreach (int id in brokenBushes) data.brokenBushes.Add(id);
+
+        // 3. Boulders
+        var brokenBoulders = new HashSet<int>(chunk.savedBrokenBoulders);
+        foreach (var kvp in chunk.bouldersById)
+            if (kvp.Value == null || kvp.Value.IsBroken) brokenBoulders.Add(kvp.Key);
+        foreach (int id in brokenBoulders) data.brokenBoulders.Add(id);
+
+        // 4. Ground pickups (stones and flint)
+        var takenPickups = new HashSet<int>(chunk.savedTakenPickups);
+        foreach (var kvp in chunk.pickupsById)
+            if (kvp.Value == null || kvp.Value.IsTaken) takenPickups.Add(kvp.Key);
+        foreach (int id in takenPickups) data.takenPickups.Add(id);
+
+        // 5. Campfires in this chunk
+        for (int i = 0; i < YardCamp.ActiveCamps.Count; i++)
+        {
+            YardCamp camp = YardCamp.ActiveCamps[i];
+            if (camp != null && WorldToChunk(camp.transform.position) == chunk.coord)
+                data.campfires.Add(camp.Capture());
+        }
+
+        // 6. Dropped items in this chunk
+        for (int i = 0; i < YardTwig.ActiveDrops.Count; i++)
+        {
+            YardTwig drop = YardTwig.ActiveDrops[i];
+            if (drop != null && !drop.IsCollected && WorldToChunk(drop.GroundPos) == chunk.coord)
+                data.drops.Add(drop.Capture());
+        }
+
+        if (data.HasChanges()) savedChunks[chunk.coord] = data;
+        else savedChunks.Remove(chunk.coord);
+    }
+
+    public void CaptureAllChunks(YardSave.Slot slot)
+    {
+        // Refresh memory for every currently loaded chunk without unloading it.
+        foreach (var kvp in loadedChunks)
+            CaptureChunkIntoMemory(kvp.Value);
+
+        slot.worldSeed = WorldSeed;
+        slot.hasChunks = true;
+        slot.chunks.Clear();
+        // Write all changed chunks (both currently loaded and previously unloaded).
+        foreach (var kvp in savedChunks)
+        {
+            if (kvp.Value != null && kvp.Value.HasChanges())
+                slot.chunks.Add(kvp.Value);
+        }
+    }
+
+    public void RestoreFromSave(YardSave.Slot slot, float gameMinutes)
+    {
+        // Clear any existing loaded chunks and stray dynamic objects.
+        foreach (var kvp in loadedChunks)
+            if (kvp.Value.root != null) Destroy(kvp.Value.root);
+        loadedChunks.Clear();
+        savedChunks.Clear();
+
+        for (int i = YardCamp.ActiveCamps.Count - 1; i >= 0; i--)
+        {
+            YardCamp camp = YardCamp.ActiveCamps[i];
+            YardCamp.ActiveCamps.RemoveAt(i);
+            if (camp != null) Destroy(camp.gameObject);
+        }
+        for (int i = YardTwig.ActiveDrops.Count - 1; i >= 0; i--)
+        {
+            YardTwig drop = YardTwig.ActiveDrops[i];
+            YardTwig.ActiveDrops.RemoveAt(i);
+            if (drop != null) Destroy(drop.gameObject);
+        }
+
+        YardTuning.WorldGroup world = YardTuning.Current.world;
+        int defaultSeed = world != null ? world.worldSeed : 41;
+        WorldSeed = slot.worldSeed != 0 ? slot.worldSeed : defaultSeed;
+        tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+
+        if (slot.hasChunks && slot.chunks != null)
+        {
+            for (int i = 0; i < slot.chunks.Count; i++)
+            {
+                YardSave.ChunkData cd = slot.chunks[i];
+                if (cd == null || !cd.HasChanges()) continue;
+                savedChunks[new ChunkCoord(cd.cx, cd.cy)] = cd;
+            }
+        }
+        else if (slot.hasWorld)
+        {
+            // Graceful migration from v2 single-yard saves into chunks.
+            var origin = new YardSave.ChunkData { cx = 0, cy = 0 };
+            if (slot.trees != null) origin.trees.AddRange(slot.trees);
+            if (slot.brokenBushes != null) origin.brokenBushes.AddRange(slot.brokenBushes);
+            if (slot.brokenBoulders != null) origin.brokenBoulders.AddRange(slot.brokenBoulders);
+            if (slot.takenPickups != null) origin.takenPickups.AddRange(slot.takenPickups);
+            if (origin.HasChanges()) savedChunks[new ChunkCoord(0, 0)] = origin;
+
+            if (slot.campfires != null)
+            {
+                for (int i = 0; i < slot.campfires.Count; i++)
+                {
+                    YardSave.CampData camp = slot.campfires[i];
+                    if (camp == null) continue;
+                    ChunkCoord cc = WorldToChunk(new Vector2(camp.x, camp.y));
+                    YardSave.ChunkData target;
+                    if (!savedChunks.TryGetValue(cc, out target))
+                    {
+                        target = new YardSave.ChunkData { cx = cc.x, cy = cc.y };
+                        savedChunks[cc] = target;
+                    }
+                    target.campfires.Add(camp);
+                }
+            }
+            Debug.Log("Migrated legacy v" + slot.version + " world save into chunk data.");
+        }
+
+        started = true;
+        player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        Vector2 pos = player != null ? player.Feet() : Vector2.zero;
+        ChunkCoord pc = WorldToChunk(pos);
+        LoadedChunk center = BeginLoadChunk(pc);
+        FinishSpawning(center);
+        StreamAround(pos);
+    }
+
+    // Tree canopy fade when the player walks behind a standing pine tree.
+    // Only checks chunks near the player rather than every tree in the world.
+    void LateUpdate()
+    {
+        if (!started) return;
+        if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) return;
+
+        Vector2 feet = player.Feet();
+        FillNearbyChunks(feet, tile * 8f, canopyChunks);
+        float maxRangeSq = (tile * 10f) * (tile * 10f);
+
+        for (int c = 0; c < canopyChunks.Count; c++)
+        {
+            LoadedChunk chunk = canopyChunks[c];
+            List<SpriteRenderer> renderers = chunk.treeRenderers;
+            List<YardTree> treeList = chunk.trees;
+            int count = renderers.Count;
+            for (int i = 0; i < count; i++)
+            {
+                SpriteRenderer sr = renderers[i];
+                if (sr == null || sr.sprite == null) continue;
+                sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
+                YardTree felled = i < treeList.Count ? treeList[i] : sr.GetComponent<YardTree>();
+                if (felled != null && felled.Down)
+                {
+                    if (sr.color.a < 0.999f)
+                    {
+                        Color solid = sr.color;
+                        solid.a = 1f;
+                        sr.color = solid;
+                    }
+                    continue;
+                }
+                float alpha = 1f;
+                Vector3 tp = sr.transform.position;
+                float dx = feet.x - tp.x;
+                float dy = feet.y - tp.y;
+                if (dx * dx + dy * dy < maxRangeSq)
+                {
+                    float rise = feet.y - sr.bounds.min.y;
+                    float halfW = sr.bounds.extents.x;
+                    if (sr.sprite.rect.width >= 200f) halfW *= 148f / 256f;
+                    float height = sr.bounds.size.y;
+                    if (rise > tile * 0.08f && rise < height && Mathf.Abs(feet.x - sr.bounds.center.x) < halfW)
+                    {
+                        float nx = Mathf.Abs(feet.x - sr.bounds.center.x) / Mathf.Max(0.0001f, halfW);
+                        float ny = rise / Mathf.Max(0.0001f, height);
+                        float dist = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny));
+                        alpha = Mathf.Lerp(0.32f, 1f, dist);
+                    }
+                }
+                if (Mathf.Abs(sr.color.a - alpha) > 0.005f)
+                {
+                    Color tint = sr.color;
+                    tint.a = alpha;
+                    sr.color = tint;
+                }
+            }
+        }
+    }
+}
