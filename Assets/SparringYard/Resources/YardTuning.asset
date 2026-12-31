@@ -38,6 +38,8 @@ MonoBehaviour:
   movement:
     walkTilesPerSecond: 1.6
     runMultiplier: 1.8
+    walkAnimationFps: 10
+    runAnimationFps: 14
   gathering:
     bushHits: 3
     bushTwigs: 3

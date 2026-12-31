@@ -15,10 +15,14 @@ public static class PixelLibrary
     public static void Load()
     {
         if (Ready) return;
-        LoadSet("walk", "ManWalk");
-        LoadSet("run", "ManRun");
-        LoadSet("idle", "ManIdle");
-        LoadSet("attack", "ManAttack");
+        LoadSet("walk", "PeasantWalk");
+        LoadSet("idle", "PeasantIdle");
+        // Temporary: no peasant run or attack art yet.
+        foreach (string d in dirs)
+        {
+            frames["run/" + d] = frames["walk/" + d];
+            frames["attack/" + d] = frames["idle/" + d];
+        }
         foreach (string d in dirs)
         {
             Sprite[] idle = LoadDir("DummyIdle/" + d);
@@ -124,8 +128,6 @@ public class TopDownWalker : MonoBehaviour
     float hp = 100f;
     float seenMinutes = -1f;
 
-    const float BodyPixels = 62f;
-
     Transform visual;
     SpriteRenderer body;
     float walkT;
@@ -173,9 +175,12 @@ public class TopDownWalker : MonoBehaviour
         stopGap = 0.55f * (2f * tile * 64f / 47f);
         if (pixel)
         {
-            Sprite stand = PixelLibrary.Clip("walk", "south")[0];
-            body.sprite = stand;
-            YardFit.FitPixels(transform, body.transform, BodyPixels, stand.pixelsPerUnit);
+            Sprite[] idle = PixelLibrary.Clip("idle", "south");
+            body.sprite = idle.Length > 0 ? idle[0] : PixelLibrary.Clip("walk", "south")[0];
+            // Draw the peasant at native size (64 pixels per unit).
+            // His pivot is at his feet, while the player root stays at the body's center
+            // to preserve collisions, interaction ranges and the camera.
+            if (visual != null) visual.localPosition = new Vector3(0f, -tile, 0f);
         }
         else if (body != null && body.sprite != null)
         {
@@ -346,20 +351,12 @@ public class TopDownWalker : MonoBehaviour
         {
             int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / YardTuning.Current.combat.attackSeconds * set.Length), 0, set.Length - 1);
             body.sprite = set[frame];
-            MatchFrameSize();
             return;
         }
-        float fps = anim == "run" ? 14f : anim == "idle" ? 8f : 10f;
+        YardTuning.MovementGroup movement = YardTuning.Current.movement;
+        float fps = anim == "run" ? Mathf.Max(0f, movement.runAnimationFps) : anim == "idle" ? 8f : Mathf.Max(0f, movement.walkAnimationFps);
         int tick = Mathf.FloorToInt((anim == "idle" ? Time.time : walkT) * fps);
         body.sprite = set[LoopFrame(tick, set.Length, anim, dir)];
-        MatchFrameSize();
-    }
-
-    // Keep every frame the same on-screen height even if Unity imported it at a different pixels-per-unit.
-    void MatchFrameSize()
-    {
-        if (body == null || body.sprite == null || tile <= 0.0001f) return;
-        YardFit.FitPixels(transform, body.transform, BodyPixels, body.sprite.pixelsPerUnit);
     }
 
     void KeepOffDummy()

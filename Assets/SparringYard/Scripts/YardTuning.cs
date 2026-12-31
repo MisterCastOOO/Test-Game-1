@@ -110,6 +110,14 @@ public class YardTuning : ScriptableObject
         // Running (hold Shift) speed multiplier on top of walking speed.
         [Tooltip("Running speed (hold Shift) as a multiple of walking speed.")]
         public float runMultiplier = 1.8f;
+
+        // Walking animation frames per real second.
+        [Tooltip("Walking animation frames per real second. The peasant's 6-frame walk loops every 0.6 seconds at 10.")]
+        public float walkAnimationFps = 10f;
+
+        // Running animation frames per real second.
+        [Tooltip("Running animation frames per real second. Running currently reuses the peasant walk at this faster speed.")]
+        public float runAnimationFps = 14f;
     }
 
     [System.Serializable]
