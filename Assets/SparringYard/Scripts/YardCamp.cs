@@ -160,6 +160,7 @@ public class YardCamp : MonoBehaviour
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         Burn();
+        if (YardDeath.InDeath) return;
         if (moving == this) DriveMove();
         if (prompt != null) prompt.gameObject.SetActive(!menu && moving != this && Near() && this == Nearest());
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
@@ -168,6 +169,7 @@ public class YardCamp : MonoBehaviour
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
+        if (YardDeathBag.ClaimedE) return;
         if (!Input.GetKeyDown(KeyCode.E)) return;
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null && chest.IsOpen) return;
@@ -242,6 +244,8 @@ public class YardCamp : MonoBehaviour
         stage = Stage.Lit;
         if (body != null && lit != null) body.sprite = lit;
         if (burnLeft <= 0.0001f) PullFuel();
+        // The last campfire the player lit is where they wake up after dying.
+        YardDeath.RememberLit(this);
         YardTime time = YardTime.Current;
         if (time != null) seen = time.GameMinutes;
         PaintFuel();

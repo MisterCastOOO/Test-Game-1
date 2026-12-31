@@ -256,6 +256,14 @@ public class TopDownWalker : MonoBehaviour
     void Update()
     {
         DrainNeeds();
+        if (YardDeath.InDeath)
+        {
+            // Dying or waking up: no moving, attacking, or menus until the screen is clear.
+            attackT = 0f;
+            if (body != null) body.color = Alive ? Color.white : new Color(0.45f, 0.45f, 0.45f);
+            return;
+        }
+
         if (hurt > 0f)
         {
             hurt -= Time.deltaTime;
@@ -516,6 +524,18 @@ public class TopDownWalker : MonoBehaviour
         Health = Mathf.Max(0, Health - amount);
         hp = Health;
         hurt = 0.15f;
+    }
+
+    // Wake up after dying with the tuned health, thirst, and hunger.
+    public void Revive(int health, int thirst, int hunger)
+    {
+        Health = Mathf.Clamp(health, 1, maxHealth);
+        hp = Health;
+        hurt = 0f;
+        attackT = 0f;
+        YardTime.Change("thirst", Mathf.Clamp(thirst, 0, maxThirst) - YardTime.Get("thirst"));
+        YardTime.Change("hunger", Mathf.Clamp(hunger, 0, maxHunger) - YardTime.Get("hunger"));
+        if (body != null) body.color = Color.white;
     }
 
     public bool Heal(int amount)

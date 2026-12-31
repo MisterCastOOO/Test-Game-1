@@ -67,3 +67,13 @@ MonoBehaviour:
     sleepHealthPerHour: 2
     nightStartHour: 20
     nightEndHour: 5
+  death:
+    respawnHealth: 50
+    respawnThirst: 50
+    respawnHunger: 50
+    respawnSkipHours: 6
+    packDropShare: 0.5
+    bagLifetimeDays: 3
+    fadeOutSeconds: 1.2
+    deadMessageSeconds: 1.5
+    fadeInSeconds: 1.2

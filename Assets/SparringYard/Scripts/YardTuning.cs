@@ -201,6 +201,46 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class DeathGroup
+    {
+        // Health the player wakes up with after dying.
+        [Tooltip("Health the player wakes up with after dying. Proposal: 50.")]
+        public int respawnHealth = 50;
+
+        // Thirst the player wakes up with after dying.
+        [Tooltip("Thirst the player wakes up with after dying. Proposal: 50.")]
+        public int respawnThirst = 50;
+
+        // Hunger the player wakes up with after dying.
+        [Tooltip("Hunger the player wakes up with after dying. Proposal: 50.")]
+        public int respawnHunger = 50;
+
+        // Game hours the clock moves forward when the player dies.
+        [Tooltip("Game hours the clock moves forward when the player dies. Proposal: 6.")]
+        public float respawnSkipHours = 6f;
+
+        // Share of the occupied 5x4 pack slots dropped on death (rounded down).
+        [Tooltip("Share of the occupied slots in the 5x4 pack that drop on death, rounded down. 0.5 means half. Hotbar slots are never dropped. Proposal: 0.5.")]
+        public float packDropShare = 0.5f;
+
+        // Game days a death bag stays before it disappears.
+        [Tooltip("Game days a death bag stays on the ground before it disappears. Proposal: 3.")]
+        public float bagLifetimeDays = 3f;
+
+        // Real seconds for the screen to fade to black when the player dies.
+        [Tooltip("Real seconds for the screen to fade to black when the player dies.")]
+        public float fadeOutSeconds = 1.2f;
+
+        // Real seconds the black screen with "You died" stays before fading back in.
+        [Tooltip("Real seconds the black screen with 'You died' stays before fading back in.")]
+        public float deadMessageSeconds = 1.5f;
+
+        // Real seconds to fade back in after respawning.
+        [Tooltip("Real seconds to fade back in after respawning.")]
+        public float fadeInSeconds = 1.2f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -231,6 +271,7 @@ public class YardTuning : ScriptableObject
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public DeathGroup death = new DeathGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
