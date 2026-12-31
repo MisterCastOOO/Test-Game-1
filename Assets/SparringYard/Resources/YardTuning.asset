@@ -60,10 +60,20 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
+  sleep:
+    maxSleep: 100
+    startSleep: 100
+    sleepDrainPerHour: 5
+    sleepRestorePerHour: 15
+    healthPerHourSlept: 2
+    nightStartHour: 20
+    nightEndHour: 5
+    wakeHour: 6
+    exhaustedThreshold: 10
+    exhaustedSlowFraction: 0.15
+    sleepRangeTiles: 1.35
+    fadeSeconds: 1.2
   future:
     stackLimit: 99
     cookedMeatHunger: 45
     berriesHunger: 8
-    sleepHealthPerHour: 2
-    nightStartHour: 20
-    nightEndHour: 5

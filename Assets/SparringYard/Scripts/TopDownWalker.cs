@@ -120,6 +120,10 @@ public class TopDownWalker : MonoBehaviour
     public int maxHunger = 100;
     public int Hunger { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
+    public int maxSleep = 100;
+    public float Sleep { get; private set; } = 100f;
+    // At or below the exhausted threshold, the player moves slower.
+    public bool Exhausted { get { return Sleep <= YardTuning.Current.sleep.exhaustedThreshold; } }
 
     float hp = 100f;
     float seenMinutes = -1f;
@@ -161,6 +165,11 @@ public class TopDownWalker : MonoBehaviour
         // Hunger empties in 36 game hours, about one meal a day.
         YardTime.Watch("thirst", Thirst, maxThirst, -100f / (survival.thirstEmptyHours * 60f), OnThirst);
         YardTime.Watch("hunger", Hunger, maxHunger, -100f / (survival.hungerEmptyHours * 60f), OnHunger);
+        // Sleep drains while awake. A full bar lasts 20 game hours. Sleeping restores it.
+        YardTuning.SleepGroup sleepTune = YardTuning.Current.sleep;
+        maxSleep = sleepTune.maxSleep;
+        Sleep = Mathf.Clamp(sleepTune.startSleep, 0f, maxSleep);
+        YardTime.Watch("sleep", Sleep, maxSleep, -sleepTune.sleepDrainPerHour / 60f, OnSleep);
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -272,6 +281,9 @@ public class TopDownWalker : MonoBehaviour
             return;
         }
 
+        // Asleep: no moving, attacking, or using items until the player wakes.
+        if (YardSleep.IsSleeping) return;
+
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         float wheel = Input.mouseScrollDelta.y;
         if (!overUi && Mathf.Abs(wheel) > 0.01f)
@@ -319,6 +331,7 @@ public class TopDownWalker : MonoBehaviour
         if (moving)
         {
             float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
+            if (Exhausted) pace *= 1f - Mathf.Clamp01(YardTuning.Current.sleep.exhaustedSlowFraction);
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
@@ -548,6 +561,19 @@ public class TopDownWalker : MonoBehaviour
     void OnHunger(float value, float max)
     {
         Hunger = Mathf.RoundToInt(value);
+    }
+
+    void OnSleep(float value, float max)
+    {
+        Sleep = value;
+    }
+
+    // Health restored by sleeping. Uses the fractional health so small amounts are not lost.
+    public void RestFromSleep(float amount)
+    {
+        if (!Alive || amount <= 0f || hp >= maxHealth) return;
+        hp = Mathf.Min(maxHealth, hp + amount);
+        Health = Mathf.CeilToInt(hp);
     }
 
     // At 10 or below, health lasts three game days. Either need being that low is enough.
