@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class YardScatter : MonoBehaviour
 {
@@ -7,6 +8,13 @@ public class YardScatter : MonoBehaviour
     TopDownWalker player;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
+    {
+        SceneManager.sceneLoaded -= Enter;
+        SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    static void Enter(Scene scene, LoadSceneMode mode)
     {
         if (UnityEngine.Object.FindObjectOfType<YardScatter>() != null) return;
         if (YardSave.InMenu()) return;

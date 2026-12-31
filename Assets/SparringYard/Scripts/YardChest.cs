@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [DefaultExecutionOrder(100)]
@@ -37,6 +38,13 @@ public class YardChest : MonoBehaviour
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
+    {
+        SceneManager.sceneLoaded -= Enter;
+        SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    static void Enter(Scene scene, LoadSceneMode mode)
     {
         if (Object.FindObjectOfType<YardChest>() != null) return;
         if (YardSave.InMenu()) return;

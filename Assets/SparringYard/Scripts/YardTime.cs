@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class YardTime : MonoBehaviour
@@ -37,6 +38,13 @@ public class YardTime : MonoBehaviour
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
+    {
+        SceneManager.sceneLoaded -= Enter;
+        SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    static void Enter(Scene scene, LoadSceneMode mode)
     {
         if (UnityEngine.Object.FindObjectOfType<YardTime>() != null) return;
         if (YardSave.InMenu()) return;
