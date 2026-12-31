@@ -33,7 +33,7 @@ public class YardAct : MonoBehaviour
 
     static void Enter(Scene scene, LoadSceneMode mode)
     {
-        if (Object.FindObjectOfType<YardAct>() != null) return;
+        if (UnityEngine.Object.FindObjectOfType<YardAct>() != null) return;
         if (YardSave.InMenu()) return;
         new GameObject("YardAct").AddComponent<YardAct>();
     }
