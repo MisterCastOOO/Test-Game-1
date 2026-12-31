@@ -501,7 +501,7 @@ public class ChestSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandle
         int count;
         if (!chest.Peek(index, out id, out count)) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ShowName(pack.ItemName(id), (RectTransform)transform);
+        if (pack != null) pack.ShowItem(id, (RectTransform)transform);
     }
 
     public void OnPointerExit(PointerEventData eventData)

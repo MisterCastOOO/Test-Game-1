@@ -420,7 +420,7 @@ public class YardPack : MonoBehaviour
         float gridW = HotCount * Slot + (HotCount - 1) * Gap;
         float gridH = 4 * Slot + 3 * Gap;
         float width = pad + equipW + gapCol + gridW + pad;
-        float height = 12f + Slot + 26f + gridH + 36f;
+        float height = 12f + Slot + 26f + gridH + 36f + 30f;
 
         var rootGo = new GameObject("PackRoot");
         rootGo.transform.SetParent(canvas, false);
@@ -476,6 +476,16 @@ public class YardPack : MonoBehaviour
         hint.rectTransform.sizeDelta = new Vector2(-pad * 2f, 24f);
         hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         hint.raycastTarget = false;
+
+        weightText = MakeWeightText("Weight", backdrop.transform, pad, 48f, 220f, TextAnchor.MiddleLeft);
+        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, pad, 48f, width - pad * 2f, TextAnchor.MiddleRight);
+        weightText.fontSize = 16;
+        weightWarning.fontSize = 16;
+        closedWeightWarning = MakeWeightText("ClosedWeightWarning", rootGo.transform, pad + gridW + gapCol, hotY, 360f, TextAnchor.MiddleLeft);
+        var warningOutline = closedWeightWarning.gameObject.AddComponent<Outline>();
+        warningOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
+        warningOutline.effectDistance = new Vector2(2f, -2f);
+        closedWeightWarning.gameObject.SetActive(false);
 
         float equipX = pad + gridW + gapCol + equipW * 0.5f;
         float bagTop = hotY - Slot * 0.5f - 26f - Slot * 0.5f;
@@ -607,6 +617,17 @@ public class YardPack : MonoBehaviour
         tip.gameObject.SetActive(true);
     }
 
+    public void ShowItem(string id, RectTransform slot)
+    {
+        Def def;
+        if (string.IsNullOrEmpty(id) || !defs.TryGetValue(id, out def))
+        {
+            HideName();
+            return;
+        }
+        ShowName(def.name + ": " + FormatKg(UnitWeight(id)) + (def.stack ? " kg each" : " kg"), slot);
+    }
+
     public void HideName()
     {
         if (tip != null) tip.gameObject.SetActive(false);
@@ -627,7 +648,7 @@ public class YardPack : MonoBehaviour
             return;
         }
         Stack held = Get(area, index);
-        ShowName(held == null ? null : ItemName(held.id), slot);
+        ShowItem(held == null ? null : held.id, slot);
     }
 
     void CancelDrag()
@@ -975,8 +996,112 @@ public class YardPack : MonoBehaviour
         else if (area == "armor") armor = stack;
     }
 
+    // Weight is always derived from what the player carries now, including after loading a save.
+    // Chests and campfires are not part of these slots.
+    public float TotalWeight
+    {
+        get
+        {
+            decimal total = 0m;
+            for (int i = 0; i < bag.Length; i++) total += StackWeight(bag[i]);
+            for (int i = 0; i < hot.Length; i++) total += StackWeight(hot[i]);
+            total += StackWeight(weapon);
+            total += StackWeight(armor);
+            total += StackWeight(hand);
+            return (float)total;
+        }
+    }
+
+    decimal StackWeight(Stack stack)
+    {
+        if (stack == null || stack.count <= 0 || string.IsNullOrEmpty(stack.id)) return 0m;
+        return (decimal)UnitWeight(stack.id) * stack.count;
+    }
+
+    public float UnitWeight(string id)
+    {
+        Def def;
+        string kind = id != null && defs.TryGetValue(id, out def) ? def.kind : null;
+        return YardTuning.Current.carryWeight.WeightOf(id, kind);
+    }
+
+    // 0 = normal, 1 = overloaded, 2 = far over the limit.
+    public int CarryLoadLevel
+    {
+        get
+        {
+            YardTuning.CarryWeightGroup tuning = YardTuning.Current.carryWeight;
+            float total = TotalWeight;
+            if (total > tuning.farOverLimitKg) return 2;
+            if (total > tuning.carryLimitKg) return 1;
+            return 0;
+        }
+    }
+
+    public static float CarrySlowdown(int level)
+    {
+        YardTuning.CarryWeightGroup tuning = YardTuning.Current.carryWeight;
+        float slowdown = level == 2 ? tuning.farOverSlowdown : level == 1 ? tuning.overloadSlowdown : 0f;
+        return Mathf.Clamp01(slowdown);
+    }
+
+    static string FormatKg(float kg)
+    {
+        return kg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    Text weightText;
+    Text weightWarning;
+    Text closedWeightWarning;
+
+    Text MakeWeightText(string name, Transform parent, float x, float y, float width, TextAnchor anchor)
+    {
+        Text text = MakeText(name, parent, "", 17, anchor);
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.zero;
+        text.rectTransform.pivot = new Vector2(0f, 0.5f);
+        text.rectTransform.anchoredPosition = new Vector2(x, y);
+        text.rectTransform.sizeDelta = new Vector2(width, 24f);
+        text.raycastTarget = false;
+        return text;
+    }
+
+    void LateUpdate()
+    {
+        // Also reflects changes made directly in the tuning table or the inventory while playing.
+        UpdateWeightUi();
+    }
+
+    void UpdateWeightUi()
+    {
+        if (weightText == null) return;
+        float total = TotalWeight;
+        int level = CarryLoadLevel;
+        string warning = "";
+        if (level == 1) warning = "Overloaded: " + FormatKg(CarrySlowdown(level) * 100f) + "% slower";
+        else if (level == 2) warning = "Overloaded: " + FormatKg(CarrySlowdown(level) * 100f) + "% slower, can't run";
+        Color color = level == 2 ? new Color(0.95f, 0.45f, 0.36f, 1f)
+            : level == 1 ? new Color(0.96f, 0.78f, 0.35f, 1f) : Ink;
+
+        SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(YardTuning.Current.carryWeight.carryLimitKg) + " kg");
+        SetText(weightWarning, warning);
+        weightText.color = color;
+        weightWarning.color = color;
+        SetText(closedWeightWarning, warning);
+        closedWeightWarning.color = color;
+        bool showClosed = !open && level > 0;
+        if (closedWeightWarning.gameObject.activeSelf != showClosed)
+            closedWeightWarning.gameObject.SetActive(showClosed);
+    }
+
+    static void SetText(Text label, string value)
+    {
+        if (label.text != value) label.text = value;
+    }
+
     void Refresh()
     {
+        UpdateWeightUi();
         foreach (var view in views)
             Paint(view, Get(view.area, view.index));
         HighlightHotbar();

@@ -223,10 +223,93 @@ public class YardTuning : ScriptableObject
         public float nightEndHour = 5f;
     }
 
+    [System.Serializable]
+    public class CarryWeightGroup
+    {
+        [Tooltip("Carry limit in kg. At or below this the player moves normally; above it the player is overloaded.")]
+        public float carryLimitKg = 40.0f;
+        [Tooltip("Far-over limit in kg. Above this the player slows down more and cannot run. At exactly this weight the first overload level still applies.")]
+        public float farOverLimitKg = 60.0f;
+        [Tooltip("Fraction by which movement slows when overloaded. 0.2 means 20% slower. Applies to walking and running.")]
+        public float overloadSlowdown = 0.2f;
+        [Tooltip("Fraction by which movement slows when far over the limit. 0.4 means 40% slower. The player cannot run at this level.")]
+        public float farOverSlowdown = 0.4f;
+        [Tooltip("Default weight in kg per unit for any item that has no weight of its own here.")]
+        public float defaultItemKg = 0.5f;
+        [Tooltip("Default weight in kg per unit for a food item that has no weight of its own here.")]
+        public float defaultFoodKg = 0.2f;
+        [Tooltip("Default weight in kg per unit for a weapon or weapon-type tool that has no weight of its own here.")]
+        public float defaultWeaponKg = 2.0f;
+        [Tooltip("Default weight in kg per unit for an armor item that has no weight of its own here.")]
+        public float defaultArmorKg = 3.0f;
+        [Tooltip("Weight in kg of one unit: Log.")]
+        public float logKg = 3.0f;
+        [Tooltip("Weight in kg of one unit: Stone.")]
+        public float stoneKg = 1.5f;
+        [Tooltip("Weight in kg of one unit: Mail armor.")]
+        public float mailKg = 6.0f;
+        [Tooltip("Weight in kg of one unit: Sword.")]
+        public float swordKg = 2.0f;
+        [Tooltip("Weight in kg of one unit: Axe.")]
+        public float axeKg = 2.0f;
+        [Tooltip("Weight in kg of one unit: Pickaxe.")]
+        public float pickKg = 2.5f;
+        [Tooltip("Weight in kg of one unit: Campfire.")]
+        public float campKg = 3.0f;
+        [Tooltip("Weight in kg of one unit: Water skin.")]
+        public float skinKg = 0.5f;
+        [Tooltip("Weight in kg of one unit: Bread.")]
+        public float breadKg = 0.2f;
+        [Tooltip("Weight in kg of one unit: Health potion.")]
+        public float tonicKg = 0.3f;
+        [Tooltip("Weight in kg of one unit: Thatch.")]
+        public float thatchKg = 0.1f;
+        [Tooltip("Weight in kg of one unit: Twig.")]
+        public float twigKg = 0.1f;
+        [Tooltip("Weight in kg of one unit: Flint.")]
+        public float flintKg = 0.1f;
+        [Tooltip("Weight in kg of one unit: Fire starter.")]
+        public float starterKg = 0.3f;
+        [Tooltip("Weight in kg of one unit: Coin, for when coins are added to the game.")]
+        public float coinKg = 0.01f;
+
+        // Weight of one unit. Items without their own weight use the default for their kind.
+        public float WeightOf(string id, string kind)
+        {
+            float kg;
+            switch (id)
+            {
+                case "log": kg = logKg; break;
+                case "stone": kg = stoneKg; break;
+                case "mail": kg = mailKg; break;
+                case "sword": kg = swordKg; break;
+                case "axe": kg = axeKg; break;
+                case "pick": kg = pickKg; break;
+                case "camp": kg = campKg; break;
+                case "skin": kg = skinKg; break;
+                case "bread": kg = breadKg; break;
+                case "tonic": kg = tonicKg; break;
+                case "thatch": kg = thatchKg; break;
+                case "twig": kg = twigKg; break;
+                case "flint": kg = flintKg; break;
+                case "starter": kg = starterKg; break;
+                case "coin": kg = coinKg; break;
+                default:
+                    if (kind == "food") kg = defaultFoodKg;
+                    else if (kind == "weapon") kg = defaultWeaponKg;
+                    else if (kind == "armor") kg = defaultArmorKg;
+                    else kg = defaultItemKg;
+                    break;
+            }
+            return kg > 0f ? kg : 0f;
+        }
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
     public MovementGroup movement = new MovementGroup();
+    public CarryWeightGroup carryWeight = new CarryWeightGroup();
     public GatheringGroup gathering = new GatheringGroup();
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();

@@ -136,6 +136,7 @@ public class TopDownWalker : MonoBehaviour
     float hurt;
     bool pixel;
     float zoom = 5.5f;
+    YardPack carryPack;
 
     public bool Attacking { get { return attackT > 0f; } }
 
@@ -315,10 +316,16 @@ public class TopDownWalker : MonoBehaviour
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        if (carryPack == null) carryPack = Object.FindObjectOfType<YardPack>();
+        int carryLevel = carryPack != null ? carryPack.CarryLoadLevel : 0;
+        if (carryLevel == 2) running = false;
 
         if (moving)
         {
-            float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
+            // Combine all movement slowdowns here; multiply any other slowdown into this value.
+            float movementMultiplier = 1f - YardPack.CarrySlowdown(carryLevel);
+            float pace = speed * movementMultiplier;
+            if (running) pace *= YardTuning.Current.movement.runMultiplier;
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;

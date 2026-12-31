@@ -38,6 +38,30 @@ MonoBehaviour:
   movement:
     walkTilesPerSecond: 1.6
     runMultiplier: 1.8
+  carryWeight:
+    carryLimitKg: 40
+    farOverLimitKg: 60
+    overloadSlowdown: 0.2
+    farOverSlowdown: 0.4
+    defaultItemKg: 0.5
+    defaultFoodKg: 0.2
+    defaultWeaponKg: 2
+    defaultArmorKg: 3
+    logKg: 3
+    stoneKg: 1.5
+    mailKg: 6
+    swordKg: 2
+    axeKg: 2
+    pickKg: 2.5
+    campKg: 3
+    skinKg: 0.5
+    breadKg: 0.2
+    tonicKg: 0.3
+    thatchKg: 0.1
+    twigKg: 0.1
+    flintKg: 0.1
+    starterKg: 0.3
+    coinKg: 0.01
   gathering:
     bushHits: 3
     bushTwigs: 3
