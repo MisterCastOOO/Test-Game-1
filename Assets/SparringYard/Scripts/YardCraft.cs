@@ -13,13 +13,20 @@ public class YardCraft : MonoBehaviour
         public string id;
         public string[] needs;
         public int[] counts;
+        // Basic recipes are known from the start. Others must be learned from books or trainers.
+        public bool knownByDefault = true;
+        public bool needsLitCampfire;
     }
 
     static YardCraft current;
     readonly Recipe[] recipes =
     {
         new Recipe { id = "camp", needs = new[] { "twig", "thatch" }, counts = new[] { 6, 2 } },
-        new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } }
+        new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } },
+        // Provisional ingredients until the final meals, leather, armor, and bows exist.
+        new Recipe { id = "heartyMeal", needs = new[] { "bread" }, counts = new[] { 1 }, knownByDefault = false, needsLitCampfire = true },
+        new Recipe { id = "leatherArmor", needs = new[] { "leather" }, counts = new[] { 3 }, knownByDefault = false },
+        new Recipe { id = "bow", needs = new[] { "log", "bowstring" }, counts = new[] { 1, 1 }, knownByDefault = false }
     };
 
     Font font;
@@ -27,6 +34,7 @@ public class YardCraft : MonoBehaviour
     RectTransform rootRt;
     readonly List<GameObject> rows = new List<GameObject>();
     string shown = "";
+    GameObject knownPanel;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -46,12 +54,20 @@ public class YardCraft : MonoBehaviour
     void Awake()
     {
         current = this;
+        // Each newly loaded yard starts with only the basic recipes. A save loader
+        // running later (Start or after) can restore the saved ids with YardKnownRecipes.Restore.
+        YardKnownRecipes.Clear();
+        YardTuning.SkillBooksGroup books = YardTuning.Current.skillBooks;
+        if (books == null) books = new YardTuning.SkillBooksGroup();
         // Recipe costs come from the tuning table.
         YardTuning.CraftingGroup crafting = YardTuning.Current.crafting;
         foreach (Recipe r in recipes)
         {
             if (r.id == "camp") r.counts = new[] { crafting.campfireTwigs, crafting.campfireThatch };
             else if (r.id == "starter") r.counts = new[] { crafting.starterFlint, crafting.starterStones };
+            else if (r.id == "heartyMeal") r.counts = new[] { Mathf.Max(1, books.heartyMealBread) };
+            else if (r.id == "leatherArmor") r.counts = new[] { Mathf.Max(1, books.leatherArmorLeather) };
+            else if (r.id == "bow") r.counts = new[] { Mathf.Max(1, books.bowLogs), Mathf.Max(1, books.bowStrings) };
         }
     }
 
@@ -86,7 +102,97 @@ public class YardCraft : MonoBehaviour
         title.rectTransform.anchorMin = new Vector2(0f, 1f);
         title.rectTransform.anchorMax = new Vector2(0f, 1f);
         title.rectTransform.pivot = new Vector2(0f, 1f);
+        var toggle = new GameObject("KnownRecipesToggle");
+        toggle.transform.SetParent(root.transform, false);
+        var trt = toggle.AddComponent<RectTransform>();
+        trt.anchorMin = new Vector2(0f, 1f);
+        trt.anchorMax = new Vector2(0f, 1f);
+        trt.pivot = new Vector2(0f, 1f);
+        trt.anchoredPosition = new Vector2(100f, -8f);
+        trt.sizeDelta = new Vector2(150f, 28f);
+        var toggleImage = toggle.AddComponent<Image>();
+        toggleImage.color = new Color(0.227f, 0.227f, 0.227f, 1f);
+        var toggleClick = toggle.AddComponent<YardKnownRecipesClick>();
+        toggleClick.craft = this;
+        Label(toggle.transform, "Known recipes", 16, Vector2.zero, new Vector2(150f, 28f), TextAnchor.MiddleCenter);
+
+        knownPanel = new GameObject("KnownRecipes");
+        knownPanel.transform.SetParent(canvasGo.transform, false);
+        var krt = knownPanel.AddComponent<RectTransform>();
+        krt.anchorMin = new Vector2(0f, 1f);
+        krt.anchorMax = new Vector2(0f, 1f);
+        krt.pivot = new Vector2(0f, 1f);
+        krt.anchoredPosition = new Vector2(28f, -24f);
+        krt.sizeDelta = new Vector2(420f, 150f);
+        var kbg = knownPanel.AddComponent<Image>();
+        kbg.color = new Color(0.10f, 0.11f, 0.09f, 0.96f);
+        var krim = knownPanel.AddComponent<Outline>();
+        krim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        krim.effectDistance = new Vector2(3f, -3f);
+        knownPanel.SetActive(false);
+        knownPanelVisible = false;
+
         root.SetActive(false);
+    }
+
+    bool knownPanelVisible;
+    string knownShown = "";
+
+    public void ToggleKnownRecipes()
+    {
+        knownPanelVisible = !knownPanelVisible;
+        knownShown = "";
+    }
+
+    void ShowKnownRecipes(YardPack pack)
+    {
+        if (knownPanel == null) return;
+        if (knownPanel.activeSelf != knownPanelVisible) knownPanel.SetActive(knownPanelVisible);
+        if (!knownPanelVisible) return;
+        RectTransform anchor = pack.PanelRoot;
+        if (anchor != null)
+            knownPanel.GetComponent<RectTransform>().anchoredPosition =
+                anchor.anchoredPosition + new Vector2(anchor.sizeDelta.x + 16f, 0f);
+        string sig = string.Join(",", YardKnownRecipes.Capture());
+        if (sig == knownShown && knownPanel.transform.childCount > 0) return;
+        knownShown = sig;
+        for (int i = 0; i < knownPanel.transform.childCount; i++)
+            Destroy(knownPanel.transform.GetChild(i).gameObject);
+        Label(knownPanel.transform, "KNOWN RECIPES", 22, new Vector2(16f, -8f), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
+        float y = -44f;
+        int learnedCount = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool basic = pass == 1;
+            if (basic)
+            {
+                if (learnedCount == 0)
+                {
+                    Label(knownPanel.transform, "Read a skill book to learn a new recipe.", 16, new Vector2(16f, y), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
+                    y -= 32f;
+                }
+                y -= 8f;
+            }
+            Label(knownPanel.transform, basic ? "Basic recipes" : "Learned recipes", 16,
+                new Vector2(16f, y), new Vector2(388f, 26f), TextAnchor.MiddleLeft);
+            y -= 28f;
+            foreach (Recipe r in recipes)
+            {
+                if (r.knownByDefault != basic || !IsKnown(r)) continue;
+                if (!basic) learnedCount++;
+                Label(knownPanel.transform, pack.ItemName(r.id), 18, new Vector2(16f, y), new Vector2(388f, 24f), TextAnchor.MiddleLeft);
+                y -= 24f;
+                var ingredients = new List<string>();
+                for (int i = 0; i < r.needs.Length; i++)
+                    ingredients.Add(r.counts[i] + " " + pack.ItemName(r.needs[i]));
+                string line = string.Join(", ", ingredients);
+                if (r.needsLitCampfire) line += "   (near a lit campfire)";
+                Text detail = Label(knownPanel.transform, line, 14, new Vector2(16f, y), new Vector2(388f, 22f), TextAnchor.MiddleLeft);
+                detail.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+                y -= 30f;
+            }
+        }
+        knownPanel.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, -y + 10f);
     }
 
     void LateUpdate()
@@ -94,7 +200,9 @@ public class YardCraft : MonoBehaviour
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool show = pack != null && pack.IsOpen && root != null;
         if (root != null && root.activeSelf != show) root.SetActive(show);
+        if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
         if (!show) return;
+        ShowKnownRecipes(pack);
         RectTransform under = pack.PanelRoot;
         foreach (YardChest chest in Object.FindObjectsOfType<YardChest>())
         {
@@ -113,6 +221,8 @@ public class YardCraft : MonoBehaviour
         var parts = new List<string>();
         for (int i = 0; i < recipes.Length; i++)
             parts.Add(Can(pack, recipes[i]) ? "1" : "0");
+        parts.Add("|");
+        parts.Add(string.Join(",", YardKnownRecipes.Capture()));
         return string.Join("", parts);
     }
 
@@ -195,8 +305,31 @@ public class YardCraft : MonoBehaviour
         return string.Join("\n", bits);
     }
 
+    static bool IsKnown(Recipe r)
+    {
+        return r.knownByDefault || YardKnownRecipes.Contains(r.id);
+    }
+
+    public static bool Knows(string recipeId)
+    {
+        if (current == null) return YardKnownRecipes.Contains(recipeId);
+        foreach (Recipe r in current.recipes)
+            if (r.id == recipeId) return IsKnown(r);
+        return false;
+    }
+
+    public static bool IsLearnable(string recipeId)
+    {
+        if (current == null || string.IsNullOrEmpty(recipeId)) return false;
+        foreach (Recipe r in current.recipes)
+            if (r.id == recipeId) return !r.knownByDefault;
+        return false;
+    }
+
     bool Can(YardPack pack, Recipe r)
     {
+        if (!IsKnown(r)) return false;
+        if (r.needsLitCampfire && !YardCamp.LitCampfireNearPlayer()) return false;
         for (int i = 0; i < r.needs.Length; i++)
             if (pack.Count(r.needs[i]) < r.counts[i]) return false;
         return true;
@@ -208,6 +341,7 @@ public class YardCraft : MonoBehaviour
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack == null || pack.Holding) return;
         Recipe r = recipes[index];
+        if (!IsKnown(r)) return;
         if (!Can(pack, r)) return;
         var spent = new List<string>();
         var spentN = new List<int>();
@@ -249,6 +383,17 @@ public class YardCraft : MonoBehaviour
         rt.anchoredPosition = pos;
         rt.sizeDelta = sizeDelta;
         return text;
+    }
+}
+
+public class YardKnownRecipesClick : MonoBehaviour, IPointerClickHandler
+{
+    public YardCraft craft;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (craft != null) craft.ToggleKnownRecipes();
     }
 }
 

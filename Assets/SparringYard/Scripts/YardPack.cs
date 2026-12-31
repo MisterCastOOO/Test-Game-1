@@ -23,6 +23,7 @@ public class YardPack : MonoBehaviour
         public Sprite sprite;
         public bool stack;
         public bool usable;
+        public string bookRecipe;
     }
 
     class Stack
@@ -118,6 +119,16 @@ public class YardPack : MonoBehaviour
 
     public void AltClick(string area, int index)
     {
+        if (hand == null && (area == "bag" || area == "hot"))
+        {
+            Stack book = Get(area, index);
+            Def bookDef;
+            if (book != null && defs.TryGetValue(book.id, out bookDef) && bookDef.kind == "book")
+            {
+                Use(area, index);
+                return;
+            }
+        }
         if (CanTakeAnother(area, index)) TakeOne(area, index);
         else PlaceOneOn(area, index);
         Refresh();
@@ -250,6 +261,12 @@ public class YardPack : MonoBehaviour
         Stack slot = hot[selectedHot];
         if (slot == null || !defs.ContainsKey(slot.id)) return true;
         Def def = defs[slot.id];
+        if (def.kind == "book")
+        {
+            // Reading a book never swings, even when the recipe is already known.
+            ConsumeSelected();
+            return false;
+        }
         if (def.usable) return !ConsumeSelected();
         return def.kind == "weapon";
     }
@@ -273,6 +290,10 @@ public class YardPack : MonoBehaviour
         else if (def.kind == "food")
         {
             if (player == null || !player.Eat(def.food)) return false;
+        }
+        else if (def.kind == "book")
+        {
+            if (slot.count <= 0 || !YardSkillBooks.Read(slot.id, ItemName(def.bookRecipe))) return false;
         }
         else return false;
         slot.count--;
@@ -325,6 +346,34 @@ public class YardPack : MonoBehaviour
         defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
         defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
+        YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;
+        if (bookTuning == null) bookTuning = new YardTuning.SkillBooksGroup();
+        defs["leather"] = new Def { name = "Leather", kind = "material", color = new Color(0.60f, 0.38f, 0.20f), mark = "Le", stack = true };
+        defs["bowstring"] = new Def { name = "Bowstring", kind = "material", color = new Color(0.72f, 0.70f, 0.58f), mark = "Bs", stack = true };
+        defs["heartyMeal"] = new Def { name = "Hearty campfire meal", kind = "food", food = bookTuning.heartyMealHunger, color = new Color(0.70f, 0.30f, 0.16f), mark = "Hm", stack = true, usable = true };
+        defs["leatherArmor"] = new Def { name = "Leather armor", kind = "armor", color = new Color(0.52f, 0.32f, 0.18f), mark = "La" };
+        defs["bow"] = new Def { name = "Bow", kind = "weapon", color = new Color(0.65f, 0.48f, 0.28f), mark = "Bw" };
+        Color[] bookColors =
+        {
+            new Color(0.62f, 0.24f, 0.18f),
+            new Color(0.42f, 0.30f, 0.16f),
+            new Color(0.20f, 0.42f, 0.30f)
+        };
+        for (int i = 0; i < YardSkillBooks.Count; i++)
+        {
+            YardSkillBooks.Book book = YardSkillBooks.Get(i);
+            defs[book.item] = new Def
+            {
+                name = "Book: " + ItemName(book.recipe),
+                kind = "book",
+                bookRecipe = book.recipe,
+                color = bookColors[i % bookColors.Length],
+                mark = "Bk",
+                stack = true,
+                usable = true,
+                sprite = Resources.Load<Sprite>(book.sprite)
+            };
+        }
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
@@ -627,7 +676,9 @@ public class YardPack : MonoBehaviour
             return;
         }
         Stack held = Get(area, index);
-        ShowName(held == null ? null : ItemName(held.id), slot);
+        string label = held == null ? null : ItemName(held.id);
+        if (held != null && Kind(held.id) == "book") label += " (right-click to read)";
+        ShowName(label, slot);
     }
 
     void CancelDrag()
@@ -935,6 +986,17 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null || !defs.ContainsKey(slot.id)) return;
         Def def = defs[slot.id];
+        if (def.kind == "book")
+        {
+            HideName();
+            if (slot.count > 0 && YardSkillBooks.Read(slot.id, ItemName(def.bookRecipe)))
+            {
+                slot.count--;
+                if (slot.count <= 0) Set(area, index, null);
+                Refresh();
+            }
+            return;
+        }
         if (def.kind == "potion")
         {
             TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();

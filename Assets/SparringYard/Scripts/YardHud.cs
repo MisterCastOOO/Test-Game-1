@@ -11,6 +11,10 @@ public class YardHud : MonoBehaviour
     float shown = -1f;
     float thirstShown = -1f;
     float hungerShown = -1f;
+    Text messageText;
+    float messageUntil;
+    static string pendingMessage;
+    static YardHud messageHud;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -35,8 +39,66 @@ public class YardHud : MonoBehaviour
         go.AddComponent<YardHud>();
     }
 
+    public static void ShowMessage(string message)
+    {
+        Debug.Log(message);
+        YardHud hud = messageHud != null ? messageHud : Object.FindObjectOfType<YardHud>();
+        if (hud != null && hud.messageText != null) hud.DisplayMessage(message);
+        else pendingMessage = message;
+    }
+
+    void DisplayMessage(string message)
+    {
+        messageText.text = message;
+        messageText.gameObject.SetActive(true);
+        YardTuning.SkillBooksGroup tuning = YardTuning.Current.skillBooks;
+        float seconds = tuning != null ? tuning.messageSeconds : 3f;
+        messageUntil = Time.unscaledTime + Mathf.Max(0.5f, seconds);
+    }
+
+    void BuildMessages()
+    {
+        messageHud = this;
+        var canvasGo = new GameObject("MessageCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 150;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        var go = new GameObject("Message");
+        go.transform.SetParent(canvasGo.transform, false);
+        messageText = go.AddComponent<Text>();
+        messageText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (messageText.font == null) messageText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        messageText.fontSize = 28;
+        messageText.fontStyle = FontStyle.Bold;
+        messageText.alignment = TextAnchor.UpperRight;
+        messageText.color = new Color(0.98f, 0.94f, 0.80f, 1f);
+        messageText.raycastTarget = false;
+        var outline = go.AddComponent<Outline>();
+        outline.effectColor = new Color(0.08f, 0.08f, 0.05f, 1f);
+        outline.effectDistance = new Vector2(2f, -2f);
+        var rt = messageText.rectTransform;
+        rt.anchorMin = new Vector2(1f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-28f, -285f);
+        rt.sizeDelta = new Vector2(800f, 80f);
+        go.SetActive(false);
+        if (pendingMessage != null)
+        {
+            DisplayMessage(pendingMessage);
+            pendingMessage = null;
+        }
+    }
+
     void Start()
     {
+        BuildMessages();
         Sprite[] bars = Resources.LoadAll<Sprite>("UI");
         if (bars == null || bars.Length == 0) return;
         Sprite bar = bars[0];
@@ -149,6 +211,8 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
+        if (messageText != null && messageText.gameObject.activeSelf && Time.unscaledTime >= messageUntil)
+            messageText.gameObject.SetActive(false);
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;

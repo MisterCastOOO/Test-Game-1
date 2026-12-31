@@ -67,3 +67,17 @@ MonoBehaviour:
     sleepHealthPerHour: 2
     nightStartHour: 20
     nightEndHour: 5
+  skillBooks:
+    testSupply: 1
+    testBooksPerRecipe: 2
+    testLeather: 3
+    testBowstrings: 1
+    testLogs: 1
+    lootChestChancePercent: 20
+    heartyMealBread: 1
+    heartyMealHunger: 80
+    campfireCookingRangeTiles: 2
+    leatherArmorLeather: 3
+    bowLogs: 1
+    bowStrings: 1
+    messageSeconds: 3
