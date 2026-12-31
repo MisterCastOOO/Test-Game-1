@@ -223,6 +223,46 @@ public class YardTuning : ScriptableObject
         public float nightEndHour = 5f;
     }
 
+    [System.Serializable]
+    public class StaminaGroup
+    {
+        [Tooltip("Base maximum stamina. A new game starts with full stamina.")]
+        public float maxStamina = 100f;
+
+        [Tooltip("Stamina drained per real second of actually running.")]
+        public float runPerSecond = 8f;
+
+        [Tooltip("Stamina used by one attack, including a swing that misses.")]
+        public float attackCost = 8f;
+
+        [Tooltip("Stamina used by one chopping or mining swing. Each swing is charged only once.")]
+        public float chopCost = 6f;
+
+        [Tooltip("Stamina restored per real second while walking or standing still.")]
+        public float regenPerSecond = 15f;
+
+        [Tooltip("Real seconds without running, attacking, or chopping before stamina starts to refill.")]
+        public float regenDelaySeconds = 1f;
+
+        [Tooltip("After reaching zero stamina, the player can run and swing again when stamina reaches this value.")]
+        public float recoverAt = 20f;
+
+        [Tooltip("Hunger (and later sleep) at or below this value applies the small penalty to maximum stamina.")]
+        public float lowThreshold = 25f;
+
+        [Tooltip("Hunger (and later sleep) at or below this value applies the large penalty to maximum stamina.")]
+        public float severeThreshold = 10f;
+
+        [Tooltip("Fraction of base maximum stamina lost when a need is at or below Low Threshold. 0.15 means 15 percent.")]
+        public float lowPenalty = 0.15f;
+
+        [Tooltip("Fraction of base maximum stamina lost when a need is at or below Severe Threshold. 0.30 means 30 percent.")]
+        public float severePenalty = 0.3f;
+
+        [Tooltip("Lowest allowed maximum stamina as a fraction of base maximum, after adding hunger and sleep penalties.")]
+        public float minimumMaxFraction = 0.3f;
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -233,6 +273,8 @@ public class YardTuning : ScriptableObject
     public TimeGroup time = new TimeGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
+
+    public StaminaGroup stamina = new StaminaGroup();
 
     static YardTuning current;
 
