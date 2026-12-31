@@ -305,10 +305,18 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         body = gameObject.AddComponent<SpriteRenderer>();
         body.sprite = BagSprite();
-        // About half a tile wide.
-        float world = body.sprite.rect.width / Mathf.Max(1f, body.sprite.pixelsPerUnit);
-        float s = tile * 0.55f / Mathf.Max(0.0001f, world);
-        transform.localScale = new Vector3(s, s, 1f);
+        if (body.sprite.name == "DeathBagPlaceholder")
+        {
+            // Fallback sack only: about half a tile wide.
+            float world = body.sprite.rect.width / Mathf.Max(1f, body.sprite.pixelsPerUnit);
+            float s = tile * 0.55f / Mathf.Max(0.0001f, world);
+            transform.localScale = new Vector3(s, s, 1f);
+        }
+        else
+        {
+            // The real art is drawn at its native size (64 PPU).
+            transform.localScale = Vector3.one;
+        }
         BuildUi();
     }
 
@@ -729,9 +737,11 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         return text;
     }
 
-    // PLACEHOLDER ART: a small brown sack drawn in code until a real bag sprite exists.
+    // Uses Resources/DeathBag. If that sprite is missing, falls back to a small brown sack drawn in code.
     static Sprite BagSprite()
     {
+        if (bagSprite != null) return bagSprite;
+        bagSprite = Resources.Load<Sprite>("DeathBag");
         if (bagSprite != null) return bagSprite;
         const int w = 24;
         const int h = 22;
