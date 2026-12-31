@@ -17,12 +17,8 @@ public static class PixelLibrary
         if (Ready) return;
         LoadSet("walk", "PeasantWalk");
         LoadSet("idle", "PeasantIdle");
-        // Temporary: no peasant run or attack art yet.
-        foreach (string d in dirs)
-        {
-            frames["run/" + d] = frames["walk/" + d];
-            frames["attack/" + d] = frames["idle/" + d];
-        }
+        LoadSet("run", "PeasantRun");
+        LoadSet("attack", "PeasantAttack");
         foreach (string d in dirs)
         {
             Sprite[] idle = LoadDir("DummyIdle/" + d);
@@ -354,7 +350,7 @@ public class TopDownWalker : MonoBehaviour
             return;
         }
         YardTuning.MovementGroup movement = YardTuning.Current.movement;
-        float fps = anim == "run" ? Mathf.Max(0f, movement.runAnimationFps) : anim == "idle" ? 8f : Mathf.Max(0f, movement.walkAnimationFps);
+        float fps = anim == "run" ? Mathf.Max(0f, movement.runAnimationFps) : anim == "idle" ? Mathf.Max(0f, movement.idleAnimationFps) : Mathf.Max(0f, movement.walkAnimationFps);
         int tick = Mathf.FloorToInt((anim == "idle" ? Time.time : walkT) * fps);
         body.sprite = set[LoopFrame(tick, set.Length, anim, dir)];
     }
