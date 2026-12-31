@@ -14,7 +14,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: Test Game 1
+  productName: Parynochia
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -637,14 +637,14 @@ PlayerSettings:
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
   windowsCopyVCRuntime: 1
-  metroPackageName: Test Game 1
+  metroPackageName: Parynochia
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: Test Game 1
+  metroApplicationDescription: Parynochia
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0
@@ -718,7 +718,7 @@ PlayerSettings:
   cloudProjectId: 87e0a4c9-673b-4115-9d10-67e48e2c95b4
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: Test Game 1
+  projectName: Parynochia
   organizationId: mistercast
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
