@@ -223,6 +223,22 @@ public class YardTuning : ScriptableObject
         public float nightEndHour = 5f;
     }
 
+    [System.Serializable]
+    public class CoinsGroup
+    {
+        [Tooltip("Coins the player starts a new game with. 0 means none.")]
+        public int startingCoins = 0;
+
+        [Tooltip("Temporary test supply. Coins in each of the two piles near the starting spot. Set to 0 to remove both piles.")]
+        public int testCoinsPerPile = 25;
+
+        [Tooltip("Position of the first test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 firstTestPileTiles = new Vector2(-0.8f, -2.7f);
+
+        [Tooltip("Position of the second test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 secondTestPileTiles = new Vector2(1.2f, -2.6f);
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -231,6 +247,7 @@ public class YardTuning : ScriptableObject
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public CoinsGroup coins = new CoinsGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

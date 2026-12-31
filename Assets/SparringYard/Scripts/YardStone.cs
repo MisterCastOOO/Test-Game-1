@@ -8,6 +8,7 @@ public class YardStone : MonoBehaviour
     MeshRenderer promptRend;
     TopDownWalker player;
     public string itemId = "stone";
+    public int amount = 1;
     bool taken;
 
     void Awake()
@@ -53,11 +54,17 @@ public class YardStone : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         bool near = player != null && Vector2.Distance(transform.position, player.transform.position) <= tile * 1.15f;
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
-        if (prompt != null) prompt.gameObject.SetActive(show);
+        if (prompt != null)
+        {
+            if (itemId == YardPack.CoinId) prompt.text = "E  Coins";
+            prompt.gameObject.SetActive(show);
+        }
         if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give(itemId, 1)) return;
+        if (pack == null) return;
+        bool added = itemId == YardPack.CoinId ? pack.AddCoins(amount) : pack.Give(itemId, amount);
+        if (!added) return;
         taken = true;
         Destroy(gameObject);
     }

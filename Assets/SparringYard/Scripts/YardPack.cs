@@ -48,6 +48,7 @@ public class YardPack : MonoBehaviour
     Stack armor;
     Stack hand;
     Text tip;
+    Text coinText;
 
     readonly List<SlotView> views = new List<SlotView>();
     GameObject sheet;
@@ -324,6 +325,7 @@ public class YardPack : MonoBehaviour
         defs["thatch"] = new Def { name = "Thatch", kind = "material", color = new Color(0.72f, 0.62f, 0.28f), mark = "h", stack = true };
         defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
         defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
+        defs["coin"] = new Def { name = "Coins", kind = "currency", color = new Color(0.95f, 0.76f, 0.20f), mark = "c", stack = true, usable = false };
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
@@ -337,6 +339,7 @@ public class YardPack : MonoBehaviour
         defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
         defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
         defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
+        defs[CoinId].sprite = Resources.Load<Sprite>("Items/Coin");
     }
 
     void Start()
@@ -344,6 +347,7 @@ public class YardPack : MonoBehaviour
         armor = new Stack { id = "mail", count = 1 };
         hot[0] = new Stack { id = "tonic", count = 3 };
         bag[0] = new Stack { id = "tonic", count = 1 };
+        AddCoins(YardTuning.Current.coins.startingCoins);
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -492,6 +496,15 @@ public class YardPack : MonoBehaviour
                 n++;
             }
         }
+
+        coinText = MakeText("Coins", backdrop.transform, "Coins: 0", 18, TextAnchor.LowerRight);
+        coinText.rectTransform.anchorMin = new Vector2(1f, 0f);
+        coinText.rectTransform.anchorMax = new Vector2(1f, 0f);
+        coinText.rectTransform.pivot = new Vector2(1f, 0f);
+        coinText.rectTransform.anchoredPosition = new Vector2(-pad, 8f);
+        coinText.rectTransform.sizeDelta = new Vector2(190f, 24f);
+        coinText.color = new Color(0.98f, 0.82f, 0.32f, 1f);
+        coinText.raycastTarget = false;
     }
 
     void MakeEquip(Transform parent, string label, string area, Vector2 center)
@@ -894,6 +907,81 @@ public class YardPack : MonoBehaviour
         return left;
     }
 
+    public const string CoinId = "coin";
+
+    // Coins the player carries in the pack and hotbar. Coins lifted from either onto the
+    // cursor still belong to the player. Chest coins, including those lifted from the chest,
+    // are not counted until they are placed in the pack or hotbar.
+    public int CountCoins()
+    {
+        long total = Count(CoinId);
+        if (hand != null && !fromChest && hand.id == CoinId) total += hand.count;
+        return total > int.MaxValue ? (int)int.MaxValue : (int)total;
+    }
+
+    // True when the whole amount would fit. Does not change the inventory.
+    public bool CanAddCoins(int amount)
+    {
+        if (amount <= 0) return false;
+        long total = CountCoins();
+        if (hand != null && fromChest && hand.id == CoinId) total += hand.count;
+        if (total + amount > int.MaxValue) return false;
+        return FindCoinStack() != null || FindEmptyBagSlot() >= 0;
+    }
+
+    // Adds all of the coins or none. Merges into an existing stack when there is one.
+    public bool AddCoins(int amount)
+    {
+        if (!CanAddCoins(amount)) return false;
+        Stack stack = FindCoinStack();
+        if (stack != null) stack.count += amount;
+        else bag[FindEmptyBagSlot()] = new Stack { id = CoinId, count = amount };
+        Refresh();
+        return true;
+    }
+
+    // Removes all of the coins or none. Zero succeeds without changing anything.
+    public bool TryRemoveCoins(int amount)
+    {
+        if (amount < 0) return false;
+        if (amount == 0) return true;
+        if (CountCoins() < amount) return false;
+        int left = Drain(bag, CoinId, amount);
+        left = Drain(hot, CoinId, left);
+        if (left > 0 && hand != null && !fromChest && hand.id == CoinId)
+        {
+            int take = Mathf.Min(left, hand.count);
+            hand.count -= take;
+            left -= take;
+            if (hand.count <= 0) ClearHand();
+        }
+        Refresh();
+        return true;
+    }
+
+    Stack FindCoinStack()
+    {
+        for (int i = 0; i < bag.Length; i++)
+            if (bag[i] != null && bag[i].id == CoinId) return bag[i];
+        for (int i = 0; i < hot.Length; i++)
+            if (hot[i] != null && hot[i].id == CoinId) return hot[i];
+        return null;
+    }
+
+    int FindEmptyBagSlot()
+    {
+        for (int i = 0; i < bag.Length; i++)
+            if (bag[i] == null) return i;
+        return -1;
+    }
+
+    void RefreshCoins()
+    {
+        if (coinText == null) return;
+        string value = "Coins: " + CountCoins();
+        if (coinText.text != value) coinText.text = value;
+    }
+
     public Sprite ItemSprite(string id)
     {
         Def def;
@@ -904,6 +992,7 @@ public class YardPack : MonoBehaviour
     public bool Give(string id, int count)
     {
         if (count <= 0 || !defs.ContainsKey(id)) return false;
+        if (id == CoinId) return AddCoins(count);
         Def def = defs[id];
         if (def.stack)
         {
@@ -980,6 +1069,7 @@ public class YardPack : MonoBehaviour
         foreach (var view in views)
             Paint(view, Get(view.area, view.index));
         HighlightHotbar();
+        RefreshCoins();
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
         ApplyIcon(handIcon, handMark, def);

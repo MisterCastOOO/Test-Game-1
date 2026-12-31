@@ -60,6 +60,11 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
+  coins:
+    startingCoins: 0
+    testCoinsPerPile: 25
+    firstTestPileTiles: {x: -0.8, y: -2.7}
+    secondTestPileTiles: {x: 1.2, y: -2.6}
   future:
     stackLimit: 99
     cookedMeatHunger: 45
