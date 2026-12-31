@@ -271,7 +271,7 @@ public class TopDownWalker : MonoBehaviour
         if (!overUi && Mathf.Abs(wheel) > 0.01f)
             zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
         bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J);
-        if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen())
+        if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick)
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
             string held = pack != null ? pack.SelectedItemId() : null;

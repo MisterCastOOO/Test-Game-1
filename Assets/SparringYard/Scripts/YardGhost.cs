@@ -36,7 +36,8 @@ public class YardGhost : MonoBehaviour
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool show = pack != null && pack.SelectedItemId() == "camp" && !overUi && !YardAct.IsOpen;
+        bool placing = pack != null && pack.SelectedItemId() == "camp";
+        bool show = (placing || YardCamp.IsMoving) && !overUi && !YardAct.IsOpen;
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
         if (walker != null && !walker.Alive) show = false;
         box.enabled = show;

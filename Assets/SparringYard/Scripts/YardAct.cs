@@ -107,13 +107,22 @@ public class YardAct : MonoBehaviour
     {
         for (int i = root.transform.childCount - 1; i >= 0; i--)
             Destroy(root.transform.GetChild(i).gameObject);
-        const float row = 32f;
-        const float width = 168f;
+        const float row = 36f;
+        float width = 160f;
+        for (int n = 0; n < choices.Count; n++)
+            width = Mathf.Max(width, choices[n].label.Length * 11f + 36f);
         rootRt.sizeDelta = new Vector2(width, choices.Count * row + 8f);
         RectTransform canvasRt = rootRt.parent as RectTransform;
         Vector2 local;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out local);
-        rootRt.anchoredPosition = local + new Vector2(4f, -4f);
+        Rect area = canvasRt.rect;
+        Vector2 pos = new Vector2(
+            local.x + area.width * canvasRt.pivot.x,
+            local.y + area.height * canvasRt.pivot.y);
+        float menuH = rootRt.sizeDelta.y;
+        pos.x = Mathf.Clamp(pos.x, 4f, Mathf.Max(4f, area.width - width - 4f));
+        pos.y = Mathf.Clamp(pos.y, menuH + 4f, Mathf.Max(menuH + 4f, area.height - 4f));
+        rootRt.anchoredPosition = pos;
         for (int i = 0; i < choices.Count; i++)
         {
             Choice choice = choices[i];
@@ -148,6 +157,8 @@ public class YardAct : MonoBehaviour
             text.alignment = TextAnchor.MiddleLeft;
             text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
             text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             var trt = text.rectTransform;
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;

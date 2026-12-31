@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // A placed campfire. Fresh until it is lit, then it burns fuel, then it is burnt out.
+[DefaultExecutionOrder(-20)]
 public class YardCamp : MonoBehaviour
 {
     enum Stage { Fresh, Lit, Burnt }
@@ -11,6 +12,11 @@ public class YardCamp : MonoBehaviour
     static bool claimed;
     static int claimFrame = -1;
     static int handledFrame = -1;
+    static YardCamp moving;
+    static int ateClickFrame = -1;
+
+    public static bool IsMoving { get { return moving != null; } }
+    public static bool AteClick { get { return ateClickFrame == Time.frameCount; } }
 
     Stage stage = Stage.Fresh;
     SpriteRenderer body;
@@ -78,20 +84,16 @@ public class YardCamp : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return null;
         Vector3 world = cam.ScreenToWorldPoint(Input.mousePosition);
+        world.z = 0f;
         YardCamp best = null;
         float bestD = 999f;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
         {
-            if (camp.body == null) continue;
-            Bounds box = camp.body.bounds;
-            box.Expand(0.2f);
-            if (!box.Contains(new Vector3(world.x, world.y, box.center.z))) continue;
             float d = Vector2.Distance(world, camp.transform.position);
-            if (d < bestD)
-            {
-                bestD = d;
-                best = camp;
-            }
+            if (d > tile * 0.85f || d >= bestD) continue;
+            bestD = d;
+            best = camp;
         }
         return best;
     }
@@ -100,12 +102,10 @@ public class YardCamp : MonoBehaviour
     {
         var choices = new System.Collections.Generic.List<YardAct.Choice>();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (stage != Stage.Lit && pack != null && pack.Count("starter") > 0)
-            choices.Add(new YardAct.Choice { label = "Light", act = Light });
-        if (stage == Stage.Fresh)
-            choices.Add(new YardAct.Choice { label = "Pick up", act = Pickup });
-        if (choices.Count == 0) YardAct.Hide();
-        else YardAct.Show(Input.mousePosition, choices);
+        if (stage != Stage.Lit)
+            choices.Add(new YardAct.Choice { label = HasStarter(pack) ? "Light" : "Light (need starter)", act = Light });
+        choices.Add(new YardAct.Choice { label = "Move", act = BeginMove });
+        YardAct.Show(Input.mousePosition, choices);
     }
 
     void Awake()
@@ -160,7 +160,11 @@ public class YardCamp : MonoBehaviour
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         Burn();
-        if (prompt != null) prompt.gameObject.SetActive(!menu && Near() && this == Nearest());
+        if (moving == this) DriveMove();
+        if (prompt != null) prompt.gameObject.SetActive(!menu && moving != this && Near() && this == Nearest());
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (Input.GetMouseButtonDown(1) && !overUi && moving != this && this == UnderCursor())
+            OpenMenu();
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
@@ -232,12 +236,51 @@ public class YardCamp : MonoBehaviour
     public void Light()
     {
         if (stage == Stage.Lit) return;
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (!HasStarter(pack)) return;
+        if (lit == null) lit = Resources.Load<Sprite>("World/CampLit");
         stage = Stage.Lit;
         if (body != null && lit != null) body.sprite = lit;
         if (burnLeft <= 0.0001f) PullFuel();
         YardTime time = YardTime.Current;
         if (time != null) seen = time.GameMinutes;
         PaintFuel();
+    }
+
+    static bool HasStarter(YardPack pack)
+    {
+        if (pack == null) return false;
+        if (pack.Count("starter") > 0) return true;
+        return pack.Holding && pack.HeldId == "starter";
+    }
+
+    void BeginMove()
+    {
+        moving = this;
+        Close();
+    }
+
+    void DriveMove()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
+        {
+            moving = null;
+            return;
+        }
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (!Input.GetMouseButtonDown(0) || overUi) return;
+        ateClickFrame = Time.frameCount;
+        Vector2 at;
+        if (!CursorTile(out at)) return;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (player != null && Vector2.Distance(player.Feet(), at) > tile * 4f) return;
+        foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
+        {
+            if (other == this) continue;
+            if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return;
+        }
+        transform.position = new Vector3(at.x, at.y, 0f);
+        moving = null;
     }
 
     void Extinguish()
@@ -329,23 +372,25 @@ public class YardCamp : MonoBehaviour
         prt.anchorMax = new Vector2(0f, 1f);
         prt.pivot = new Vector2(0f, 1f);
         prt.anchoredPosition = new Vector2(620f, -24f);
-        prt.sizeDelta = new Vector2(340f, 230f);
+        prt.sizeDelta = new Vector2(440f, 260f);
         var rim = panel.gameObject.AddComponent<Outline>();
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
         rim.effectDistance = new Vector2(3f, -3f);
 
         Heading(panel.transform, "CAMPFIRE", new Vector2(16f, -12f));
-        Slot(panel.transform, "in", "IN", new Vector2(40f, -110f));
-        Slot(panel.transform, "out", "OUT", new Vector2(150f, -110f));
-        Slot(panel.transform, "fuel", "FUEL", new Vector2(270f, -110f));
-        fuelRead = Heading(panel.transform, "", new Vector2(16f, -168f));
-        fuelRead.fontSize = 16;
+        Slot(panel.transform, "in", "Input", new Vector2(98f, -128f));
+        Slot(panel.transform, "out", "Output", new Vector2(210f, -128f));
+        Slot(panel.transform, "fuel", "Fuel", new Vector2(322f, -128f));
+        fuelRead = Heading(panel.transform, "", new Vector2(16f, -196f), 400f, 16);
         fuelRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
     }
 
     void Slot(Transform parent, string which, string title, Vector2 center)
     {
-        Heading(parent, title, new Vector2(center.x - 28f, center.y + 36f)).fontSize = 14;
+        Text name = Heading(parent, title, new Vector2(center.x - 60f, center.y + 78f), 120f, 20);
+        name.alignment = TextAnchor.MiddleCenter;
+        name.horizontalOverflow = HorizontalWrapMode.Overflow;
+        name.verticalOverflow = VerticalWrapMode.Overflow;
         Image frame = NewImage(parent, new Color(0.227f, 0.227f, 0.227f, 1f));
         var rt = frame.rectTransform;
         rt.anchorMin = new Vector2(0f, 1f);
@@ -500,22 +545,24 @@ public class YardCamp : MonoBehaviour
         return image;
     }
 
-    Text Heading(Transform parent, string value, Vector2 pos)
+    Text Heading(Transform parent, string value, Vector2 pos, float width = 220f, int size = 22)
     {
         var go = new GameObject("Text");
         go.transform.SetParent(parent, false);
         var text = go.AddComponent<Text>();
         text.font = font;
         text.text = value;
-        text.fontSize = 22;
+        text.fontSize = size;
         text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
         text.raycastTarget = false;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         var rt = text.rectTransform;
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = pos;
-        rt.sizeDelta = new Vector2(220f, 28f);
+        rt.sizeDelta = new Vector2(width, 28f);
         return text;
     }
 }
