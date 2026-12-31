@@ -408,6 +408,9 @@ public class TopDownWalker : MonoBehaviour
             Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
             at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
         }
+        // The pond is solid: the player stops at the water's edge.
+        foreach (YardPond pond in Object.FindObjectsOfType<YardPond>())
+            at = pond.PushOut(at, span * 0.05f);
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null)
         {
