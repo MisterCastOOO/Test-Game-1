@@ -94,6 +94,22 @@ public class YardTime : MonoBehaviour
             clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
     }
 
+    public void SetGameMinutes(float minutes)
+    {
+        GameMinutes = Mathf.Max(0f, minutes);
+        if (clock != null)
+            clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
+    }
+
+    public static void Set(string id, float value)
+    {
+        if (Current == null) return;
+        Need n = Current.Find(id);
+        if (n == null) return;
+        n.value = Mathf.Clamp(value, 0f, n.max);
+        if (n.changed != null) n.changed(n.value, n.max);
+    }
+
     public void AddMinutes(float minutes)
     {
         GameMinutes = Mathf.Max(0f, GameMinutes + minutes);

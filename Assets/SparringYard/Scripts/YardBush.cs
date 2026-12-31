@@ -7,6 +7,7 @@ public class YardBush : MonoBehaviour
     float die;
     bool dying;
     SpriteRenderer body;
+    public bool IsBroken { get { return dying || left <= 0; } }
     YardShake shake;
 
     void Awake()

@@ -120,6 +120,7 @@ public class TopDownWalker : MonoBehaviour
     public int maxHunger = 100;
     public int Hunger { get; private set; } = 100;
     public bool Alive { get { return Health > 0; } }
+    public float ExactHealth { get { return hp; } }
 
     float hp = 100f;
     float seenMinutes = -1f;
@@ -503,6 +504,25 @@ public class TopDownWalker : MonoBehaviour
     {
         if (count <= 1) return 0;
         return tick % count;
+    }
+
+    public void RestoreState(bool hasPos, Vector2 pos, float health, float thirst, float hunger, float gameMinutes)
+    {
+        if (hasPos)
+        {
+            Vector3 p = new Vector3(pos.x, pos.y, transform.position.z);
+            if (YardMap.Ready)
+            {
+                p.x = Mathf.Clamp(p.x, YardMap.Min.x, YardMap.Max.x);
+                p.y = Mathf.Clamp(p.y, YardMap.Min.y, YardMap.Max.y);
+            }
+            transform.position = p;
+        }
+        hp = Mathf.Clamp(health, 0f, maxHealth);
+        Health = hp <= 0f ? 0 : Mathf.CeilToInt(hp);
+        YardTime.Set("thirst", thirst);
+        YardTime.Set("hunger", hunger);
+        seenMinutes = gameMinutes;
     }
 
     public Vector2 AimDirection()

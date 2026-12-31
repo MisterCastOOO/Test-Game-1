@@ -9,6 +9,7 @@ public class YardStone : MonoBehaviour
     TopDownWalker player;
     public string itemId = "stone";
     bool taken;
+    public bool IsTaken { get { return taken; } }
 
     void Awake()
     {

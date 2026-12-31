@@ -5,6 +5,10 @@ using UnityEngine.SceneManagement;
 public class YardScatter : MonoBehaviour
 {
     readonly List<SpriteRenderer> trees = new List<SpriteRenderer>();
+    readonly List<YardTree> spawnedTrees = new List<YardTree>();
+    readonly List<YardBush> spawnedBushes = new List<YardBush>();
+    readonly List<YardBoulder> spawnedBoulders = new List<YardBoulder>();
+    readonly List<YardStone> spawnedPickups = new List<YardStone>();
     TopDownWalker player;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -98,8 +102,99 @@ public class YardScatter : MonoBehaviour
                 if (blocked) continue;
                 Vector2 tiles = (p - (Vector2)origin) / tile;
                 SpriteRenderer sr = Place(name, origin, tiles, tile, sprite, height, kind);
-                if (kind == "tree" && sr != null) trees.Add(sr);
+                if (sr != null)
+                {
+                    if (kind == "tree")
+                    {
+                        trees.Add(sr);
+                        spawnedTrees.Add(sr.GetComponent<YardTree>());
+                    }
+                    else if (kind == "bush") spawnedBushes.Add(sr.GetComponent<YardBush>());
+                    else if (kind == "boulder") spawnedBoulders.Add(sr.GetComponent<YardBoulder>());
+                    else if (kind == "stone" || kind == "flint") spawnedPickups.Add(sr.GetComponent<YardStone>());
+                }
                 taken.Add(new Vector4(p.x, p.y, need, 0f));
+            }
+        }
+    }
+
+    public void CaptureWorld(YardSave.Slot slot)
+    {
+        slot.trees.Clear();
+        for (int i = 0; i < spawnedTrees.Count; i++)
+        {
+            YardTree tree = spawnedTrees[i];
+            if (tree == null)
+            {
+                slot.trees.Add(new YardSave.TreeData { id = i, state = 2, fallLeft = false, logsLeft = 0 });
+            }
+            else if (tree.Down || tree.IsFalling)
+            {
+                slot.trees.Add(new YardSave.TreeData
+                {
+                    id = i,
+                    state = 1,
+                    fallLeft = tree.FallLeft,
+                    logsLeft = Mathf.Max(1, tree.LogsLeft)
+                });
+            }
+        }
+
+        slot.brokenBushes.Clear();
+        for (int i = 0; i < spawnedBushes.Count; i++)
+            if (spawnedBushes[i] == null || spawnedBushes[i].IsBroken) slot.brokenBushes.Add(i);
+
+        slot.brokenBoulders.Clear();
+        for (int i = 0; i < spawnedBoulders.Count; i++)
+            if (spawnedBoulders[i] == null || spawnedBoulders[i].IsBroken) slot.brokenBoulders.Add(i);
+
+        slot.takenPickups.Clear();
+        for (int i = 0; i < spawnedPickups.Count; i++)
+            if (spawnedPickups[i] == null || spawnedPickups[i].IsTaken) slot.takenPickups.Add(i);
+    }
+
+    public void RestoreWorld(YardSave.Slot slot)
+    {
+        if (slot.trees != null)
+        {
+            for (int i = 0; i < slot.trees.Count; i++)
+            {
+                YardSave.TreeData data = slot.trees[i];
+                if (data == null || data.id < 0 || data.id >= spawnedTrees.Count) continue;
+                YardTree tree = spawnedTrees[data.id];
+                if (tree == null) continue;
+                if (data.state == 1) tree.RestoreFelled(data.fallLeft, data.logsLeft);
+                else if (data.state == 2) tree.RestoreStumpOnly();
+            }
+        }
+
+        if (slot.brokenBushes != null)
+        {
+            for (int i = 0; i < slot.brokenBushes.Count; i++)
+            {
+                int id = slot.brokenBushes[i];
+                if (id < 0 || id >= spawnedBushes.Count) continue;
+                if (spawnedBushes[id] != null) Destroy(spawnedBushes[id].gameObject);
+            }
+        }
+
+        if (slot.brokenBoulders != null)
+        {
+            for (int i = 0; i < slot.brokenBoulders.Count; i++)
+            {
+                int id = slot.brokenBoulders[i];
+                if (id < 0 || id >= spawnedBoulders.Count) continue;
+                if (spawnedBoulders[id] != null) Destroy(spawnedBoulders[id].gameObject);
+            }
+        }
+
+        if (slot.takenPickups != null)
+        {
+            for (int i = 0; i < slot.takenPickups.Count; i++)
+            {
+                int id = slot.takenPickups[i];
+                if (id < 0 || id >= spawnedPickups.Count) continue;
+                if (spawnedPickups[id] != null) Destroy(spawnedPickups[id].gameObject);
             }
         }
     }
