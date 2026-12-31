@@ -209,6 +209,30 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class WorldGroup
+    {
+        // Width and height of each streamed world chunk, in tiles (32 matches the original yard).
+        [Tooltip("Width and height of each streamed world chunk, in tiles. 32 matches the original yard.")]
+        public int chunkSizeTiles = 32;
+
+        // How many chunks out from the player's chunk stay loaded (1 means a 3x3 grid of chunks).
+        [Tooltip("Chunks kept loaded around the player's chunk. 1 keeps a 3x3 grid; widens automatically if the camera needs more.")]
+        public int loadRadiusChunks = 1;
+
+        // Distance in chunks at which loaded chunks unload after saving their changes (at least loadRadiusChunks + 1).
+        [Tooltip("Distance in chunks at which far chunks unload after saving their changes. 2 unloads chunks 2 or more away.")]
+        public int unloadDistanceChunks = 2;
+
+        // Maximum scatter objects spawned per frame when streaming a new chunk in, to prevent stutters.
+        [Tooltip("Max scatter objects spawned per frame when streaming chunks in. Lower is smoother; higher fills faster.")]
+        public int spawnsPerFrame = 24;
+
+        // Fixed world seed for deterministic forest chunk generation. Later cards can swap in a per-game seed.
+        [Tooltip("Fixed world seed for deterministic forest chunk generation. Later cards can swap in a per-game seed.")]
+        public int worldSeed = 41;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -240,6 +264,7 @@ public class YardTuning : ScriptableObject
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
     public SaveGroup save = new SaveGroup();
+    public WorldGroup world = new WorldGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

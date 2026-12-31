@@ -5,6 +5,9 @@ using UnityEngine.SceneManagement;
 // so New Game has to create one when that scene actually loads.
 public static class YardEnter
 {
+    public static readonly Color GrassColor = new Color(67f / 255f, 140f / 255f, 14f / 255f, 1f);
+    static Sprite cachedGrass;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Hook()
     {
@@ -15,6 +18,7 @@ public static class YardEnter
 
     static void Enter(Scene scene, LoadSceneMode mode)
     {
+        YardFit.Reset();
         if (scene.name != YardSave.YardScene) return;
         if (Object.FindObjectOfType<TopDownWalker>() != null) return;
 
@@ -23,7 +27,7 @@ public static class YardEnter
         {
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.16f, 0.22f, 0.12f, 1f);
+            cam.backgroundColor = GrassColor;
         }
 
         MakeGround();
@@ -51,43 +55,34 @@ public static class YardEnter
 
     static void MakeGround()
     {
-        const float tile = 1f;
-        const float play = 32f;
-        float halfView = tile * 9f;
-        float aspect = 21f / 9f;
-        if (Camera.main != null) aspect = Mathf.Max(aspect, Camera.main.aspect);
-        float skirt = halfView * aspect + tile * 3f;
-        float visual = play * tile + skirt * 2f;
-        YardMap.Set(new Vector2(-play * 0.5f * tile, -play * 0.5f * tile), new Vector2(play * 0.5f * tile, play * 0.5f * tile));
+        // Open chunked world: no fixed 32x32 clamp. YardChunks creates tiled grass per chunk.
+        YardMap.Clear();
+        YardFit.SetTileWorld(1f);
 
-        Color grass = new Color(67f / 255f, 140f / 255f, 14f / 255f, 1f);
-        Sprite sprite = GrassSprite();
-        if (sprite == null)
+        Camera cam = Camera.main;
+        if (cam != null) cam.backgroundColor = GrassColor;
+    }
+
+    public static Sprite GetGrassSprite()
+    {
+        if (cachedGrass != null) return cachedGrass;
+        cachedGrass = LoadGrassSprite();
+        if (cachedGrass == null)
         {
             var blank = new Texture2D(4, 4, TextureFormat.RGBA32, false);
             blank.filterMode = FilterMode.Point;
             blank.wrapMode = TextureWrapMode.Repeat;
             var pixels = new Color[16];
-            for (int i = 0; i < pixels.Length; i++) pixels[i] = grass;
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = GrassColor;
             blank.SetPixels(pixels);
             blank.Apply();
-            sprite = Sprite.Create(blank, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect);
+            cachedGrass = Sprite.Create(blank, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect);
         }
-        sprite.name = "ground";
-
-        var go = new GameObject("Yard");
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(visual, visual);
-        sr.sortingOrder = -20;
-        go.transform.position = Vector3.zero;
-
-        Camera cam = Camera.main;
-        if (cam != null) cam.backgroundColor = grass;
+        cachedGrass.name = "ground";
+        return cachedGrass;
     }
 
-    static Sprite GrassSprite()
+    static Sprite LoadGrassSprite()
     {
         TextAsset file = Resources.Load<TextAsset>("World/GrassTile");
         if (file == null || file.bytes == null || file.bytes.Length == 0) return null;
@@ -111,5 +106,10 @@ public static class YardMap
         Min = min;
         Max = max;
         Ready = true;
+    }
+
+    public static void Clear()
+    {
+        Ready = false;
     }
 }
