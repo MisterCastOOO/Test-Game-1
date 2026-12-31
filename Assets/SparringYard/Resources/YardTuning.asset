@@ -68,6 +68,18 @@ MonoBehaviour:
     unloadDistanceChunks: 2
     spawnsPerFrame: 24
     worldSeed: 41
+  biomes:
+    biomeSizeTiles: 36
+    waterLevel: 0.28
+    hillLevel: 0.69
+    startingAreaRadiusTiles: 7
+    startingBlendTiles: 10
+    landRouteSpacingTiles: 64
+    landRouteWidthTiles: 4
+    deepWoodsTrees: 2.2
+    plainsTrees: 0.08
+    hillsTrees: 0.25
+    hillsRocks: 3
   future:
     stackLimit: 99
     cookedMeatHunger: 45

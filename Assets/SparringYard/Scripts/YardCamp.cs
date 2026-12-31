@@ -109,6 +109,7 @@ public class YardCamp : MonoBehaviour
         if (!CursorTile(out at)) return false;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
+        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
         foreach (YardCamp other in ActiveCamps)
         {
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
@@ -338,6 +339,7 @@ public class YardCamp : MonoBehaviour
         if (!CursorTile(out at)) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (player != null && Vector2.Distance(player.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return;
+        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return;
         foreach (YardCamp other in ActiveCamps)
         {
             if (other == this) continue;
