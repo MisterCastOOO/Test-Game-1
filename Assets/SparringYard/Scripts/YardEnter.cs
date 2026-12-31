@@ -61,17 +61,17 @@ public static class YardEnter
         YardMap.Set(new Vector2(-play * 0.5f * tile, -play * 0.5f * tile), new Vector2(play * 0.5f * tile, play * 0.5f * tile));
 
         Color grass = new Color(67f / 255f, 140f / 255f, 14f / 255f, 1f);
-        Sprite sprite = Resources.Load<Sprite>("World/Grass");
+        Sprite sprite = GrassSprite();
         if (sprite == null)
         {
-            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
-            tex.filterMode = FilterMode.Point;
-            tex.wrapMode = TextureWrapMode.Repeat;
+            var blank = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            blank.filterMode = FilterMode.Point;
+            blank.wrapMode = TextureWrapMode.Repeat;
             var pixels = new Color[16];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = grass;
-            tex.SetPixels(pixels);
-            tex.Apply();
-            sprite = Sprite.Create(tex, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect);
+            blank.SetPixels(pixels);
+            blank.Apply();
+            sprite = Sprite.Create(blank, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect);
         }
         sprite.name = "ground";
 
@@ -85,6 +85,18 @@ public static class YardEnter
 
         Camera cam = Camera.main;
         if (cam != null) cam.backgroundColor = grass;
+    }
+
+    static Sprite GrassSprite()
+    {
+        TextAsset file = Resources.Load<TextAsset>("World/GrassTile");
+        if (file == null || file.bytes == null || file.bytes.Length == 0) return null;
+        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        if (!tex.LoadImage(file.bytes)) return null;
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Repeat;
+        float unit = Mathf.Max(1f, tex.width);
+        return Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), unit, 0, SpriteMeshType.FullRect);
     }
 }
 
