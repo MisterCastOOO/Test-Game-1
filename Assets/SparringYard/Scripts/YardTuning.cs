@@ -78,6 +78,10 @@ public class YardTuning : ScriptableObject
         // How close, in tiles from the pond's edge, the player must stand to refill with E.
         [Tooltip("How close, in tiles from the pond's edge, the player must stand to refill a water skin with E.")]
         public float pondRefillRangeTiles = 1.3f;
+
+        // Real seconds each pond shimmer frame is shown.
+        [Tooltip("Real seconds each frame of the pond's shimmering water animation is shown.")]
+        public float pondShimmerSeconds = 0.2f;
     }
 
     [System.Serializable]

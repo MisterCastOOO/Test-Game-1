@@ -21,6 +21,7 @@ public class YardPack : MonoBehaviour
         public Color color;
         public string mark;
         public Sprite sprite;
+        public Sprite emptySprite;
         public bool stack;
         public bool usable;
     }
@@ -343,6 +344,7 @@ public class YardPack : MonoBehaviour
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
         defs["pick"].sprite = Resources.Load<Sprite>("Items/Pickaxe");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
+        defs["skin"].emptySprite = Resources.Load<Sprite>("Items/WaterSkinEmpty");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");
         defs["log"].sprite = Resources.Load<Sprite>("Items/Log");
@@ -1071,8 +1073,8 @@ public class YardPack : MonoBehaviour
         HighlightHotbar();
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
-        ApplyIcon(handIcon, handMark, def);
-        handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
+        ApplyIcon(handIcon, handMark, def, hand.fill);
+        handRt.sizeDelta = handIcon.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
         handName.text = def.name;
         if (handCount != null)
         {
@@ -1097,14 +1099,14 @@ public class YardPack : MonoBehaviour
         return over ? SlotHover : SlotColor;
     }
 
-    public bool PaintItem(string id, Image icon, Text mark)
+    public bool PaintItem(string id, Image icon, Text mark, int fill = -1)
     {
         Def def;
         if (icon == null || !defs.TryGetValue(id, out def)) return false;
         if (mark == null) return false;
-        ApplyIcon(icon, mark, def);
+        ApplyIcon(icon, mark, def, fill);
         RectTransform rt = icon.rectTransform;
-        if (def.sprite != null)
+        if (def.sprite != null || IsEmptySkin(def, fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
             rt.anchorMax = new Vector2(0.92f, 0.92f);
@@ -1126,9 +1128,9 @@ public class YardPack : MonoBehaviour
         view.count.gameObject.SetActive(filled && stack.count > 1);
         if (!filled) return;
         Def def = defs[stack.id];
-        ApplyIcon(view.icon, view.mark, def);
+        ApplyIcon(view.icon, view.mark, def, stack.fill);
         RectTransform rt = view.icon.rectTransform;
-        if (def.sprite != null)
+        if (def.sprite != null || IsEmptySkin(def, stack.fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
             rt.anchorMax = new Vector2(0.92f, 0.92f);
@@ -1141,11 +1143,18 @@ public class YardPack : MonoBehaviour
         view.count.text = stack.count.ToString();
     }
 
-    void ApplyIcon(Image icon, Text mark, Def def)
+    // True when an empty water skin has its own icon. If that icon failed to load, the normal one is used.
+    static bool IsEmptySkin(Def def, int fill)
     {
-        if (def.sprite != null)
+        return fill == 0 && def.emptySprite != null;
+    }
+
+    void ApplyIcon(Image icon, Text mark, Def def, int fill = -1)
+    {
+        Sprite sprite = IsEmptySkin(def, fill) ? def.emptySprite : def.sprite;
+        if (sprite != null)
         {
-            icon.sprite = def.sprite;
+            icon.sprite = sprite;
             icon.color = Color.white;
             icon.preserveAspect = true;
             mark.text = "";

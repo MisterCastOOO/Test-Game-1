@@ -1,19 +1,22 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// A small placeholder pond in the yard. Press E next to it to refill the water skins
+// A small pond in the yard. Press E next to it to refill the water skins
 // in the pack and hotbar. The player cannot walk into the water.
 [DefaultExecutionOrder(130)]
 public class YardPond : MonoBehaviour
 {
-    // Pond size in tiles.
-    const float WidthTiles = 3.2f;
-    const float HeightTiles = 2.2f;
+    // Size of the water in tiles. Used for collision, refill distance, and clearing scatter.
+    const float WidthTiles = 3.0f;
+    const float HeightTiles = 1.65f;
+    const int ShimmerFrames = 4;
 
     SpriteRenderer body;
     TextMesh prompt;
     MeshRenderer promptRend;
     TopDownWalker player;
+    Sprite[] shimmer;
+    float shimmerT;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -41,18 +44,43 @@ public class YardPond : MonoBehaviour
         Vector2 offset = YardTuning.Current.consumables.pondOffsetTiles;
         transform.position = origin + new Vector3(offset.x * tile, offset.y * tile, 0f);
 
-        body.sprite = PondSprite();
         // Draw the pond on the ground, under everything that stands on it.
         body.sortingOrder = -15;
-        float worldW = body.sprite.rect.width / body.sprite.pixelsPerUnit;
-        float worldH = body.sprite.rect.height / body.sprite.pixelsPerUnit;
-        transform.localScale = new Vector3(WidthTiles * tile / worldW, HeightTiles * tile / worldH, 1f);
+        Sprite art = Resources.Load<Sprite>("World/Pond");
+        if (art != null)
+        {
+            // The art is 64 PPU, so show it at its native size.
+            body.sprite = art;
+            transform.localScale = Vector3.one;
+            // Each shimmer frame is a full pond image, so the animation swaps this sprite.
+            var frames = new Sprite[ShimmerFrames];
+            bool complete = true;
+            for (int i = 0; i < ShimmerFrames; i++)
+            {
+                frames[i] = Resources.Load<Sprite>("World/PondShimmer/frame_" + i.ToString("000"));
+                if (frames[i] == null) complete = false;
+            }
+            if (complete)
+            {
+                shimmer = frames;
+                body.sprite = shimmer[0];
+            }
+        }
+        else
+        {
+            // Fallback if the art is missing: the old pond drawn in code.
+            body.sprite = PondSprite();
+            float worldW = body.sprite.rect.width / body.sprite.pixelsPerUnit;
+            float worldH = body.sprite.rect.height / body.sprite.pixelsPerUnit;
+            transform.localScale = new Vector3(WidthTiles * tile / worldW, HeightTiles * tile / worldH, 1f);
+        }
 
         ClearScatter();
 
         var label = new GameObject("Prompt");
         label.transform.SetParent(transform, false);
-        label.transform.localPosition = new Vector3(0f, HeightTiles * tile * 0.5f / Mathf.Max(0.0001f, transform.localScale.y) + 0.3f / Mathf.Max(0.0001f, transform.localScale.y), 0f);
+        float top = Mathf.Max(HeightTiles * tile * 0.5f, body.bounds.max.y - transform.position.y);
+        label.transform.localPosition = new Vector3(0f, (top + 0.3f) / Mathf.Max(0.0001f, transform.localScale.y), 0f);
         // Counter the pond's own scale so the prompt keeps its normal size.
         label.transform.localScale = new Vector3(1f / transform.localScale.x, 1f / transform.localScale.y, 1f);
         prompt = label.AddComponent<TextMesh>();
@@ -86,6 +114,13 @@ public class YardPond : MonoBehaviour
 
     void Update()
     {
+        if (shimmer != null && body != null)
+        {
+            float step = Mathf.Max(0.01f, YardTuning.Current.consumables.pondShimmerSeconds);
+            shimmerT = (shimmerT + Time.deltaTime) % (step * shimmer.Length);
+            int frame = Mathf.Clamp(Mathf.FloorToInt(shimmerT / step), 0, shimmer.Length - 1);
+            if (body.sprite != shimmer[frame]) body.sprite = shimmer[frame];
+        }
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         if (player == null || prompt == null) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
