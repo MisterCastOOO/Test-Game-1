@@ -62,8 +62,10 @@ public class SwordSwing : MonoBehaviour
     bool ChopTree(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
-        if (pack == null || pack.SelectedItemId() != "axe") return false;
+        // Empty hands punch. Only an axe, selected on the hotbar, cuts a tree.
+        if (pack == null) return false;
+        string held = pack.SelectedItemId();
+        if (held != "axe" && held != "crudeAxe") return false;
         YardTree best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -122,7 +124,9 @@ public class SwordSwing : MonoBehaviour
     bool HitBoulder(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.SelectedItemId() != "pick") return false;
+        if (pack == null) return false;
+        string held = pack.SelectedItemId();
+        if (held != "pick" && held != "crudePick") return false;
         YardBoulder best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;

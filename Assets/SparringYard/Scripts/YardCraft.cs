@@ -10,10 +10,10 @@ public partial class YardCraft : MonoBehaviour
 {
     class Recipe
     {
+        public YardRepairChoice repair;
         public string id;
         public string[] needs;
         public int[] counts;
-        public YardRepairChoice repair;
     }
 
     static YardCraft current;
