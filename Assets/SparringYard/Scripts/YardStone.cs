@@ -57,7 +57,8 @@ public class YardStone : MonoBehaviour
         if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give(itemId, 1)) return;
+        int amount = itemId == "stick" ? Mathf.Max(1, YardTuning.Current.crafting.branchSticks) : 1;
+        if (pack == null || !pack.Give(itemId, amount)) return;
         taken = true;
         Destroy(gameObject);
     }

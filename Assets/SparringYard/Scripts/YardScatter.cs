@@ -48,6 +48,10 @@ public class YardScatter : MonoBehaviour
         Sprite flint = Resources.Load<Sprite>("Items/Flint");
         if (flint == null) flint = stone;
         Fill(origin, tile, map, rng, taken, "Flint", flint, tile * 0.36f, "flint", 4.6f, 1f, 0.4f, 0.55f);
+        // Branches go last so the existing trees, boulders, bushes, stones and flint keep their places.
+        Sprite branch = Resources.Load<Sprite>("Items/Stick");
+        if (branch != null)
+            Fill(origin, tile, map, rng, taken, "Branch", branch, tile * 0.65f, "stick", 4.2f, 1f, 0.4f, 0.7f);
     }
 
     static Bounds MapBounds(Vector3 origin, float tile)
@@ -153,10 +157,10 @@ public class YardScatter : MonoBehaviour
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
-        if (kind == "stone" || kind == "flint")
+        if (kind == "stone" || kind == "flint" || kind == "stick")
         {
             var pickup = go.AddComponent<YardStone>();
-            pickup.itemId = kind == "flint" ? "flint" : "stone";
+            pickup.itemId = kind;
         }
         else if (kind == "bush") go.AddComponent<YardBush>();
         else if (kind == "boulder") go.AddComponent<YardBoulder>();

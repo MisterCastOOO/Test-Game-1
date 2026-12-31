@@ -182,6 +182,42 @@ public class YardTuning : ScriptableObject
         // Stones needed to craft a fire starter.
         [Tooltip("Stones needed to craft a fire starter.")]
         public int starterStones = 1;
+
+        // Sticks needed to craft a crude axe.
+        [Tooltip("Sticks needed to craft a crude axe.")]
+        public int crudeAxeSticks = 2;
+
+        // Stones needed to craft a crude axe.
+        [Tooltip("Stones needed to craft a crude axe.")]
+        public int crudeAxeStones = 2;
+
+        // Thatch needed to craft a crude axe.
+        [Tooltip("Thatch needed to craft a crude axe.")]
+        public int crudeAxeThatch = 1;
+
+        // Sticks needed to craft a crude pickaxe.
+        [Tooltip("Sticks needed to craft a crude pickaxe.")]
+        public int crudePickaxeSticks = 2;
+
+        // Stones needed to craft a crude pickaxe.
+        [Tooltip("Stones needed to craft a crude pickaxe.")]
+        public int crudePickaxeStones = 3;
+
+        // Thatch needed to craft a crude pickaxe.
+        [Tooltip("Thatch needed to craft a crude pickaxe.")]
+        public int crudePickaxeThatch = 1;
+
+        // Logs used by one craft of sticks.
+        [Tooltip("Logs used by one craft of sticks.")]
+        public int sticksCraftingLogs = 1;
+
+        // Sticks made by one craft of sticks from logs.
+        [Tooltip("Sticks made by one craft of sticks from logs.")]
+        public int sticksPerLogCraft = 2;
+
+        // Sticks collected from one branch lying on the ground.
+        [Tooltip("Sticks collected from one branch lying on the ground.")]
+        public int branchSticks = 1;
     }
 
     [System.Serializable]
