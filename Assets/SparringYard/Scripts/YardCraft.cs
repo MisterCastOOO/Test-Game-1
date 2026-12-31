@@ -190,12 +190,13 @@ public partial class YardCraft : MonoBehaviour
         irt.anchoredPosition = new Vector2(8f, 6f);
         irt.sizeDelta = new Vector2(52f, 52f);
 
-        Text name = Label(go.transform, r.repair != null ? "Repair " + pack.ItemName(r.id) : pack.ItemName(r.id), 18, new Vector2(68f, -8f), new Vector2(150f, 24f), TextAnchor.MiddleLeft);
+        Text name = Label(go.transform, pack.ItemName(r.id), 18, new Vector2(68f, -8f), new Vector2(150f, 24f), TextAnchor.MiddleLeft);
         name.rectTransform.anchorMin = new Vector2(0f, 1f);
         name.rectTransform.anchorMax = new Vector2(0f, 1f);
         name.rectTransform.pivot = new Vector2(0f, 1f);
         if (r.repair != null)
         {
+            name.text = "Repair " + pack.ItemName(r.id);
             name.fontSize = YardTuning.Current.durability.repairTitleFontSize;
             name.rectTransform.sizeDelta = new Vector2(160f, 24f);
         }
