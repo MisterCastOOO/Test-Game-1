@@ -10,6 +10,7 @@ public static class YardEnter
     {
         SceneManager.sceneLoaded -= Enter;
         SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
     }
 
     static void Enter(Scene scene, LoadSceneMode mode)
