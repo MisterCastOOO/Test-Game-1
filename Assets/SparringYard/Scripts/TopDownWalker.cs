@@ -275,12 +275,19 @@ public class TopDownWalker : MonoBehaviour
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick)
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
-            string held = pack != null ? pack.SelectedItemId() : null;
-            if (held == "camp")
+            if (pack != null && pack.Holding && pack.HeldId == "camp")
             {
-                if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+                if (YardCamp.TryPlace(this)) pack.ConsumeHeldOne();
             }
-            else if (pack != null && pack.UseSelected()) attackPressed = true;
+            else
+            {
+                string held = pack != null ? pack.SelectedItemId() : null;
+                if (held == "camp")
+                {
+                    if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+                }
+                else if (pack != null && pack.UseSelected()) attackPressed = true;
+            }
         }
         if (attackPressed && attackT <= 0f) attackT = 0.001f;
 
@@ -310,12 +317,6 @@ public class TopDownWalker : MonoBehaviour
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
-        }
-        else if (Camera.main != null && attackT <= 0f)
-        {
-            Vector3 world = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-            Vector2 toMouse = (Vector2)world - (Vector2)transform.position;
-            if (toMouse.sqrMagnitude > 0.01f) aim = toMouse;
         }
 
         KeepOffDummy();

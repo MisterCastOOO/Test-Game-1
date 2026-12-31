@@ -84,6 +84,13 @@ public class YardPack : MonoBehaviour
         if (area != "bag" && area != "hot") return;
         Stack slot = Get(area, index);
         if (slot == null) return;
+        YardCamp camp = YardCamp.Opened();
+        if (camp != null && camp.AcceptShift(slot.id, slot.count))
+        {
+            Set(area, index, null);
+            Refresh();
+            return;
+        }
         if (!MoveToTop(slot.id, slot.count, area, index)) return;
         Set(area, index, null);
         Refresh();
@@ -857,6 +864,21 @@ public class YardPack : MonoBehaviour
         if (slot.count <= 0) hot[selectedHot] = null;
         Refresh();
         return true;
+    }
+
+    public bool ConsumeHeldOne()
+    {
+        if (hand == null || hand.count <= 0) return false;
+        hand.count--;
+        if (hand.count <= 0) ClearHand();
+        Refresh();
+        return true;
+    }
+
+    public string Kind(string id)
+    {
+        Def def;
+        return defs.TryGetValue(id, out def) ? def.kind : null;
     }
 
     static int Drain(Stack[] slots, string id, int left)

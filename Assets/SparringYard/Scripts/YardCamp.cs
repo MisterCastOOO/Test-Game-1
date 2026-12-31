@@ -424,7 +424,6 @@ public class YardCamp : MonoBehaviour
         string id;
         int count;
         Read(which, out id, out count);
-        bool fuel = which == "fuel";
         if (!pack.Holding)
         {
             if (count <= 0) return;
@@ -434,11 +433,6 @@ public class YardCamp : MonoBehaviour
         else
         {
             string held = pack.HeldId;
-            if (fuel && held != "twig" && held != "log") return;
-            if (which != "fuel" && (held == "twig" || held == "log"))
-            {
-                // Twigs and logs can still sit in the input. Fuel is the only restricted slot.
-            }
             if (count <= 0 || id == held)
             {
                 int next = count + pack.HeldCount;
@@ -455,6 +449,27 @@ public class YardCamp : MonoBehaviour
         }
         PaintSlots();
         PaintFuel();
+    }
+
+    public bool AcceptShift(string id, int count)
+    {
+        if (count <= 0 || string.IsNullOrEmpty(id)) return false;
+        string which = null;
+        if (id == "twig" || id == "log") which = "fuel";
+        else
+        {
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null && pack.Kind(id) == "food") which = "in";
+        }
+        if (which == null) return false;
+        string cur;
+        int n;
+        Read(which, out cur, out n);
+        if (n > 0 && cur != id) return false;
+        Write(which, id, n + count);
+        PaintSlots();
+        PaintFuel();
+        return true;
     }
 
     void Pickup()
