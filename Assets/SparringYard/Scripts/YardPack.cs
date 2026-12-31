@@ -37,6 +37,7 @@ public class YardPack : MonoBehaviour
         public Image icon;
         public Text mark;
         public Text count;
+        public Text price;
         public string area;
         public int index;
     }
@@ -63,6 +64,9 @@ public class YardPack : MonoBehaviour
     string originArea;
     int originIndex;
     bool fromChest;
+    bool fromMerchant;
+    int merchantIndex;
+    bool showSellPrices;
     int chestIndex;
     RectTransform panelRt;
 
@@ -72,6 +76,11 @@ public class YardPack : MonoBehaviour
 
     public void SetOpen(bool value)
     {
+        if (!value)
+        {
+            YardMerchant trade = YardMerchant.Opened();
+            if (trade != null) trade.NotifyPackClosed();
+        }
         if (hand != null) ReturnHeld();
         open = value;
         if (sheet != null) sheet.SetActive(open);
@@ -81,6 +90,8 @@ public class YardPack : MonoBehaviour
 
     public void ShiftClick(string area, int index)
     {
+        YardMerchant trade = YardMerchant.Opened();
+        if (trade != null && trade.HandlePackClick(area, index, false, true)) return;
         if (hand != null) return;
         if (area != "bag" && area != "hot") return;
         Stack slot = Get(area, index);
@@ -112,6 +123,8 @@ public class YardPack : MonoBehaviour
 
     public void Click(string area, int index)
     {
+        YardMerchant trade = YardMerchant.Opened();
+        if (trade != null && trade.HandlePackClick(area, index, false, false)) return;
         if (hand == null) TakeAll(area, index);
         else DropOnPack(area, index);
         Refresh();
@@ -119,6 +132,8 @@ public class YardPack : MonoBehaviour
 
     public void AltClick(string area, int index)
     {
+        YardMerchant trade = YardMerchant.Opened();
+        if (trade != null && trade.HandlePackClick(area, index, true, false)) return;
         if (CanTakeAnother(area, index)) TakeOne(area, index);
         else PlaceOneOn(area, index);
         Refresh();
@@ -152,6 +167,7 @@ public class YardPack : MonoBehaviour
         originArea = area;
         originIndex = index;
         fromChest = false;
+        fromMerchant = false;
         dragging = true;
         Set(area, index, null);
     }
@@ -391,6 +407,12 @@ public class YardPack : MonoBehaviour
                 chest.CloseFromKey();
                 return;
             }
+            YardMerchant merchant = YardMerchant.Opened();
+            if (merchant != null)
+            {
+                merchant.CloseFromKey();
+                return;
+            }
             SetOpen(!open);
         }
         for (int i = 0; i < HotCount; i++)
@@ -555,7 +577,16 @@ public class YardPack : MonoBehaviour
         count.rectTransform.offsetMax = new Vector2(-4f, 0f);
         count.raycastTarget = false;
 
-        var view = new SlotView { frame = frame, icon = icon, mark = mark, count = count, area = area, index = index };
+        Text price = MakeText("Price", frame.transform, "", 14, TextAnchor.UpperRight);
+        price.rectTransform.anchorMin = Vector2.zero;
+        price.rectTransform.anchorMax = Vector2.one;
+        price.rectTransform.offsetMin = new Vector2(0f, 0f);
+        price.rectTransform.offsetMax = new Vector2(-4f, -2f);
+        price.color = new Color(0.98f, 0.82f, 0.32f, 1f);
+        price.raycastTarget = false;
+        price.gameObject.SetActive(false);
+
+        var view = new SlotView { frame = frame, icon = icon, mark = mark, count = count, price = price, area = area, index = index };
         views.Add(view);
         return view;
     }
@@ -724,6 +755,12 @@ public class YardPack : MonoBehaviour
         {
             dragging = false;
             fromChest = false;
+            fromMerchant = false;
+            return;
+        }
+        if (fromMerchant)
+        {
+            ClearHand();
             return;
         }
         if (fromChest)
@@ -825,6 +862,7 @@ public class YardPack : MonoBehaviour
         hand = null;
         dragging = false;
         fromChest = false;
+        fromMerchant = false;
     }
 
     public bool Holding { get { return hand != null; } }
@@ -982,6 +1020,146 @@ public class YardPack : MonoBehaviour
         if (coinText.text != value) coinText.text = value;
     }
 
+
+    public bool HasHeldItem { get { return hand != null; } }
+    public bool HeldFromMerchant { get { return hand != null && fromMerchant; } }
+    public string HeldOriginArea { get { return originArea; } }
+    public int HeldOriginIndex { get { return originIndex; } }
+
+    public void RefreshTrade()
+    {
+        Refresh();
+        YardMerchant merchant = YardMerchant.Opened();
+        if (merchant != null) merchant.PaintTrade();
+    }
+
+    public void SetSellPricesVisible(bool value)
+    {
+        showSellPrices = value;
+        Refresh();
+    }
+
+    public bool PeekCarried(string area, int index, out string id, out int count)
+    {
+        id = null;
+        count = 0;
+        if (area != "bag" && area != "hot") return false;
+        if (index < 0 || (area == "bag" && index >= bag.Length) || (area == "hot" && index >= hot.Length)) return false;
+        Stack slot = Get(area, index);
+        if (slot == null) return false;
+        id = slot.id;
+        count = slot.count;
+        return true;
+    }
+
+    public void HoldFromMerchant(string id, int count, int index)
+    {
+        if (count <= 0 || !defs.ContainsKey(id)) return;
+        hand = new Stack { id = id, count = count };
+        fromMerchant = true;
+        fromChest = false;
+        merchantIndex = index;
+        originArea = "merchant";
+        originIndex = index;
+        dragging = true;
+        Refresh();
+    }
+
+    public bool CanAddHeldFromMerchant(int index, string id)
+    {
+        return hand != null && fromMerchant && merchantIndex == index && hand.id == id;
+    }
+
+    public void AddHeldFromMerchant(int index)
+    {
+        if (hand == null || !fromMerchant || merchantIndex != index) return;
+        hand.count++;
+        Refresh();
+    }
+
+    public void ReturnHeldItems()
+    {
+        ReturnHeld();
+        Refresh();
+    }
+
+    public bool CanAcceptBought(string area, int index)
+    {
+        if (hand == null || !fromMerchant) return false;
+        if (area != "bag" && area != "hot") return false;
+        if (index < 0 || (area == "bag" && index >= bag.Length) || (area == "hot" && index >= hot.Length)) return false;
+        Stack slot = Get(area, index);
+        if (slot == null) return true;
+        return slot.id == hand.id && defs.ContainsKey(hand.id) && defs[hand.id].stack;
+    }
+
+    public int PlaceBought(string area, int index, bool one)
+    {
+        if (!CanAcceptBought(area, index)) return 0;
+        int placed = one ? 1 : hand.count;
+        if (placed > hand.count) placed = hand.count;
+        Stack slot = Get(area, index);
+        if (slot == null) Set(area, index, new Stack { id = hand.id, count = placed });
+        else slot.count += placed;
+        hand.count -= placed;
+        if (hand.count <= 0) ClearHand();
+        Refresh();
+        return placed;
+    }
+
+    public bool CanReceive(string id, int count)
+    {
+        if (count <= 0 || string.IsNullOrEmpty(id) || !defs.ContainsKey(id)) return false;
+        return CanMoveToTop(id, count, null, -1);
+    }
+
+    public bool ReceiveAtTop(string id, int count)
+    {
+        if (!CanReceive(id, count)) return false;
+        return MoveToTop(id, count, null, -1);
+    }
+
+    public void ConsumeHeldTrade(int count)
+    {
+        if (hand == null || count <= 0) return;
+        hand.count -= count;
+        if (hand.count <= 0) ClearHand();
+        Refresh();
+    }
+
+    public bool TakeFromSlot(string area, int index, int count)
+    {
+        string id;
+        int have;
+        if (!PeekCarried(area, index, out id, out have) || count <= 0 || have < count) return false;
+        Stack slot = Get(area, index);
+        slot.count -= count;
+        if (slot.count <= 0) Set(area, index, null);
+        Refresh();
+        return true;
+    }
+
+    public bool CreditCoins(int amount, string preferArea, int preferIndex)
+    {
+        if (amount <= 0) return true;
+        if (CanAddCoins(amount) && AddCoins(amount)) return true;
+        if (Count(CoinId) > 0 || (hand != null && hand.id == CoinId)) return false;
+        if (preferArea == "hot" && preferIndex >= 0 && preferIndex < hot.Length && hot[preferIndex] == null)
+        {
+            hot[preferIndex] = new Stack { id = CoinId, count = amount };
+            Refresh();
+            return true;
+        }
+        for (int i = 0; i < hot.Length; i++)
+        {
+            if (hot[i] != null) continue;
+            hot[i] = new Stack { id = CoinId, count = amount };
+            Refresh();
+            return true;
+        }
+        return false;
+    }
+
     public Sprite ItemSprite(string id)
     {
         Def def;
@@ -1125,7 +1303,11 @@ public class YardPack : MonoBehaviour
         bool filled = stack != null && defs.ContainsKey(stack.id);
         view.icon.gameObject.SetActive(filled);
         view.count.gameObject.SetActive(filled && stack.count > 1);
-        if (!filled) return;
+        if (!filled)
+        {
+            if (view.price != null) view.price.gameObject.SetActive(false);
+            return;
+        }
         Def def = defs[stack.id];
         ApplyIcon(view.icon, view.mark, def);
         RectTransform rt = view.icon.rectTransform;
@@ -1140,6 +1322,17 @@ public class YardPack : MonoBehaviour
             rt.anchorMax = new Vector2(0.82f, 0.82f);
         }
         view.count.text = stack.count.ToString();
+        if (view.price != null)
+        {
+            string label = null;
+            if (showSellPrices && (view.area == "bag" || view.area == "hot"))
+            {
+                YardMerchant merchant = YardMerchant.Opened();
+                if (merchant != null) label = merchant.SellPriceLabel(stack.id);
+            }
+            view.price.text = label ?? "";
+            view.price.gameObject.SetActive(!string.IsNullOrEmpty(label));
+        }
     }
 
     void ApplyIcon(Image icon, Text mark, Def def)

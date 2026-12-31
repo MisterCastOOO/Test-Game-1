@@ -187,6 +187,7 @@ public class TopDownWalker : MonoBehaviour
     {
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null && chest.IsOpen) return true;
+        if (YardMerchant.Opened() != null) return true;
         return YardCamp.Opened() != null;
     }
 

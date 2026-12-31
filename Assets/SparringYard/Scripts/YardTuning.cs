@@ -239,6 +239,45 @@ public class YardTuning : ScriptableObject
         public Vector2 secondTestPileTiles = new Vector2(1.2f, -2.6f);
     }
 
+    [System.Serializable]
+    public class MerchantGroup
+    {
+        [Tooltip("Where the test merchant stands, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 offsetTiles = new Vector2(4.2f, 0.8f);
+
+        [Tooltip("How close the player must be to trade with E, in tiles.")]
+        public float interactRangeTiles = 1.4f;
+
+        [Tooltip("Coins the merchant can spend buying goods during one visit. Refilled each time the trade window opens.")]
+        public int purse = 60;
+
+        [Tooltip("Coins the merchant charges for one Bread.")]
+        public int sellBread = 6;
+        [Tooltip("Coins the merchant charges for one Water skin.")]
+        public int sellWaterSkin = 10;
+        [Tooltip("Coins the merchant charges for one Health potion.")]
+        public int sellHealthPotion = 15;
+        [Tooltip("Coins the merchant charges for one Fire starter.")]
+        public int sellFireStarter = 8;
+        [Tooltip("Coins the merchant charges for one Twig.")]
+        public int sellTwig = 1;
+        [Tooltip("Coins the merchant charges for one Thatch.")]
+        public int sellThatch = 2;
+
+        [Tooltip("Coins the merchant pays for one Log.")]
+        public int buyLog = 2;
+        [Tooltip("Coins the merchant pays for one Stone.")]
+        public int buyStone = 1;
+        [Tooltip("Coins the merchant pays for one Flint.")]
+        public int buyFlint = 2;
+        [Tooltip("Coins the merchant pays for each group of twigs set by Buy Twig Count.")]
+        public int buyTwig = 1;
+        [Tooltip("How many twigs the merchant buys for the Buy Twig price. 2 means 1 coin for every 2 twigs.")]
+        public int buyTwigCount = 2;
+        [Tooltip("Coins the merchant pays for one Thatch.")]
+        public int buyThatch = 1;
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -248,6 +287,7 @@ public class YardTuning : ScriptableObject
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
     public CoinsGroup coins = new CoinsGroup();
+    public MerchantGroup merchant = new MerchantGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
