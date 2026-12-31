@@ -201,17 +201,39 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class CookingGroup
+    {
+        // Hunger restored by one raw meat.
+        [Tooltip("Hunger restored by one raw meat.")]
+        public int rawMeatHunger = 15;
+
+        // Hunger restored by one cooked meat.
+        [Tooltip("Hunger restored by one cooked meat.")]
+        public int cookedMeatHunger = 45;
+
+        // Hunger restored by one handful of raw berries.
+        [Tooltip("Hunger restored by one handful of raw berries.")]
+        public int berriesHunger = 8;
+
+        // Hunger restored by one handful of dried berries.
+        [Tooltip("Hunger restored by one handful of dried berries.")]
+        public int driedBerriesHunger = 12;
+
+        // Game minutes for one raw meat to become cooked meat in a lit campfire.
+        [Tooltip("Game minutes for one raw meat to become cooked meat in a lit campfire.")]
+        public float meatCookMinutes = 20f;
+
+        // Game minutes for one handful of berries to become dried berries in a lit campfire.
+        [Tooltip("Game minutes for one handful of berries to become dried berries in a lit campfire.")]
+        public float berriesCookMinutes = 10f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
         [Tooltip("PROPOSED, NOT USED YET. Planned stack limit. Changing it does nothing today.")]
         public int stackLimit = 99;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hunger restored by cooked meat. Changing it does nothing today.")]
-        public int cookedMeatHunger = 45;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hunger restored by berries. Changing it does nothing today.")]
-        public int berriesHunger = 8;
 
         [Tooltip("PROPOSED, NOT USED YET. Planned health restored per game hour of sleep. Changing it does nothing today.")]
         public float sleepHealthPerHour = 2f;
@@ -231,6 +253,7 @@ public class YardTuning : ScriptableObject
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public CookingGroup cooking = new CookingGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

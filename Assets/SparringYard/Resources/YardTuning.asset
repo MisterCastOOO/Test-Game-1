@@ -60,10 +60,15 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
-  future:
-    stackLimit: 99
+  cooking:
+    rawMeatHunger: 15
     cookedMeatHunger: 45
     berriesHunger: 8
+    driedBerriesHunger: 12
+    meatCookMinutes: 20
+    berriesCookMinutes: 10
+  future:
+    stackLimit: 99
     sleepHealthPerHour: 2
     nightStartHour: 20
     nightEndHour: 5

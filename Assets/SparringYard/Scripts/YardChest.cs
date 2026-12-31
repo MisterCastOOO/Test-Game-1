@@ -79,6 +79,12 @@ public class YardChest : MonoBehaviour
         lootCount[2] = 1;
         lootId[3] = "bread";
         lootCount[3] = 2;
+        // TEMPORARY test supply for the cooking card. Raw meat will come from hunting and
+        // berries from berry bushes once those cards exist; remove these two lines then.
+        lootId[5] = "rawmeat";
+        lootCount[5] = 3;
+        lootId[6] = "berries";
+        lootCount[6] = 3;
         BuildUi();
     }
 

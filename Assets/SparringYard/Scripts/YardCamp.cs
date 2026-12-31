@@ -35,6 +35,10 @@ public class YardCamp : MonoBehaviour
     int outN;
     string fuelId;
     int fuelN;
+    // Cooking: game minutes cooked so far on the item now in Input, and which item that was.
+    float cookDone;
+    string cookId;
+    Text cookRead;
     bool menu;
     GameObject ui;
     Text fuelRead;
@@ -216,9 +220,67 @@ public class YardCamp : MonoBehaviour
             float use = Mathf.Min(delta, burnLeft);
             burnLeft -= use;
             delta -= use;
+            Cook(use);
             if (burnLeft <= 0.0001f && fuelN <= 0) Extinguish();
         }
         PaintFuel();
+        PaintSlots();
+    }
+
+    // What the item in Input turns into, or null if it cannot be cooked.
+    static string CookResult(string id)
+    {
+        if (id == "rawmeat") return "cookedmeat";
+        if (id == "berries") return "driedberries";
+        return null;
+    }
+
+    static float CookMinutes(string id)
+    {
+        if (id == "rawmeat") return Mathf.Max(0.01f, YardTuning.Current.cooking.meatCookMinutes);
+        if (id == "berries") return Mathf.Max(0.01f, YardTuning.Current.cooking.berriesCookMinutes);
+        return 0f;
+    }
+
+    // Cooks the Input stack one item at a time while the fire burns. `minutes` is time the
+    // fire actually burned, so cooking never runs on time after the fuel ran out.
+    void Cook(float minutes)
+    {
+        if (inN <= 0 || CookResult(inId) == null)
+        {
+            cookDone = 0f;
+            cookId = null;
+            return;
+        }
+        if (cookId != inId)
+        {
+            cookDone = 0f;
+            cookId = inId;
+        }
+        while (minutes > 0.0001f && inN > 0 && CookResult(inId) != null)
+        {
+            string result = CookResult(inId);
+            float need = CookMinutes(inId);
+            // Output holds one kind of item. If it holds something else, cooking waits.
+            bool blocked = outN > 0 && outId != result;
+            float left = need - cookDone;
+            if (blocked && minutes >= left - 0.0001f)
+            {
+                cookDone = need;
+                return;
+            }
+            if (minutes < left - 0.0001f)
+            {
+                cookDone += minutes;
+                return;
+            }
+            minutes -= Mathf.Max(0f, left);
+            inN--;
+            if (inN <= 0) inId = null;
+            if (outN <= 0) outId = result;
+            outN++;
+            cookDone = 0f;
+        }
     }
 
     bool PullFuel()
@@ -372,7 +434,7 @@ public class YardCamp : MonoBehaviour
         prt.anchorMax = new Vector2(0f, 1f);
         prt.pivot = new Vector2(0f, 1f);
         prt.anchoredPosition = new Vector2(620f, -24f);
-        prt.sizeDelta = new Vector2(440f, 260f);
+        prt.sizeDelta = new Vector2(440f, 284f);
         var rim = panel.gameObject.AddComponent<Outline>();
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
         rim.effectDistance = new Vector2(3f, -3f);
@@ -383,6 +445,8 @@ public class YardCamp : MonoBehaviour
         Slot(panel.transform, "fuel", "Fuel", new Vector2(322f, -128f));
         fuelRead = Heading(panel.transform, "", new Vector2(16f, -196f), 400f, 16);
         fuelRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        cookRead = Heading(panel.transform, "", new Vector2(16f, -220f), 400f, 16);
+        cookRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
     }
 
     void Slot(Transform parent, string which, string title, Vector2 center)
@@ -498,6 +562,11 @@ public class YardCamp : MonoBehaviour
         else if (id == "thatch") path = "Items/Thatch";
         else if (id == "flint") path = "Items/Flint";
         else if (id == "starter") path = "Items/Starter";
+        else if (id == "bread") path = "Items/Bread";
+        else if (id == "rawmeat") path = "Items/RawMeat";
+        else if (id == "cookedmeat") path = "Items/CookedMeat";
+        else if (id == "berries") path = "Items/Berries";
+        else if (id == "driedberries") path = "Items/DriedBerries";
         else if (id == "camp") { path = "World/CampFresh"; size = 0.7f; }
         for (int i = 0; i < count; i++)
         {
@@ -520,6 +589,7 @@ public class YardCamp : MonoBehaviour
         if (count <= 0) { id = null; count = 0; }
         if (which == "out") { outId = id; outN = count; return; }
         if (which == "fuel") { fuelId = id; fuelN = count; return; }
+        if (id != inId) { cookDone = 0f; cookId = id; }
         inId = id;
         inN = count;
     }
@@ -549,6 +619,22 @@ public class YardCamp : MonoBehaviour
         string pile = fuelN > 0 ? fuelN + " " + fuelId : "no fuel";
         string state = stage == Stage.Lit ? "lit" : stage == Stage.Burnt ? "burnt out" : "unlit";
         fuelRead.text = state + "   " + pile + (mins > 0 ? "   " + mins + " min" : "");
+        PaintCook();
+    }
+
+    void PaintCook()
+    {
+        if (cookRead == null) return;
+        string result = inN > 0 ? CookResult(inId) : null;
+        if (result == null)
+        {
+            cookRead.text = "";
+            return;
+        }
+        int pct = Mathf.Clamp(Mathf.FloorToInt(cookDone / CookMinutes(inId) * 100f), 0, 100);
+        if (stage != Stage.Lit) cookRead.text = "Cooking paused (fire not lit)   " + pct + "%";
+        else if (outN > 0 && outId != result && cookDone >= CookMinutes(inId) - 0.0001f) cookRead.text = "Cooking waits (Output holds something else)";
+        else cookRead.text = "Cooking   " + pct + "%";
     }
 
     Image NewImage(Transform parent, Color color)
