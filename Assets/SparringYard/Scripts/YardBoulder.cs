@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class YardBoulder : MonoBehaviour
 {
-    int left = 3;
+    int left;
     float flash;
     float die;
     bool dying;
@@ -11,6 +11,7 @@ public class YardBoulder : MonoBehaviour
 
     void Awake()
     {
+        left = YardTuning.Current.gathering.boulderHits;
         body = GetComponent<SpriteRenderer>();
         shake = gameObject.AddComponent<YardShake>();
     }
@@ -30,7 +31,7 @@ public class YardBoulder : MonoBehaviour
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         Vector2 origin = (Vector2)transform.position + Vector2.up * (tile * 0.25f);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < YardTuning.Current.gathering.boulderStones; i++)
         {
             float ang = 120f * i + Random.Range(-28f, 28f);
             float rad = ang * Mathf.Deg2Rad;

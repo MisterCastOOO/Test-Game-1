@@ -52,7 +52,7 @@ public class YardGhost : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         transform.position = new Vector3(at.x, at.y, 0f);
         transform.localScale = new Vector3(tile, tile, 1f);
-        bool near = walker == null || Vector2.Distance(walker.Feet(), at) <= tile * 4f;
+        bool near = walker == null || Vector2.Distance(walker.Feet(), at) <= tile * YardTuning.Current.fire.placementRangeTiles;
         box.color = near ? Color.white : new Color(1f, 0.4f, 0.4f, 0.85f);
     }
 

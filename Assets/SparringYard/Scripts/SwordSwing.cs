@@ -6,7 +6,8 @@ public class SwordSwing : MonoBehaviour
     public int damage = 20;
 
     // The punch lasts 0.48s. Damage lands when the fist is extended, not on the click.
-    const float ContactTime = 0.28f;
+    // Read from the tuning table (combat.hitContactSeconds).
+    static float ContactTime { get { return YardTuning.Current.combat.hitContactSeconds; } }
 
     TopDownWalker walker;
     bool hitThis;
@@ -16,6 +17,7 @@ public class SwordSwing : MonoBehaviour
     void Awake()
     {
         walker = GetComponent<TopDownWalker>();
+        damage = YardTuning.Current.combat.swingDamage;
     }
 
     void Start()

@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab711d0decc24840ab5615f43a876a5b, type: 3}
+  m_Name: YardTuning
+  m_EditorClassIdentifier: 
+  survival:
+    maxHealth: 100
+    maxThirst: 100
+    maxHunger: 100
+    startThirst: 50
+    startHunger: 100
+    thirstEmptyHours: 20
+    hungerEmptyHours: 36
+    starvationThreshold: 10
+    starvationDays: 3
+    bothEmptyMultiplier: 1.5
+  consumables:
+    breadHunger: 50
+    waterSkinThirst: 50
+    potionHealth: 35
+  combat:
+    swingDamage: 20
+    attackSeconds: 0.48
+    hitContactSeconds: 0.28
+    skeletonMaxHealth: 80
+    skeletonDamage: 12
+    skeletonAttackSeconds: 0.7
+    skeletonCooldownSeconds: 0.75
+  movement:
+    walkTilesPerSecond: 1.6
+    runMultiplier: 1.8
+  gathering:
+    bushHits: 3
+    bushTwigs: 3
+    bushThatch: 2
+    pineHits: 3
+    felledPineHits: 3
+    felledPineLogs: 3
+    boulderHits: 3
+    boulderStones: 3
+  fire:
+    twigBurnMinutes: 10
+    logBurnMinutes: 60
+    placementRangeTiles: 4
+  crafting:
+    campfireTwigs: 6
+    campfireThatch: 2
+    starterFlint: 1
+    starterStones: 1
+  time:
+    realSecondsPerGameMinute: 4
+    startHour: 6
+    skipMinutes: 60
+  future:
+    stackLimit: 99
+    cookedMeatHunger: 45
+    berriesHunger: 8
+    sleepHealthPerHour: 2
+    nightStartHour: 20
+    nightEndHour: 5

@@ -4,8 +4,8 @@ public class YardTree : MonoBehaviour
 {
     const float FrameTime = 0.07f;
 
-    int left = 3;
-    int logsLeft = 3;
+    int left;
+    int logsLeft;
     float flash;
     int frame;
     float frameT;
@@ -23,6 +23,8 @@ public class YardTree : MonoBehaviour
 
     void Awake()
     {
+        left = YardTuning.Current.gathering.pineHits;
+        logsLeft = YardTuning.Current.gathering.felledPineHits;
         body = GetComponent<SpriteRenderer>();
         planted = transform.position;
         standScale = transform.localScale;
@@ -124,7 +126,7 @@ public class YardTree : MonoBehaviour
     void DropLogs()
     {
         Vector2 origin = FallenBody().center;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < YardTuning.Current.gathering.felledPineLogs; i++)
         {
             float ang = 50f * i + Random.Range(-18f, 18f);
             float rad = ang * Mathf.Deg2Rad;

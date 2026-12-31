@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class YardBush : MonoBehaviour
 {
-    int left = 3;
+    int left;
     float flash;
     float die;
     bool dying;
@@ -11,6 +11,7 @@ public class YardBush : MonoBehaviour
 
     void Awake()
     {
+        left = YardTuning.Current.gathering.bushHits;
         body = GetComponent<SpriteRenderer>();
         shake = gameObject.AddComponent<YardShake>();
     }
@@ -30,14 +31,14 @@ public class YardBush : MonoBehaviour
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         Vector2 origin = (Vector2)transform.position + Vector2.up * (tile * 0.2f);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < YardTuning.Current.gathering.bushTwigs; i++)
         {
             float ang = 120f * i + Random.Range(-28f, 28f);
             float rad = ang * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             YardTwig.Spawn(origin, dir);
         }
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < YardTuning.Current.gathering.bushThatch; i++)
         {
             float ang = 90f + 80f * i + Random.Range(-20f, 20f);
             float rad = ang * Mathf.Deg2Rad;

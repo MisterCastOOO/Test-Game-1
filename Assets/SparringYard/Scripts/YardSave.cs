@@ -53,6 +53,12 @@ public static class YardSave
     public static void CreateNew()
     {
         var slot = new Slot();
+        // New-game defaults come from the tuning table. The saved fields stay the same.
+        YardTuning table = YardTuning.Current;
+        slot.minutes = table.time.startHour * 60f;
+        slot.health = table.survival.maxHealth;
+        slot.thirst = table.survival.startThirst;
+        slot.hunger = table.survival.startHunger;
         slot.created = DateTime.UtcNow.ToString("o");
         slot.volume = Volume();
         Directory.CreateDirectory(Application.persistentDataPath);

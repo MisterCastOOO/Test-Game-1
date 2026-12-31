@@ -46,6 +46,13 @@ public class YardCraft : MonoBehaviour
     void Awake()
     {
         current = this;
+        // Recipe costs come from the tuning table.
+        YardTuning.CraftingGroup crafting = YardTuning.Current.crafting;
+        foreach (Recipe r in recipes)
+        {
+            if (r.id == "camp") r.counts = new[] { crafting.campfireTwigs, crafting.campfireThatch };
+            else if (r.id == "starter") r.counts = new[] { crafting.starterFlint, crafting.starterStones };
+        }
     }
 
     void Start()

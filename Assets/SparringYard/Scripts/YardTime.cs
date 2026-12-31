@@ -55,7 +55,8 @@ public class YardTime : MonoBehaviour
     void Awake()
     {
         Current = this;
-        GameMinutes = 6f * 60f;
+        realSecondsPerGameMinute = YardTuning.Current.time.realSecondsPerGameMinute;
+        GameMinutes = YardTuning.Current.time.startHour * 60f;
         YardSave.ApplyVolume();
     }
 
@@ -66,8 +67,8 @@ public class YardTime : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.LeftBracket)) AddMinutes(-60f);
-        if (Input.GetKeyDown(KeyCode.RightBracket)) AddMinutes(60f);
+        if (Input.GetKeyDown(KeyCode.LeftBracket)) AddMinutes(-YardTuning.Current.time.skipMinutes);
+        if (Input.GetKeyDown(KeyCode.RightBracket)) AddMinutes(YardTuning.Current.time.skipMinutes);
         if (realSecondsPerGameMinute <= 0f) return;
         float step = Time.deltaTime / realSecondsPerGameMinute;
         GameMinutes += step;

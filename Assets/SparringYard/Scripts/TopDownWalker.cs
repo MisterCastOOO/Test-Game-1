@@ -148,14 +148,19 @@ public class TopDownWalker : MonoBehaviour
     void Start()
     {
         PixelLibrary.Load();
+        // Survival numbers come from the tuning table (YardTuning asset in Resources).
+        YardTuning.SurvivalGroup survival = YardTuning.Current.survival;
+        maxHealth = survival.maxHealth;
+        maxThirst = survival.maxThirst;
+        maxHunger = survival.maxHunger;
         Health = maxHealth;
         hp = maxHealth;
-        Thirst = maxThirst / 2;
-        Hunger = maxHunger;
+        Thirst = survival.startThirst;
+        Hunger = survival.startHunger;
         // Thirst empties in 20 game hours, about two drinks a day.
         // Hunger empties in 36 game hours, about one meal a day.
-        YardTime.Watch("thirst", Thirst, maxThirst, -100f / (20f * 60f), OnThirst);
-        YardTime.Watch("hunger", Hunger, maxHunger, -100f / (36f * 60f), OnHunger);
+        YardTime.Watch("thirst", Thirst, maxThirst, -100f / (survival.thirstEmptyHours * 60f), OnThirst);
+        YardTime.Watch("hunger", Hunger, maxHunger, -100f / (survival.hungerEmptyHours * 60f), OnHunger);
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -163,7 +168,7 @@ public class TopDownWalker : MonoBehaviour
             visual.localRotation = Quaternion.identity;
         }
         tile = YardFit.TileWorld();
-        speed = tile * 1.6f;
+        speed = tile * YardTuning.Current.movement.walkTilesPerSecond;
         // 0.55 is the old dummy stop, in world units. The sprite fit does not change it.
         stopGap = 0.55f * (2f * tile * 64f / 47f);
         if (pixel)
@@ -313,7 +318,7 @@ public class TopDownWalker : MonoBehaviour
 
         if (moving)
         {
-            float pace = running ? speed * 1.8f : speed;
+            float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
@@ -324,7 +329,7 @@ public class TopDownWalker : MonoBehaviour
         StayInside();
 
         if (attackT > 0f) attackT += Time.deltaTime;
-        if (attackT >= 0.48f) attackT = 0f;
+        if (attackT >= YardTuning.Current.combat.attackSeconds) attackT = 0f;
 
         if (body == null) return;
         if (pixel) ShowPixel(moving, running);
@@ -339,7 +344,7 @@ public class TopDownWalker : MonoBehaviour
         if (set.Length == 0) return;
         if (anim == "attack")
         {
-            int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / 0.48f * set.Length), 0, set.Length - 1);
+            int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / YardTuning.Current.combat.attackSeconds * set.Length), 0, set.Length - 1);
             body.sprite = set[frame];
             MatchFrameSize();
             return;
@@ -562,9 +567,10 @@ public class TopDownWalker : MonoBehaviour
         float delta = now - seenMinutes;
         seenMinutes = now;
         if (delta <= 0f) return;
-        if (Hunger > 10 && Thirst > 10) return;
-        float rate = maxHealth / (3f * 1440f);
-        if (Hunger <= 0 && Thirst <= 0) rate *= 1.5f;
+        YardTuning.SurvivalGroup survival = YardTuning.Current.survival;
+        if (Hunger > survival.starvationThreshold && Thirst > survival.starvationThreshold) return;
+        float rate = maxHealth / (survival.starvationDays * 1440f);
+        if (Hunger <= 0 && Thirst <= 0) rate *= survival.bothEmptyMultiplier;
         hp -= delta * rate;
         if (hp < 0f) hp = 0f;
         Health = Mathf.CeilToInt(hp);

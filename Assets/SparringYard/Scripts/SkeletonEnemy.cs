@@ -8,7 +8,8 @@ public class SkeletonEnemy : MonoBehaviour
     public bool Alive { get { return Health > 0; } }
 
     const float BodyPixels = 44f;
-    const float AttackLength = 0.7f;
+    // Read from the tuning table (combat.skeletonAttackSeconds).
+    static float AttackLength { get { return YardTuning.Current.combat.skeletonAttackSeconds; } }
 
     SpriteRenderer body;
     Transform barBack;
@@ -35,6 +36,7 @@ public class SkeletonEnemy : MonoBehaviour
 
     void Start()
     {
+        maxHealth = YardTuning.Current.combat.skeletonMaxHealth;
         Health = maxHealth;
         body = GetComponent<SpriteRenderer>();
         LoadClips();
@@ -84,13 +86,13 @@ public class SkeletonEnemy : MonoBehaviour
             {
                 struck = true;
                 if (player != null && player.Alive && dist <= tile * 1.6f)
-                    player.Hit(12);
+                    player.Hit(YardTuning.Current.combat.skeletonDamage);
             }
             if (attackT >= AttackLength)
             {
                 attackT = 0f;
                 struck = false;
-                cooldown = 0.75f;
+                cooldown = YardTuning.Current.combat.skeletonCooldownSeconds;
             }
         }
         else if (player != null && player.Alive && dist > reach)

@@ -55,7 +55,7 @@ public class YardCamp : MonoBehaviour
         Vector2 at;
         if (!CursorTile(out at)) return false;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        if (Vector2.Distance(walker.Feet(), at) > tile * 4f) return false;
+        if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
         foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
         {
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
@@ -224,8 +224,8 @@ public class YardCamp : MonoBehaviour
     bool PullFuel()
     {
         if (fuelN <= 0) return false;
-        if (fuelId == "log") burnLeft += 60f;
-        else if (fuelId == "twig") burnLeft += 10f;
+        if (fuelId == "log") burnLeft += YardTuning.Current.fire.logBurnMinutes;
+        else if (fuelId == "twig") burnLeft += YardTuning.Current.fire.twigBurnMinutes;
         else return false;
         fuelN--;
         if (fuelN <= 0) fuelId = null;
@@ -273,7 +273,7 @@ public class YardCamp : MonoBehaviour
         Vector2 at;
         if (!CursorTile(out at)) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        if (player != null && Vector2.Distance(player.Feet(), at) > tile * 4f) return;
+        if (player != null && Vector2.Distance(player.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return;
         foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
         {
             if (other == this) continue;
