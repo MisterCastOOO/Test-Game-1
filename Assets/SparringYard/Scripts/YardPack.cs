@@ -337,6 +337,15 @@ public class YardPack : MonoBehaviour
         defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
         defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
         defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
+        YardTuning.CookingGroup cook = YardTuning.Current.cooking;
+        defs["rawmeat"] = new Def { name = "Raw meat", kind = "food", food = cook.rawMeatHunger, color = new Color(0.80f, 0.30f, 0.30f), mark = "r", stack = true, usable = true };
+        defs["cookedmeat"] = new Def { name = "Cooked meat", kind = "food", food = cook.cookedMeatHunger, color = new Color(0.47f, 0.26f, 0.14f), mark = "c", stack = true, usable = true };
+        defs["berries"] = new Def { name = "Berries", kind = "food", food = cook.berriesHunger, color = new Color(0.59f, 0.12f, 0.24f), mark = "b", stack = true, usable = true };
+        defs["driedberries"] = new Def { name = "Dried berries", kind = "food", food = cook.driedBerriesHunger, color = new Color(0.31f, 0.14f, 0.27f), mark = "d", stack = true, usable = true };
+        defs["rawmeat"].sprite = Resources.Load<Sprite>("Items/RawMeat");
+        defs["cookedmeat"].sprite = Resources.Load<Sprite>("Items/CookedMeat");
+        defs["berries"].sprite = Resources.Load<Sprite>("Items/Berries");
+        defs["driedberries"].sprite = Resources.Load<Sprite>("Items/DriedBerries");
     }
 
     void Start()

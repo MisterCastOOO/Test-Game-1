@@ -53,6 +53,12 @@ MonoBehaviour:
     firstPickTwigs: 1
     laterPickThatch: 1
     bushRegrowDays: 1
+  berries:
+    berryBushChance: 0.333
+    berriesMin: 2
+    berriesMax: 3
+    berryPicksPerGrowth: 1
+    berryRegrowDays: 2
   fire:
     twigBurnMinutes: 10
     logBurnMinutes: 60
@@ -66,10 +72,15 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
-  future:
-    stackLimit: 99
+  cooking:
+    rawMeatHunger: 15
     cookedMeatHunger: 45
     berriesHunger: 8
+    driedBerriesHunger: 12
+    meatCookMinutes: 20
+    berriesCookMinutes: 10
+  future:
+    stackLimit: 99
     sleepHealthPerHour: 2
     nightStartHour: 20
     nightEndHour: 5

@@ -173,6 +173,30 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class BerriesGroup
+    {
+        // Share of bushes that are berry bushes (0.333 means about 1 in 3).
+        [Tooltip("Share of bushes that are berry bushes. 0.333 means about 1 in 3.")]
+        public float berryBushChance = 0.333f;
+
+        // Fewest berries dropped by one pick of a berry bush.
+        [Tooltip("Fewest berries dropped by one pick of a berry bush.")]
+        public int berriesMin = 2;
+
+        // Most berries dropped by one pick of a berry bush.
+        [Tooltip("Most berries dropped by one pick of a berry bush.")]
+        public int berriesMax = 3;
+
+        // How many times a berry bush can be picked before it has to regrow.
+        [Tooltip("How many times a berry bush can be picked before it has to regrow. A bare berry bush can still be broken.")]
+        public int berryPicksPerGrowth = 1;
+
+        // Game days until a picked berry bush grows berries again, counted from its pick.
+        [Tooltip("Game days until a picked berry bush grows berries again, counted from its pick. 1 game day is 24 game hours.")]
+        public float berryRegrowDays = 2f;
+    }
+
+    [System.Serializable]
     public class FireGroup
     {
         // Game minutes one twig burns in a campfire.
@@ -225,17 +249,39 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class CookingGroup
+    {
+        // Hunger restored by one raw meat.
+        [Tooltip("Hunger restored by one raw meat.")]
+        public int rawMeatHunger = 15;
+
+        // Hunger restored by one cooked meat.
+        [Tooltip("Hunger restored by one cooked meat.")]
+        public int cookedMeatHunger = 45;
+
+        // Hunger restored by one handful of raw berries.
+        [Tooltip("Hunger restored by one handful of raw berries.")]
+        public int berriesHunger = 8;
+
+        // Hunger restored by one handful of dried berries.
+        [Tooltip("Hunger restored by one handful of dried berries.")]
+        public int driedBerriesHunger = 12;
+
+        // Game minutes for one raw meat to become cooked meat in a lit campfire.
+        [Tooltip("Game minutes for one raw meat to become cooked meat in a lit campfire.")]
+        public float meatCookMinutes = 20f;
+
+        // Game minutes for one handful of berries to become dried berries in a lit campfire.
+        [Tooltip("Game minutes for one handful of berries to become dried berries in a lit campfire.")]
+        public float berriesCookMinutes = 10f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
         [Tooltip("PROPOSED, NOT USED YET. Planned stack limit. Changing it does nothing today.")]
         public int stackLimit = 99;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hunger restored by cooked meat. Changing it does nothing today.")]
-        public int cookedMeatHunger = 45;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hunger restored by berries. Changing it does nothing today.")]
-        public int berriesHunger = 8;
 
         [Tooltip("PROPOSED, NOT USED YET. Planned health restored per game hour of sleep. Changing it does nothing today.")]
         public float sleepHealthPerHour = 2f;
@@ -253,9 +299,11 @@ public class YardTuning : ScriptableObject
     public MovementGroup movement = new MovementGroup();
     public GatheringGroup gathering = new GatheringGroup();
     public PickingGroup picking = new PickingGroup();
+    public BerriesGroup berries = new BerriesGroup();
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public CookingGroup cooking = new CookingGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

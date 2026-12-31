@@ -48,6 +48,23 @@ public class YardScatter : MonoBehaviour
         Sprite flint = Resources.Load<Sprite>("Items/Flint");
         if (flint == null) flint = stone;
         Fill(origin, tile, map, rng, taken, "Flint", flint, tile * 0.36f, "flint", 4.6f, 1f, 0.4f, 0.55f);
+        MarkBerryBushes();
+    }
+
+    // About 1 in 3 bushes carry berries. Uses its own random sequence, and visits the bushes
+    // in a fixed order, so the trees, boulders, and bushes stay exactly where they were.
+    void MarkBerryBushes()
+    {
+        YardBush[] bushes = UnityEngine.Object.FindObjectsOfType<YardBush>();
+        System.Array.Sort(bushes, (a, b) =>
+        {
+            int c = a.transform.position.x.CompareTo(b.transform.position.x);
+            return c != 0 ? c : a.transform.position.y.CompareTo(b.transform.position.y);
+        });
+        var rng = new System.Random(43);
+        float chance = Mathf.Clamp01(YardTuning.Current.berries.berryBushChance);
+        foreach (YardBush bush in bushes)
+            if (rng.NextDouble() < chance) bush.MakeBerry();
     }
 
     static Bounds MapBounds(Vector3 origin, float tile)

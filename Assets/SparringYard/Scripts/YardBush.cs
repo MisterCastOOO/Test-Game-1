@@ -17,6 +17,12 @@ public class YardBush : MonoBehaviour
     Sprite fullSprite;
     Sprite pickedSprite;
 
+    // Berry bushes (about 1 in 3). A berry bush gives berries when picked, once per growth,
+    // and then looks bare until it regrows.
+    bool berry;
+    Sprite berrySprite;
+    Sprite bareSprite;
+
     // How close the player must stand to pick, in tiles (feet to the bush's base).
     public const float ReachTiles = 1.8f;
 
@@ -35,7 +41,23 @@ public class YardBush : MonoBehaviour
     // A depleted bush cannot be picked until it regrows, but it can still be broken.
     public virtual bool CanPick
     {
-        get { return !dying && picks < Mathf.Max(1, YardTuning.Current.picking.picksPerGrowth); }
+        get
+        {
+            if (dying) return false;
+            if (berry) return picks < Mathf.Max(1, YardTuning.Current.berries.berryPicksPerGrowth);
+            return picks < Mathf.Max(1, YardTuning.Current.picking.picksPerGrowth);
+        }
+    }
+
+    public bool IsBerry { get { return berry; } }
+
+    // Called by YardScatter when the bush is placed.
+    public void MakeBerry()
+    {
+        berry = true;
+        berrySprite = Resources.Load<Sprite>("World/BerryBush");
+        bareSprite = Resources.Load<Sprite>("World/BerryBushBare");
+        ShowFullLook();
     }
 
     public void Hit()
@@ -112,11 +134,22 @@ public class YardBush : MonoBehaviour
         ShowPickedLook();
     }
 
-    protected virtual float RegrowDays { get { return YardTuning.Current.picking.bushRegrowDays; } }
+    protected virtual float RegrowDays
+    {
+        get { return berry ? YardTuning.Current.berries.berryRegrowDays : YardTuning.Current.picking.bushRegrowDays; }
+    }
 
     // First pick gives twigs, every later pick in the cycle gives thatch.
     protected virtual void GivePicked(int pickIndex)
     {
+        if (berry)
+        {
+            YardTuning.BerriesGroup b = YardTuning.Current.berries;
+            int lo = Mathf.Max(0, Mathf.Min(b.berriesMin, b.berriesMax));
+            int hi = Mathf.Max(b.berriesMin, b.berriesMax);
+            DropSome("berries", "Items/Berries", 0.4f, Random.Range(lo, hi + 1), 120f);
+            return;
+        }
         YardTuning.PickingGroup p = YardTuning.Current.picking;
         if (pickIndex == 0) DropSome("twig", "Items/Twig", 0.55f, p.firstPickTwigs, 120f);
         else DropSome("thatch", "Items/Thatch", 0.45f, p.laterPickThatch, 90f);
@@ -136,11 +169,21 @@ public class YardBush : MonoBehaviour
 
     protected virtual void ShowPickedLook()
     {
+        if (berry)
+        {
+            if (body != null && picks > 0 && bareSprite != null) body.sprite = bareSprite;
+            return;
+        }
         if (body != null && picks > 0 && pickedSprite != null) body.sprite = pickedSprite;
     }
 
     protected virtual void ShowFullLook()
     {
+        if (berry)
+        {
+            if (body != null && berrySprite != null) body.sprite = berrySprite;
+            return;
+        }
         if (body != null && fullSprite != null) body.sprite = fullSprite;
     }
 
