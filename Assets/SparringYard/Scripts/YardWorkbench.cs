@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Temporary workbench near the start, until craftable workbenches are added.
+public class YardWorkbench : MonoBehaviour
+{
+    static readonly List<YardWorkbench> benches = new List<YardWorkbench>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        SceneManager.sceneLoaded -= Enter;
+        SceneManager.sceneLoaded += Enter;
+        Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    static void Enter(Scene scene, LoadSceneMode mode)
+    {
+        if (Object.FindObjectOfType<YardWorkbench>() != null) return;
+        if (YardSave.InMenu()) return;
+        if (scene.name != YardSave.YardScene) return;
+        new GameObject("Workbench").AddComponent<YardWorkbench>();
+    }
+
+    void OnEnable()
+    {
+        if (!benches.Contains(this)) benches.Add(this);
+    }
+
+    void OnDisable()
+    {
+        benches.Remove(this);
+    }
+
+    void Start()
+    {
+        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Vector3 origin = player != null ? player.transform.position : Vector3.zero;
+        Vector2 offset = YardTuning.Current.durability.workbenchOffsetTiles;
+        transform.position = origin + new Vector3(offset.x * tile, offset.y * tile, 0f);
+
+        var graphic = new GameObject("Visual");
+        graphic.transform.SetParent(transform, false);
+        var body = graphic.AddComponent<SpriteRenderer>();
+        Sprite art = Resources.Load<Sprite>("World/Workbench");
+        body.sprite = art != null ? art : Placeholder();
+        body.sortingOrder = YardFit.FootOrder(transform.position.y);
+        // Final art is 64 PPU and shown at its native scale.
+        float scale = art != null ? 1f : tile;
+        graphic.transform.localScale = new Vector3(scale, scale, 1f);
+
+        var label = new GameObject("Label");
+        label.transform.SetParent(transform, false);
+        label.transform.localPosition = new Vector3(0f, body.sprite.rect.height / body.sprite.pixelsPerUnit * scale + tile * YardTuning.Current.durability.workbenchLabelGap, 0f);
+        var text = label.AddComponent<TextMesh>();
+        text.text = "Workbench";
+        text.anchor = TextAnchor.LowerCenter;
+        text.alignment = TextAlignment.Center;
+        text.characterSize = YardTuning.Current.durability.workbenchLabelSize;
+        text.fontSize = YardTuning.Current.durability.workbenchLabelFontSize;
+        text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font != null) text.font = font;
+        var rend = label.GetComponent<MeshRenderer>();
+        if (rend != null) rend.sortingOrder = 8000;
+    }
+
+    public static bool PlayerNear()
+    {
+        if (benches.Count == 0) return false;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null) return false;
+        float range = Mathf.Max(0f, YardFit.TileWorld() * YardTuning.Current.durability.workbenchRangeTiles);
+        foreach (YardWorkbench bench in benches)
+        {
+            if (bench != null && Vector2.Distance(walker.Feet(), bench.transform.position) <= range)
+                return true;
+        }
+        return false;
+    }
+
+    static Sprite Placeholder()
+    {
+        const int w = 96;
+        const int h = 64;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var pixels = new Color[w * h];
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color dark = new Color(0.25f, 0.15f, 0.08f, 1f);
+        Color wood = new Color(0.52f, 0.33f, 0.17f, 1f);
+        Color top = new Color(0.68f, 0.47f, 0.26f, 1f);
+        Color metal = new Color(0.48f, 0.49f, 0.51f, 1f);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Color c = clear;
+                bool leg = (x >= 8 && x <= 19) || (x >= 76 && x <= 87);
+                if (leg && y < 38)
+                    c = (x == 8 || x == 19 || x == 76 || x == 87 || y == 0) ? dark : wood;
+                if (x >= 8 && x <= 87 && y >= 14 && y <= 21)
+                    c = (y == 14 || y == 21) ? dark : wood;
+                if (y >= 34 && y <= 51)
+                {
+                    if (x == 0 || x == w - 1 || y == 34 || y == 51 || y == 41) c = dark;
+                    else c = y > 41 ? top : wood;
+                }
+                // A hammer lying on the table.
+                if (x >= 26 && x <= 48 && y >= 45 && y <= 47) c = wood;
+                if (x >= 22 && x <= 29 && y >= 42 && y <= 55) c = metal;
+                pixels[y * w + x] = c;
+            }
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0f), 64f);
+    }
+}

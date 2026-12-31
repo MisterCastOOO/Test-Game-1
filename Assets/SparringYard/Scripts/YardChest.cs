@@ -30,6 +30,15 @@ public class YardChest : MonoBehaviour
 
     string[] lootId = new string[LootSlots];
     int[] lootCount = new int[LootSlots];
+    // Remaining durability of the tool in each chest slot (-1 = full).
+    int[] lootDurability = NewDurabilities();
+
+    static int[] NewDurabilities()
+    {
+        var values = new int[LootSlots];
+        for (int i = 0; i < values.Length; i++) values[i] = -1;
+        return values;
+    }
     Image[] lootIcon = new Image[LootSlots];
     Text[] lootMark = new Text[LootSlots];
     Text[] lootCountText = new Text[LootSlots];
@@ -314,6 +323,42 @@ public class YardChest : MonoBehaviour
         return true;
     }
 
+    // These wrappers carry durability while leaving the original chest methods' signatures unchanged.
+    int incomingDurability = -1;
+
+    public int DurabilityAt(int index)
+    {
+        if (index < 0 || index >= LootSlots) return -1;
+        return lootDurability[index];
+    }
+
+    public bool PlaceDurable(int index, string id, int count, int durability, out string displacedId, out int displacedCount, out int displacedDurability)
+    {
+        displacedDurability = DurabilityAt(index);
+        int previous = incomingDurability;
+        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
+        bool placed = Place(index, id, count, out displacedId, out displacedCount);
+        incomingDurability = previous;
+        return placed;
+    }
+
+    public bool PlaceOneDurable(int index, string id, int durability)
+    {
+        int previous = incomingDurability;
+        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
+        bool placed = PlaceOne(index, id);
+        incomingDurability = previous;
+        return placed;
+    }
+
+    public void RestoreDurable(int index, string id, int count, int durability)
+    {
+        int previous = incomingDurability;
+        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
+        Restore(index, id, count);
+        incomingDurability = previous;
+    }
+
     public bool LiftOne(int index, out string id)
     {
         id = null;
@@ -349,6 +394,7 @@ public class YardChest : MonoBehaviour
         {
             lootId[index] = id;
             lootCount[index] = count;
+            lootDurability[index] = incomingDurability;
             PaintLoot();
             return true;
         }
@@ -363,6 +409,7 @@ public class YardChest : MonoBehaviour
         displacedCount = lootCount[index];
         lootId[index] = id;
         lootCount[index] = count;
+        lootDurability[index] = incomingDurability;
         PaintLoot();
         return true;
     }
@@ -375,6 +422,7 @@ public class YardChest : MonoBehaviour
         {
             lootId[index] = id;
             lootCount[index] = 1;
+            lootDurability[index] = incomingDurability;
             PaintLoot();
             return true;
         }
@@ -395,6 +443,7 @@ public class YardChest : MonoBehaviour
         {
             lootId[index] = id;
             lootCount[index] = count;
+            lootDurability[index] = incomingDurability;
             PaintLoot();
             return;
         }
@@ -404,12 +453,13 @@ public class YardChest : MonoBehaviour
             {
                 lootId[i] = id;
                 lootCount[i] = count;
+                lootDurability[i] = incomingDurability;
                 PaintLoot();
                 return;
             }
         }
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.Give(id, count);
+        if (pack != null) pack.GiveDurable(id, count, incomingDurability);
     }
 
     public void Take(int index)
@@ -418,7 +468,7 @@ public class YardChest : MonoBehaviour
         if (index < 0 || index >= LootSlots) return;
         if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give(lootId[index], lootCount[index])) return;
+        if (pack == null || !pack.GiveDurable(lootId[index], lootCount[index], lootDurability[index])) return;
         lootId[index] = null;
         lootCount[index] = 0;
         PaintLoot();
@@ -429,13 +479,14 @@ public class YardChest : MonoBehaviour
         for (int i = 0; i < LootSlots; i++)
         {
             bool filled = !string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0;
+            if (!filled && lootIcon[i] != null) YardDurability.PaintBar(lootIcon[i].transform.parent, null, -1);
             if (lootIcon[i] != null)
             {
                 lootIcon[i].gameObject.SetActive(filled);
                 if (filled)
                 {
                     YardPack pack = Object.FindObjectOfType<YardPack>();
-                    if (pack == null || !pack.PaintItem(lootId[i], lootIcon[i], lootMark[i]))
+                    if (pack == null || !pack.PaintItemDurable(lootId[i], lootIcon[i], lootMark[i], lootDurability[i]))
                     {
                         lootIcon[i].sprite = null;
                         lootIcon[i].color = Color.white;
@@ -501,7 +552,7 @@ public class ChestSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandle
         int count;
         if (!chest.Peek(index, out id, out count)) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ShowName(pack.ItemName(id), (RectTransform)transform);
+        if (pack != null) pack.ShowItemDurable(id, chest.DurabilityAt(index), (RectTransform)transform);
     }
 
     public void OnPointerExit(PointerEventData eventData)

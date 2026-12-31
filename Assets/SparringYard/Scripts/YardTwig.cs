@@ -14,13 +14,15 @@ public class YardTwig : MonoBehaviour
     float retry;
     bool flying;
     string itemId = "twig";
+    // Kept if a used tool is dropped on the ground.
+    public int durability = -1;
 
     public static void Spawn(Vector2 origin, Vector2 dir)
     {
         Spawn(origin, dir, "twig", "Items/Twig", 0.55f);
     }
 
-    public static void Spawn(Vector2 origin, Vector2 dir, string id, string spritePath, float lengthTiles)
+    public static void Spawn(Vector2 origin, Vector2 dir, string id, string spritePath, float lengthTiles, int durability = -1)
     {
         Sprite sprite = Resources.Load<Sprite>(spritePath);
         if (sprite == null) sprite = Fallback();
@@ -36,6 +38,7 @@ public class YardTwig : MonoBehaviour
         }
         var twig = go.AddComponent<YardTwig>();
         twig.itemId = id;
+        twig.durability = durability;
         twig.Begin(origin, dir, tile, sr);
     }
 
@@ -98,7 +101,7 @@ public class YardTwig : MonoBehaviour
             if (Vector2.Distance(ground, target) <= tile * 0.18f)
             {
                 YardPack pack = Object.FindObjectOfType<YardPack>();
-                if (pack != null && pack.Give(itemId, 1))
+                if (pack != null && (YardDurability.IsTool(itemId) ? pack.GiveDurable(itemId, 1, durability) : pack.Give(itemId, 1)))
                 {
                     Destroy(gameObject);
                     return;

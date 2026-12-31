@@ -35,6 +35,24 @@ public class YardCamp : MonoBehaviour
     int outN;
     string fuelId;
     int fuelN;
+    // Durability of tools temporarily stored in the campfire's slots.
+    int inDurability = -1;
+    int outDurability = -1;
+    int fuelDurability = -1;
+
+    int CampDurability(string which)
+    {
+        if (which == "out") return outDurability;
+        if (which == "fuel") return fuelDurability;
+        return inDurability;
+    }
+
+    void SetCampDurability(string which, int value)
+    {
+        if (which == "out") outDurability = value;
+        else if (which == "fuel") fuelDurability = value;
+        else inDurability = value;
+    }
     bool menu;
     GameObject ui;
     Text fuelRead;
@@ -417,6 +435,12 @@ public class YardCamp : MonoBehaviour
         slot.count = count;
     }
 
+    static void TakeIntoHand(YardPack pack, string id, int count, int durability)
+    {
+        if (YardDurability.IsTool(id)) pack.SetHeldDurable(id, count, durability);
+        else pack.SetHeld(id, count);
+    }
+
     public void ClickSlot(string which)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
@@ -424,27 +448,31 @@ public class YardCamp : MonoBehaviour
         string id;
         int count;
         Read(which, out id, out count);
+        int storedDurability = CampDurability(which);
         if (!pack.Holding)
         {
             if (count <= 0) return;
-            pack.SetHeld(id, count);
+            TakeIntoHand(pack, id, count, storedDurability);
             Write(which, null, 0);
         }
         else
         {
             string held = pack.HeldId;
-            if (count <= 0 || id == held)
+            int heldDurability = pack.HeldDurability;
+            if (count <= 0 || (id == held && !YardDurability.IsTool(id)))
             {
                 int next = count + pack.HeldCount;
                 if (count > 0 && id != held) return;
                 Write(which, held, next);
+                SetCampDurability(which, YardDurability.IsTool(held) ? heldDurability : -1);
                 pack.ClearHeld();
             }
             else
             {
                 int heldN = pack.HeldCount;
-                pack.SetHeld(id, count);
+                TakeIntoHand(pack, id, count, storedDurability);
                 Write(which, held, heldN);
+                SetCampDurability(which, YardDurability.IsTool(held) ? heldDurability : -1);
             }
         }
         PaintSlots();
@@ -477,9 +505,9 @@ public class YardCamp : MonoBehaviour
         if (stage != Stage.Fresh) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack == null || !pack.Give("camp", 1)) return;
-        Spill(pack, inId, inN);
-        Spill(pack, outId, outN);
-        Spill(pack, fuelId, fuelN);
+        Spill(pack, inId, inN, inDurability);
+        Spill(pack, outId, outN, outDurability);
+        Spill(pack, fuelId, fuelN, fuelDurability);
         inId = outId = fuelId = null;
         inN = outN = fuelN = 0;
         Close();
@@ -487,9 +515,20 @@ public class YardCamp : MonoBehaviour
         Destroy(gameObject);
     }
 
-    void Spill(YardPack pack, string id, int count)
+    void Spill(YardPack pack, string id, int count, int durability = -1)
     {
         if (count <= 0 || string.IsNullOrEmpty(id)) return;
+        if (YardDurability.IsTool(id))
+        {
+            if (pack.GiveDurable(id, count, durability)) return;
+            string pathToIcon = "Items/Axe";
+            if (id == "pick") pathToIcon = "Items/Pickaxe";
+            else if (id == "crudeAxe") pathToIcon = "Items/CrudeAxe";
+            else if (id == "crudePick") pathToIcon = "Items/CrudePickaxe";
+            for (int i = 0; i < count; i++)
+                YardTwig.Spawn(transform.position, Vector2.up, id, pathToIcon, YardTuning.Current.durability.droppedToolLengthTiles, durability);
+            return;
+        }
         if (pack.Give(id, count)) return;
         string path = "Items/Stone";
         float size = 0.4f;

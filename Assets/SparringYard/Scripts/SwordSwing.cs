@@ -51,16 +51,19 @@ public class SwordSwing : MonoBehaviour
             var bone = hit.GetComponent<SkeletonEnemy>();
             if (bone != null) bone.Hit(damage);
         }
-        ChopTree(aim);
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        string used = pack != null ? pack.SelectedItemId() : null;
+        bool chopped = ChopTree(aim);
         HitBush(aim);
-        HitBoulder(aim);
+        bool mined = HitBoulder(aim);
+        if (pack != null && (chopped || mined)) pack.WearSelectedTool(used);
     }
 
-    void ChopTree(Vector2 aim)
+    bool ChopTree(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
         // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
-        if (pack == null || pack.SelectedItemId() != "axe") return;
+        if (pack == null || pack.SelectedItemId() != "axe") return false;
         YardTree best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -93,7 +96,7 @@ public class SwordSwing : MonoBehaviour
             bestD = d;
             best = tree;
         }
-        if (best != null) best.Chop();
+        return best != null && best.Chop();
     }
 
     void HitBush(Vector2 aim)
@@ -116,10 +119,10 @@ public class SwordSwing : MonoBehaviour
         if (best != null) best.Hit();
     }
 
-    void HitBoulder(Vector2 aim)
+    bool HitBoulder(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.SelectedItemId() != "pick") return;
+        if (pack == null || pack.SelectedItemId() != "pick") return false;
         YardBoulder best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -135,6 +138,6 @@ public class SwordSwing : MonoBehaviour
             bestD = d;
             best = rock;
         }
-        if (best != null) best.Hit();
+        return best != null && best.Hit();
     }
 }

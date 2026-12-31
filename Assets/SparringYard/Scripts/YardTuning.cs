@@ -223,6 +223,82 @@ public class YardTuning : ScriptableObject
         public float nightEndHour = 5f;
     }
 
+    [System.Serializable]
+    public class DurabilityGroup
+    {
+        [Tooltip("Successful hits a full axe from the starting chest lasts before breaking.")]
+        public int axeDurability = 300;
+
+        [Tooltip("Successful hits a full pickaxe from the starting chest lasts before breaking.")]
+        public int pickaxeDurability = 300;
+
+        [Tooltip("Successful hits a full crude axe lasts before breaking.")]
+        public int crudeAxeDurability = 200;
+
+        [Tooltip("Successful hits a full crude pickaxe lasts before breaking.")]
+        public int crudePickaxeDurability = 200;
+
+        [Tooltip("Durability removed by one successful hit on a tree, fallen log, or boulder.")]
+        public int wearPerHit = 1;
+
+        [Tooltip("Show a small wear bar when remaining durability is at or below this fraction (0.25 = 25%).")]
+        public float wearIndicatorFraction = 0.25f;
+
+        [Tooltip("Stone used to fully repair one worn tool at a workbench.")]
+        public int repairStones = 1;
+
+        [Tooltip("Thatch used to fully repair one worn tool at a workbench.")]
+        public int repairThatch = 1;
+
+        [Tooltip("Where the temporary workbench sits, in tiles from the player's starting spot. X is right, Y is up.")]
+        public Vector2 workbenchOffsetTiles = new Vector2(0.8f, -2.8f);
+
+        [Tooltip("How close the player's feet must be to a workbench, in tiles, to repair tools.")]
+        public float workbenchRangeTiles = 4.0f;
+
+[Tooltip("Width in UI pixels of the hover text that shows a tool name and durability.")]
+        public float tooltipWidth = 260f;
+
+        [Tooltip("Height in UI pixels of the hover text that shows a tool name and durability.")]
+        public float tooltipHeight = 48f;
+
+        [Tooltip("Real seconds the broken-tool message stays on screen.")]
+        public float messageSeconds = 3.0f;
+
+        [Tooltip("Font size of the broken-tool message.")]
+        public int messageFontSize = 28;
+
+        [Tooltip("Height of the broken-tool message on screen, from 0 (bottom) to 1 (top).")]
+        public float messageHeight = 0.25f;
+
+        [Tooltip("Space on each side of the wear bar, as a fraction of the slot width.")]
+        public float barInsetFraction = 0.1f;
+
+        [Tooltip("Distance in UI pixels between the bottom of the slot and the wear bar.")]
+        public float barBottomOffset = 3.0f;
+
+        [Tooltip("Height of the wear bar in UI pixels.")]
+        public float barHeight = 5.0f;
+
+        [Tooltip("Maximum crafting or repair entries shown in one row before the list starts another row.")]
+        public int craftEntriesPerRow = 7;
+
+        [Tooltip("Font size of repair entry names in the crafting list.")]
+        public int repairTitleFontSize = 15;
+
+        [Tooltip("Font size of the Workbench label in the world.")]
+        public int workbenchLabelFontSize = 32;
+
+[Tooltip("Gap between the top of the workbench and its label, in tiles.")]
+        public float workbenchLabelGap = 0.1f;
+
+        [Tooltip("Character size of the Workbench label in the world.")]
+        public float workbenchLabelSize = 0.12f;
+
+        [Tooltip("Length in tiles of a tool dropped on the ground from a campfire slot.")]
+        public float droppedToolLengthTiles = 0.65f;
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -231,6 +307,7 @@ public class YardTuning : ScriptableObject
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public DurabilityGroup durability = new DurabilityGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

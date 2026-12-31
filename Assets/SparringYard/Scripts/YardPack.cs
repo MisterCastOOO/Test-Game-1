@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class YardPack : MonoBehaviour
+public partial class YardPack : MonoBehaviour
 {
     const int BagCount = 20;
     const int HotCount = 5;
@@ -29,6 +29,8 @@ public class YardPack : MonoBehaviour
     {
         public string id;
         public int count;
+        // Remaining hits of this individual tool. -1 means full. Separate from water skin fill.
+        public int durability = -1;
     }
 
     class SlotView
@@ -91,7 +93,7 @@ public class YardPack : MonoBehaviour
             Refresh();
             return;
         }
-        if (!MoveToTop(slot.id, slot.count, area, index)) return;
+        if (!MoveToTopDurable(slot.id, slot.count, area, index, slot.durability)) return;
         Set(area, index, null);
         Refresh();
     }
@@ -104,8 +106,9 @@ public class YardPack : MonoBehaviour
         int count;
         if (chest == null || !chest.Peek(index, out id, out count)) return;
         if (!CanMoveToTop(id, count, null, -1)) return;
+        int durability = chest.DurabilityAt(index);
         if (!chest.Lift(index, out id, out count)) return;
-        if (!MoveToTop(id, count, null, -1)) chest.Restore(index, id, count);
+        if (!MoveToTopDurable(id, count, null, -1, durability)) chest.RestoreDurable(index, id, count, durability);
         Refresh();
     }
 
@@ -160,8 +163,9 @@ public class YardPack : MonoBehaviour
         YardChest chest = Object.FindObjectOfType<YardChest>();
         string id;
         int count;
+        int durability = chest != null ? chest.DurabilityAt(index) : -1;
         if (chest == null || !chest.Lift(index, out id, out count)) return;
-        hand = new Stack { id = id, count = count };
+        hand = new Stack { id = id, count = count, durability = durability };
         fromChest = true;
         chestIndex = index;
         dragging = true;
@@ -193,7 +197,7 @@ public class YardPack : MonoBehaviour
         if (hand != null && hand.id != slot.id) return;
         if (hand == null)
         {
-            hand = new Stack { id = slot.id, count = 0 };
+            hand = new Stack { id = slot.id, count = 0, durability = slot.durability };
             originArea = area;
             originIndex = index;
             fromChest = false;
@@ -207,15 +211,16 @@ public class YardPack : MonoBehaviour
     void TakeOneChest(YardChest chest, int index)
     {
         string id;
+        int durability = chest.DurabilityAt(index);
         if (!chest.LiftOne(index, out id)) return;
         if (hand != null && hand.id != id)
         {
-            chest.Restore(index, id, 1);
+            chest.RestoreDurable(index, id, 1, durability);
             return;
         }
         if (hand == null)
         {
-            hand = new Stack { id = id, count = 0 };
+            hand = new Stack { id = id, count = 0, durability = durability };
             fromChest = true;
             chestIndex = index;
             dragging = true;
@@ -232,7 +237,7 @@ public class YardPack : MonoBehaviour
 
     void PlaceOneChest(YardChest chest, int index)
     {
-        if (hand == null || !chest.PlaceOne(index, hand.id)) return;
+        if (hand == null || !chest.PlaceOneDurable(index, hand.id, hand.durability)) return;
         hand.count--;
         if (hand.count <= 0) ClearHand();
     }
@@ -603,6 +608,8 @@ public class YardPack : MonoBehaviour
         Vector2 local;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out local);
         tip.text = itemName;
+        // Tool tooltips have a second line showing the remaining durability.
+        tip.rectTransform.sizeDelta = itemName.Contains("\n") ? new Vector2(YardTuning.Current.durability.tooltipWidth, YardTuning.Current.durability.tooltipHeight) : new Vector2(220f, 24f);
         tip.rectTransform.anchoredPosition = local + new Vector2(slot.rect.width * 0.5f + 8f, 0f);
         tip.gameObject.SetActive(true);
     }
@@ -627,7 +634,8 @@ public class YardPack : MonoBehaviour
             return;
         }
         Stack held = Get(area, index);
-        ShowName(held == null ? null : ItemName(held.id), slot);
+        if (held == null) ShowName(null, slot);
+        else ShowItemDurable(held.id, held.durability, slot);
     }
 
     void CancelDrag()
@@ -641,7 +649,7 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null)
         {
-            Set(area, index, new Stack { id = hand.id, count = 1 });
+            Set(area, index, new Stack { id = hand.id, count = 1, durability = hand.durability });
             return true;
         }
         if (slot.id == hand.id && defs[hand.id].stack)
@@ -682,7 +690,7 @@ public class YardPack : MonoBehaviour
         if (fromChest)
         {
             YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null) chest.Restore(chestIndex, displaced.id, displaced.count);
+            if (chest != null) chest.RestoreDurable(chestIndex, displaced.id, displaced.count, displaced.durability);
         }
         else Set(originArea, originIndex, displaced);
         ClearHand();
@@ -692,15 +700,16 @@ public class YardPack : MonoBehaviour
     {
         string displacedId;
         int displacedCount;
-        if (chest == null || hand == null || !chest.Place(index, hand.id, hand.count, out displacedId, out displacedCount))
+        int displacedDurability = -1;
+        if (chest == null || hand == null || !chest.PlaceDurable(index, hand.id, hand.count, hand.durability, out displacedId, out displacedCount, out displacedDurability))
         {
             ReturnHeld();
             return;
         }
         if (!string.IsNullOrEmpty(displacedId))
         {
-            if (fromChest) chest.Restore(chestIndex, displacedId, displacedCount);
-            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount });
+            if (fromChest) chest.RestoreDurable(chestIndex, displacedId, displacedCount, displacedDurability);
+            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount, durability = displacedDurability });
         }
         ClearHand();
     }
@@ -716,20 +725,20 @@ public class YardPack : MonoBehaviour
         if (fromChest)
         {
             YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null) chest.Restore(chestIndex, hand.id, hand.count);
-            else Give(hand.id, hand.count);
+            if (chest != null) chest.RestoreDurable(chestIndex, hand.id, hand.count, hand.durability);
+            else GiveDurable(hand.id, hand.count, hand.durability);
         }
         else
         {
             if (originIndex < 0)
             {
-                if (Give(hand.id, hand.count)) ClearHand();
+                if (GiveDurable(hand.id, hand.count, hand.durability)) ClearHand();
                 return;
             }
             Stack occupied = Get(originArea, originIndex);
             if (occupied == null) Set(originArea, originIndex, hand);
             else if (occupied.id == hand.id && defs[hand.id].stack) occupied.count += hand.count;
-            else Give(hand.id, hand.count);
+            else GiveDurable(hand.id, hand.count, hand.durability);
         }
         ClearHand();
     }
@@ -754,7 +763,7 @@ public class YardPack : MonoBehaviour
             else bag[bagIndex].count += count;
             return true;
         }
-        Stack made = new Stack { id = id, count = count };
+        Stack made = new Stack { id = id, count = count, durability = movingDurability };
         if (hotIndex >= 0) hot[hotIndex] = made;
         else bag[bagIndex] = made;
         return true;
@@ -921,7 +930,7 @@ public class YardPack : MonoBehaviour
         {
             if (bag[i] == null)
             {
-                bag[i] = new Stack { id = id, count = count };
+                bag[i] = new Stack { id = id, count = count, durability = givingDurability };
                 Refresh();
                 return true;
             }
@@ -980,11 +989,12 @@ public class YardPack : MonoBehaviour
         foreach (var view in views)
             Paint(view, Get(view.area, view.index));
         HighlightHotbar();
+        if (handRt != null) YardDurability.PaintBar(handRt, hand != null ? hand.id : null, hand != null ? hand.durability : -1);
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
         ApplyIcon(handIcon, handMark, def);
         handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
-        handName.text = def.name;
+        handName.text = YardDurability.Describe(hand.id, def.name, hand.durability);
         if (handCount != null)
         {
             handCount.text = hand.count.ToString();
@@ -1033,6 +1043,7 @@ public class YardPack : MonoBehaviour
     void Paint(SlotView view, Stack stack)
     {
         bool filled = stack != null && defs.ContainsKey(stack.id);
+        YardDurability.PaintBar(view.frame.transform, filled ? stack.id : null, filled ? stack.durability : -1);
         view.icon.gameObject.SetActive(filled);
         view.count.gameObject.SetActive(filled && stack.count > 1);
         if (!filled) return;

@@ -34,26 +34,27 @@ public class YardTree : MonoBehaviour
             fall[i] = Resources.Load<Sprite>("World/PineFall/f" + i);
     }
 
-    public void Chop()
+    // Returns true only when the chop actually damaged the tree or fallen log.
+    public bool Chop()
     {
         if (down)
         {
-            if (logsLeft <= 0) return;
+            if (logsLeft <= 0) return false;
             logsLeft--;
             flash = 0.12f;
             if (shake != null) shake.Kick();
-            if (logsLeft > 0) return;
+            if (logsLeft > 0) return true;
             DropLogs();
             Destroy(gameObject);
-            return;
+            return true;
         }
-        if (dying || left <= 0) return;
+        if (dying || left <= 0) return false;
         left--;
         flash = 0.12f;
         if (left > 0)
         {
             if (shake != null) shake.Kick();
-            return;
+            return true;
         }
         dying = true;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
@@ -63,6 +64,7 @@ public class YardTree : MonoBehaviour
         frame = 0;
         frameT = 0f;
         if (fall[0] != null && body != null) body.sprite = fall[0];
+        return true;
     }
 
     public Bounds FallenBody()
