@@ -21,6 +21,7 @@ public class YardChest : MonoBehaviour
     int closeFrom;
 
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
+    public RectTransform PanelRoot { get { return panel != null ? panel.GetComponent<RectTransform>() : null; } }
 
     public void CloseFromKey()
     {

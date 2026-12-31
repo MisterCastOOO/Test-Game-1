@@ -4,7 +4,8 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Terraria-style list. A recipe appears under the pack only when the pack holds every ingredient.
+// Terraria-style list. Sits under the pack, or under the chest when that is open.
+[DefaultExecutionOrder(200)]
 public class YardCraft : MonoBehaviour
 {
     class Recipe
@@ -81,15 +82,21 @@ public class YardCraft : MonoBehaviour
         root.SetActive(false);
     }
 
-    void Update()
+    void LateUpdate()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool show = pack != null && pack.IsOpen && root != null;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (!show) return;
-        RectTransform panel = pack.PanelRoot;
-        if (panel != null)
-            rootRt.anchoredPosition = panel.anchoredPosition + new Vector2(0f, -panel.sizeDelta.y - 10f);
+        RectTransform under = pack.PanelRoot;
+        foreach (YardChest chest in Object.FindObjectsOfType<YardChest>())
+        {
+            if (!chest.IsOpen || chest.PanelRoot == null) continue;
+            under = chest.PanelRoot;
+            break;
+        }
+        if (under != null)
+            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(0f, -under.sizeDelta.y - 10f);
         string sig = Signature(pack);
         if (sig != shown) Rebuild(pack);
     }
