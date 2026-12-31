@@ -160,9 +160,9 @@ public class YardDeath : MonoBehaviour
         var counts = new List<int>();
         pack.TakeDeathDrop(YardTuning.Current.death.packDropShare, ids, counts);
         if (ids.Count == 0) return;
-        Vector3 at = player.transform.position;
-        at.z = 0f;
-        YardDeathBag.Spawn(at, ids, counts);
+        // The bag sprite has its pivot at the bottom, so put it on the ground at the player's feet.
+        Vector2 feet = player.Feet();
+        YardDeathBag.Spawn(new Vector3(feet.x, feet.y, 0f), ids, counts);
     }
 
     void Respawn()
@@ -370,7 +370,8 @@ public class YardDeathBag : MonoBehaviour, IYardStore
     bool Near(float range)
     {
         if (player == null) return false;
-        return Vector2.Distance(transform.position, player.transform.position) <= range;
+        // Ground distance from the player's feet to the bag.
+        return Vector2.Distance(transform.position, player.Feet()) <= range;
     }
 
     static YardDeathBag Nearest()
@@ -381,7 +382,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         float bestD = float.MaxValue;
         foreach (YardDeathBag bag in Object.FindObjectsOfType<YardDeathBag>())
         {
-            float d = Vector2.Distance(bag.transform.position, p.transform.position);
+            float d = Vector2.Distance(bag.transform.position, p.Feet());
             if (d < bestD)
             {
                 bestD = d;
@@ -394,7 +395,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
     bool CloserOtherNear()
     {
         if (player == null) return false;
-        float mine = Vector2.Distance(transform.position, player.transform.position);
+        float mine = Vector2.Distance(transform.position, player.Feet());
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null && Vector2.Distance(chest.transform.position, player.transform.position) <= tile * 1.25f
             && Vector2.Distance(chest.transform.position, player.transform.position) <= mine) return true;
