@@ -41,7 +41,7 @@ public class YardScatter : MonoBehaviour
         Sprite boulder = Resources.Load<Sprite>("World/Boulder");
         if (boulder == null) boulder = Block(new Color(0.55f, 0.56f, 0.58f, 1f), 40, 28);
 
-        Fill(origin, tile, map, rng, taken, "Tree", tree, tile * 6.3f, "tree", 3.4f, 0.85f, 1.15f, 1f);
+        Fill(origin, tile, map, rng, taken, "Tree", tree, tile * 6.3f, "tree", 3.4f, 0.85f, 1.15f, 0.25f);
         Fill(origin, tile, map, rng, taken, "Boulder", boulder, tile * 0.95f, "boulder", 5.4f, 1.05f, 0.85f, 1f);
         Fill(origin, tile, map, rng, taken, "Bush", bush, tile * 1.05f, "bush", 3.8f, 0.9f, 0.7f, 0.8f);
         Fill(origin, tile, map, rng, taken, "Stone", stone, tile * 0.42f, "stone", 3.1f, 0.8f, 0.45f, 0.72f);
