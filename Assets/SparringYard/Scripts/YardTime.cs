@@ -39,6 +39,7 @@ public class YardTime : MonoBehaviour
     static void Boot()
     {
         if (UnityEngine.Object.FindObjectOfType<YardTime>() != null) return;
+        if (YardSave.InMenu()) return;
         var go = new GameObject("YardTime");
         go.AddComponent<YardTime>();
     }
@@ -47,6 +48,7 @@ public class YardTime : MonoBehaviour
     {
         Current = this;
         GameMinutes = 6f * 60f;
+        YardSave.ApplyVolume();
     }
 
     void Start()

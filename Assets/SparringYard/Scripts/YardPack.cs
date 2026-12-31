@@ -289,6 +289,7 @@ public class YardPack : MonoBehaviour
     static void Boot()
     {
         if (Object.FindObjectOfType<YardPack>() != null) return;
+        if (YardSave.InMenu()) return;
         var go = new GameObject("YardPack");
         go.AddComponent<YardPack>();
     }

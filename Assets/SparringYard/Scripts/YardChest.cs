@@ -39,6 +39,7 @@ public class YardChest : MonoBehaviour
     static void Spawn()
     {
         if (Object.FindObjectOfType<YardChest>() != null) return;
+        if (YardSave.InMenu()) return;
         var go = new GameObject("Chest");
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sortingOrder = 5;

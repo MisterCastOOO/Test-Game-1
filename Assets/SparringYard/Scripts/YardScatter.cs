@@ -9,6 +9,7 @@ public class YardScatter : MonoBehaviour
     static void Spawn()
     {
         if (UnityEngine.Object.FindObjectOfType<YardScatter>() != null) return;
+        if (YardSave.InMenu()) return;
         var go = new GameObject("YardScatter");
         go.AddComponent<YardScatter>();
     }

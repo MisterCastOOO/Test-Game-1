@@ -22,6 +22,7 @@ public class YardHud : MonoBehaviour
     static void Boot()
     {
         if (Object.FindObjectOfType<YardHud>() != null) return;
+        if (YardSave.InMenu()) return;
         var go = new GameObject("YardHud");
         go.AddComponent<YardHud>();
     }
