@@ -60,29 +60,19 @@ public static class YardEnter
         float visual = play * tile + skirt * 2f;
         YardMap.Set(new Vector2(-play * 0.5f * tile, -play * 0.5f * tile), new Vector2(play * 0.5f * tile, play * 0.5f * tile));
 
-        const int n = 64;
-        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
-        tex.filterMode = FilterMode.Point;
-        tex.wrapMode = TextureWrapMode.Repeat;
-        var pixels = new Color[n * n];
-        Color grass = new Color(0.36f, 0.49f, 0.26f, 1f);
-        Color dark = new Color(0.27f, 0.39f, 0.19f, 1f);
-        Color light = new Color(0.48f, 0.58f, 0.32f, 1f);
-        for (int y = 0; y < n; y++)
+        Color grass = new Color(67f / 255f, 140f / 255f, 14f / 255f, 1f);
+        Sprite sprite = Resources.Load<Sprite>("World/Grass");
+        if (sprite == null)
         {
-            for (int x = 0; x < n; x++)
-            {
-                int h = (x * 47 + y * 17) & 255;
-                Color c = grass;
-                if (h < 28) c = dark;
-                else if (h > 230) c = light;
-                if (x == 0 || y == 0) c = Color.Lerp(c, dark, 0.45f);
-                pixels[y * n + x] = c;
-            }
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Repeat;
+            var pixels = new Color[16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = grass;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            sprite = Sprite.Create(tex, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f, 0, SpriteMeshType.FullRect);
         }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f), 64f, 0, SpriteMeshType.FullRect);
         sprite.name = "ground";
 
         var go = new GameObject("Yard");
