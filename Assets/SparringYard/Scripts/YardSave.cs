@@ -343,10 +343,10 @@ public class YardSaveRunner : MonoBehaviour
 
     void SaveNow()
     {
-        if (YardSave.SaveCurrent())
-        {
-            autosaveTimer = 0f;
-            lastSaveRealtime = Time.unscaledTime;
-        }
+        // Reset the timers whether or not the save succeeded, so a failed save
+        // waits for the next interval instead of retrying every frame.
+        autosaveTimer = 0f;
+        lastSaveRealtime = Time.unscaledTime;
+        YardSave.SaveCurrent();
     }
 }
