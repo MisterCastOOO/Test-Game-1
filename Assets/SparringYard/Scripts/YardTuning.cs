@@ -257,6 +257,15 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class SeedMenuGroup
+    {
+        [Tooltip("Maximum number of characters in the New Game seed box.")]
+        public int maxSeedLength = 40;
+        [Tooltip("Key that opens and closes the pause menu, which shows the world seed.")]
+        public KeyCode pauseKey = KeyCode.Escape;
+    }
+
+    [System.Serializable]
     public class SaveGroup
     {
         // Real-time seconds between automatic saves while playing. Set to 0 to turn off timed autosaves.
@@ -922,6 +931,8 @@ public class YardTuning : ScriptableObject
     public StaminaGroup stamina = new StaminaGroup();
 
     public DefenseGroup defense = new DefenseGroup();
+
+    public SeedMenuGroup seedMenu = new SeedMenuGroup();
 
     static YardTuning current;
 

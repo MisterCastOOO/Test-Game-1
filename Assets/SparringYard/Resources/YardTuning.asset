@@ -267,3 +267,6 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  seedMenu:
+    maxSeedLength: 40
+    pauseKey: 27

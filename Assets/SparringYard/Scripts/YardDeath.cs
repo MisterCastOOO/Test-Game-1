@@ -101,6 +101,7 @@ public class YardDeath : MonoBehaviour
 
     void Update()
     {
+        if (YardPauseMenu.IsOpen) return;
         if (player == null)
         {
             player = Object.FindObjectOfType<TopDownWalker>();
@@ -371,7 +372,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         if (prompt != null) prompt.gameObject.SetActive(!open && near && this == Nearest());
 
         if (YardDeath.InDeath) return;
-        if (!Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || claimedFrame == Time.frameCount) return;
+        if (YardPauseMenu.BlocksInput || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || claimedFrame == Time.frameCount) return;
         if (open)
         {
             Close();

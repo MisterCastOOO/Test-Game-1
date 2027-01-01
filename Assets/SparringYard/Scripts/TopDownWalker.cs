@@ -368,6 +368,7 @@ public class TopDownWalker : MonoBehaviour
 
     void Update()
     {
+        if (YardPauseMenu.BlocksInput) return;
         DrainNeeds();
         EnsureDefense().Refresh();
 
