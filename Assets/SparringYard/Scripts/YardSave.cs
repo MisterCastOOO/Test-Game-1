@@ -484,6 +484,8 @@ public static class YardSave
 
         // v4 Stoneshard-style grid inventory and equipment slots.
         public bool hasGridPack;
+        // True when the hotbar is stored as row 0 of gridBag.
+        public bool unifiedHotbar;
         public List<GridItemData> gridBag = new List<GridItemData>();
         public List<EquipSlotData> equip = new List<EquipSlotData>();
         public bool heldRotated;
@@ -902,6 +904,12 @@ public static class YardSave
         YardSneak.Restore(slot.sneaking);
 
         YardLootBody.RestoreAll(slot.bodies);
+
+        if (slot.hasPack)
+        {
+            YardPack overflowPack = UnityEngine.Object.FindObjectOfType<YardPack>();
+            if (overflowPack != null) overflowPack.SpawnLoadedOverflow();
+        }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;

@@ -139,7 +139,7 @@ public class YardMainMenu : MonoBehaviour
             "Run           hold Shift\n" +
             "Attack        left click, Space, or J\n" +
             "Block         hold right click with a weapon or shield (Ctrl over objects)\n" +
-            "Hotbar        1 2 3 4 5, press again to eat or drink\n" +
+            "Hotbar        1 2 3 4 5 6, press again to eat or drink\n" +
             "Pack          Tab\n" +
             "Skills        K\n" +
             "Pick up       E, also opens and closes a chest\n" +

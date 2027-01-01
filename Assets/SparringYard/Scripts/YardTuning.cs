@@ -1236,10 +1236,10 @@ public class PickingGroup
         public int cellGutter = 2;
 
         [Tooltip("Columns in the player's pack grid.")]
-        public int packCols = 10;
+        public int packCols = 6;
 
         [Tooltip("Rows in the player's pack grid.")]
-        public int packRows = 8;
+        public int packRows = 6;
 
         [Tooltip("Columns in a chest grid.")]
         public int chestCols = 10;

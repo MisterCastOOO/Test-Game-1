@@ -108,9 +108,6 @@ public partial class YardPack
         if (packGrid != null)
             foreach (YardGridItem it in packGrid.Items)
                 if (it != null) it.durability = YardSpoilage.AgeOf(it.id, it.durability, minutes);
-        if (hot != null)
-            foreach (Stack s in hot)
-                if (s != null) s.durability = YardSpoilage.AgeOf(s.id, s.durability, minutes);
         if (hand != null) hand.durability = YardSpoilage.AgeOf(hand.id, hand.durability, minutes);
     }
 }

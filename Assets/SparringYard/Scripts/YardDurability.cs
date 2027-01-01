@@ -211,8 +211,12 @@ public partial class YardPack
     {
         EnsureGrid();
         var result = new List<YardRepairChoice>();
-        for (int i = 0; i < hot.Length; i++) AddRepair(result, hot[i], "Hotbar " + (i + 1));
-        for (int i = 0; i < packGrid.Items.Count; i++) AddRepairGrid(result, packGrid.Items[i], "Pack");
+        for (int i = 0; i < packGrid.Items.Count; i++)
+        {
+            YardGridItem item = packGrid.Items[i];
+            string location = item != null && item.y == 0 ? "Hotbar " + (item.x + 1) : "Pack";
+            AddRepairGrid(result, item, location);
+        }
         AddRepair(result, GetEquip(YardEquipSlot.MainHand), "Main Hand");
         return result;
     }

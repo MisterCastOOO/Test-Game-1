@@ -81,7 +81,7 @@ public class ParynochiaSmokeTests
     [UnityTest]
     public IEnumerator GridPlacementAndRotationWork()
     {
-        var grid = new YardGrid(10, 8);
+        var grid = new YardGrid(6, 6);
         var dagger = new YardGridItem { id = "dagger", count = 1, x = 0, y = 0 };
         Assert.IsTrue(YardItemShapes.CanRotate("dagger"), "Dagger should be rotatable");
         Assert.IsTrue(grid.Place(dagger), "Could not place dagger");
@@ -279,5 +279,109 @@ public class ParynochiaSmokeTests
         for (int i = 0; i < times.Length; i++)
             Assert.AreEqual(frames[i], YardInjuryOverlay.PulseFrame(times[i]), "Wrong injury pulse frame");
         Assert.IsTrue(Mathf.Abs(YardInjuryOverlay.ScreenScale(1920, 1080) - 4f) < 0.001f);
+    }
+
+    [UnityTest]
+    public IEnumerator BackpackSixBySixSharesTopRowWithHotbar()
+    {
+        yield return StartNewGame("424242");
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        Assert.IsNotNull(pack);
+        Assert.AreEqual(6, pack.Grid.Cols);
+        Assert.AreEqual(6, pack.Grid.Rows);
+        Assert.AreEqual(6, pack.HotbarSlotCount);
+        Assert.AreEqual(10, YardTuning.Current.gridInventory.chestCols);
+        Assert.AreEqual(7, YardTuning.Current.gridInventory.chestRows);
+        Assert.IsTrue(!pack.Grid.CanPlace(6, 0, 1, 1), "Backpack must end after six columns");
+        Assert.IsTrue(!pack.Grid.CanPlace(0, 6, 1, 1), "Backpack must end after six rows");
+
+        pack.Grid.Clear();
+        pack.Grid.Place(new YardGridItem { id = "axe", count = 1, x = 1, y = 0 });
+        pack.Grid.Place(new YardGridItem { id = "dagger", count = 1, x = 5, y = 0 });
+        pack.Refresh();
+
+        pack.Click("hot", 2);
+        Assert.IsTrue(!pack.Holding, "Only the leftmost cell of a multi-cell item is its hotbar slot");
+
+        pack.Click("hot", 1);
+        Assert.IsTrue(pack.Holding);
+        Assert.AreEqual("axe", pack.HeldId);
+        Assert.IsTrue(pack.Grid.ItemAt(1, 0) == null, "Taking from the hotbar must remove the grid item");
+        pack.ReturnHeldToOrigin();
+        Assert.IsTrue(pack.Grid.ItemAt(1, 0) != null && pack.Grid.ItemAt(1, 0).id == "axe");
+
+        pack.Click("hot", 5);
+        Assert.AreEqual("dagger", pack.HeldId);
+        pack.ReturnHeldToOrigin();
+        Assert.AreEqual(1, pack.Count("axe"));
+        Assert.AreEqual(1, pack.Count("dagger"));
+
+        Assert.IsTrue(YardSave.SaveCurrent());
+        Assert.IsTrue(YardSave.LoadIntoScene());
+        yield return null;
+        pack = Object.FindObjectOfType<YardPack>();
+        Assert.IsTrue(pack.Grid.ItemAt(1, 0) != null && pack.Grid.ItemAt(1, 0).id == "axe");
+        Assert.IsTrue(pack.Grid.ItemAt(5, 0) != null && pack.Grid.ItemAt(5, 0).id == "dagger");
+        Assert.AreEqual(1, pack.Count("axe"));
+        Assert.AreEqual(1, pack.Count("dagger"));
+    }
+
+    [UnityTest]
+    public IEnumerator OldInventoryMigratesAndDropsOverflow()
+    {
+        yield return StartNewGame("424242");
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        Assert.IsTrue(YardSave.SaveCurrent());
+        YardSave.Slot old = JsonUtility.FromJson<YardSave.Slot>(File.ReadAllText(YardSave.FilePath));
+        old.unifiedHotbar = false;
+        old.hasGridPack = true;
+        old.gridBag.Clear();
+        old.hot.Clear();
+        old.hot.Add(new YardSave.SlotItem { slot = 2, id = "axe", count = 1 });
+        old.gridBag.Add(new YardSave.GridItemData { id = "skin", count = 1, x = 9, y = 7, rotated = true, hasFill = true, fill = 1 });
+        for (int i = 0; i < 25; i++)
+            old.gridBag.Add(new YardSave.GridItemData { id = "leatherCap", count = 1, x = (i % 5) * 2, y = (i / 5) % 4 * 2 });
+        var before = new System.Collections.Generic.HashSet<YardTwig>(YardTwig.ActiveDrops);
+        File.WriteAllText(YardSave.FilePath, JsonUtility.ToJson(old, true));
+
+        Assert.IsTrue(YardSave.LoadIntoScene(), "Loading the old inventory failed");
+        yield return null;
+        pack = Object.FindObjectOfType<YardPack>();
+        player = Object.FindObjectOfType<TopDownWalker>();
+        Assert.IsTrue(pack.Grid.ItemAt(2, 0) != null && pack.Grid.ItemAt(2, 0).id == "axe", "Old hotbar items go into the top row first");
+        YardGridItem skin = null;
+        foreach (YardGridItem item in pack.Grid.Items)
+        {
+            Assert.IsTrue(pack.Grid.InBounds(item.x, item.y, item.Width, item.Height));
+            if (item.id == "skin") skin = item;
+        }
+        Assert.IsNotNull(skin);
+        Assert.AreEqual(1, skin.fill);
+
+        int dropped = 0;
+        foreach (YardTwig drop in YardTwig.ActiveDrops)
+        {
+            if (drop == null || before.Contains(drop)) continue;
+            YardSave.DropData data = drop.Capture();
+            if (data.id == "leatherCap")
+            {
+                dropped += data.count;
+                Assert.IsTrue(Vector2.Distance(new Vector2(data.x, data.y), player.Feet()) <= 3f * Mathf.Max(1f, YardFit.TileWorld()));
+            }
+        }
+        Assert.IsTrue(dropped > 0, "Overflow should be dropped on the ground");
+        Assert.AreEqual(25, pack.Count("leatherCap") + dropped, "Migration must preserve every item");
+
+        Assert.IsTrue(YardSave.SaveCurrent());
+        YardSave.Slot updated = JsonUtility.FromJson<YardSave.Slot>(File.ReadAllText(YardSave.FilePath));
+        Assert.IsTrue(updated.unifiedHotbar);
+        Assert.AreEqual(0, updated.hot.Count, "New saves should not store a separate hotbar");
+        Assert.AreEqual(25, pack.Count("leatherCap") + dropped);
+        int carried = pack.Count("leatherCap");
+        Assert.IsTrue(YardSave.LoadIntoScene());
+        yield return null;
+        pack = Object.FindObjectOfType<YardPack>();
+        Assert.AreEqual(carried, pack.Count("leatherCap"));
     }
 }

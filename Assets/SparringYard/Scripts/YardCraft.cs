@@ -323,19 +323,17 @@ public partial class YardCraft : MonoBehaviour
         if (under != null)
         {
             YardTuning.GridInventoryGroup gg = YardTuning.Current.gridInventory;
-            float contentT = gg.windowBorder + gg.contentInset + YardPack.TabBarHeight;
-            float ey = contentT + 22f;
-            Vector2 gridPx = YardGridWidget.GridPixelSize(gg.packCols, gg.packRows);
-            float cy = ey + gridPx.y + 18f;
+            float cy = YardPack.CraftTop(gg);
+            float contentL = gg.windowBorder + gg.contentInset;
             float scale = Mathf.Max(0.001f, under.localScale.x);
-            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(contentT * scale, -cy * scale);
+            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(contentL * scale, -cy * scale);
             rootRt.localScale = under.localScale;
             // Keep the crafting area inside the inventory frame and above the bottom hint.
             float bottom = under.sizeDelta.y - (YardCozyArt.UiEnabled ? Mathf.Max(gg.windowBorder, YardPack.CozyCraftBottomInset) : gg.windowBorder);
             float margin = Mathf.Max(0f, YardTuning.Current.qaFixes.windowScreenMargin);
             float screenBottom = -rootRt.anchoredPosition.y;
             craftAreaHeight = Mathf.Max(0f, Mathf.Min(bottom - cy, (Screen.height - margin - screenBottom) / scale));
-            craftAreaWidth = Mathf.Max(0f, under.sizeDelta.x - 2f * contentT);
+            craftAreaWidth = Mathf.Max(0f, under.sizeDelta.x - 2f * contentL);
         }
         string sig = Signature(pack);
         if (sig != shown) Rebuild(pack);

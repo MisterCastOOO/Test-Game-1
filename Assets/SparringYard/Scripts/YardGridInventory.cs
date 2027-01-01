@@ -600,6 +600,45 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 irt.sizeDelta = new Vector2(cellSize, cellSize);
                 cellInteriors[col, row] = inner;
                 if (frame.sprite != null) inner.enabled = false;
+
+                // Only the player's top row is the hotbar. Reuse the existing cell graphics.
+                if (row == 0 && chest == null && pack != null && grid == pack.Grid)
+                {
+                    if (frame.sprite != null)
+                    {
+                        frame.color = new Color(1f, 0.84f, 0.52f, 1f);
+                    }
+                    else
+                    {
+                        frame.color = new Color(0.83f, 0.66f, 0.30f, 1f);
+                        inner.color = new Color(0.29f, 0.25f, 0.14f, 1f);
+                    }
+                    var markGo = new GameObject("HotbarMark_" + (col + 1), typeof(RectTransform));
+                    markGo.transform.SetParent(frameGo.transform, false);
+                    Image mark = markGo.AddComponent<Image>();
+                    if (frame.sprite != null)
+                    {
+                        mark.sprite = frame.sprite;
+                        mark.type = frame.type;
+                    }
+                    mark.color = new Color(0.90f, 0.68f, 0.25f, 0.25f);
+                    mark.raycastTarget = false;
+                    RectTransform mrt = mark.rectTransform;
+                    mrt.anchorMin = Vector2.zero;
+                    mrt.anchorMax = Vector2.one;
+                    mrt.offsetMin = Vector2.zero;
+                    mrt.offsetMax = Vector2.zero;
+                    Outline outline = markGo.AddComponent<Outline>();
+                    outline.effectColor = new Color(0.88f, 0.69f, 0.30f, 0.9f);
+                    outline.effectDistance = new Vector2(1f, -1f);
+
+                    Text key = MakeLabel("HotbarKey", frameGo.transform, (col + 1).ToString(), 13, TextAnchor.UpperLeft);
+                    RectTransform krt = key.rectTransform;
+                    krt.anchorMin = Vector2.zero;
+                    krt.anchorMax = Vector2.one;
+                    krt.offsetMin = new Vector2(4f, 0f);
+                    krt.offsetMax = new Vector2(0f, -2f);
+                }
             }
         }
 
