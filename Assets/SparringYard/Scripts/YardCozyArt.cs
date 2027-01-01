@@ -29,13 +29,24 @@ public static partial class YardCozyArt
         return s;
     }
 
+    static int sessionZoom;
+
+    // Stepped pixel-perfect zoom, 3x..6x at 1080p. Remembered for the session.
     public static int Zoom
     {
         get
         {
+            if (sessionZoom >= 3 && sessionZoom <= 6) return sessionZoom;
             int z = YardTuning.Current != null ? YardTuning.Current.cozyForestZoom : 4;
             return z >= 5 ? 5 : 4;
         }
+    }
+
+    public static void StepZoom(float wheel)
+    {
+        if (Mathf.Abs(wheel) < 0.01f) return;
+        int next = Zoom + (wheel > 0f ? 1 : -1);
+        sessionZoom = Mathf.Clamp(next, 3, 6);
     }
 
     // Grass tiles. Returns null when cozy art is off or none of the cozy grass exists.
@@ -147,6 +158,19 @@ public static partial class YardCozyArt
             YardCozySway sway = go.AddComponent<YardCozySway>();
             sway.Setup(path, sprite, YardGrass.Variant(seed ^ 0x6d2b79f5, gx, gy, 8) * 0.18f);
         }
+    }
+
+    // Bounds of the visible cozy sprite when one is drawn, otherwise the original renderer's bounds.
+    public static Bounds VisibleBounds(SpriteRenderer source)
+    {
+        if (source == null) return new Bounds();
+        if (Enabled)
+        {
+            Transform t = source.transform.Find("CozyVisual");
+            SpriteRenderer v = t != null ? t.GetComponent<SpriteRenderer>() : null;
+            if (v != null && v.enabled && v.sprite != null) return v.bounds;
+        }
+        return source.bounds;
     }
 
     public static void AttachProp(GameObject go, string kind)

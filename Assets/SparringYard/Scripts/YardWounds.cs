@@ -118,7 +118,8 @@ public class YardWounds : MonoBehaviour
     {
         YardTuning.WoundsGroup w = YardTuning.Current.wounds;
         if (!aliveAfter) return;
-        if (amount < w.heavyHitDamage) return;
+        // Chaser (wolf) hits deal 8, below the heavy-hit threshold, so any damaging combat hit can wound.
+        if (amount <= 0) return;
         int forced = w.debugForceWound;
         if (forced <= 0 && Random.Range(0f, 100f) >= w.woundChancePercent) return;
 

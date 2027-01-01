@@ -35,6 +35,17 @@ public class YardStatusPanel : MonoBehaviour
     void Start()
     {
         t = YardTuning.Current.statusPanel ?? new YardTuning.StatusPanelGroup();
+        if (YardCozyArt.UiEnabled)
+        {
+            // The cozy 9-slice frame draws a ~37 px border, so keep content inside it and make bars tall enough to read.
+            t = JsonUtility.FromJson<YardTuning.StatusPanelGroup>(JsonUtility.ToJson(t, false));
+            t.padding = Mathf.Max(t.padding, 40f);
+            t.rowHeight = Mathf.Max(t.rowHeight, 32f);
+            // Main frame is 12 px tall drawn at 2x.
+            t.barHeight = 24f;
+            t.width = Mathf.Max(t.width, 230f) + 64f;
+            t.textColor = new Color(0.20f, 0.12f, 0.06f, 1f);
+        }
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
@@ -106,19 +117,26 @@ public class YardStatusPanel : MonoBehaviour
         row.letter.text = Letters[i];
         float barX = t.padding + size + t.gap;
         float barWidth = Mathf.Max(1f, t.width - barX - t.gap - t.valueWidth - t.padding);
-        Image track = Box(row.root.transform, "Track", barX, (t.rowHeight - t.barHeight) / 2f, barWidth, t.barHeight, t.trackColor);
-        Sprite cozyBg = YardInventoryArt.GetStatus("bar_bg");
-        if (cozyBg != null) { track.sprite = cozyBg; track.color = Color.white; track.type = Image.Type.Simple; }
-        row.bar = Box(track.transform, "Fill", 0f, 0f, barWidth, t.barHeight, t.normalColor);
-        Sprite cozyFill = YardInventoryArt.GetStatus("bar_fill_" + Keys[i]);
-        if (cozyFill != null) { row.bar.sprite = cozyFill; row.bar.color = Color.white; row.bar.type = Image.Type.Simple; row.hasCozyFill = true; }
-        Sprite cozyFrame = YardInventoryArt.GetStatus("bar_frame_compact_9slice") ?? YardInventoryArt.GetStatus("bar_frame_9slice");
+        float barY = (t.rowHeight - t.barHeight) / 2f;
+        Sprite cozyFrame = YardInventoryArt.GetStatus("bar_frame_9slice");
+        bool mainFrame = cozyFrame != null;
+        if (cozyFrame == null) cozyFrame = YardInventoryArt.GetStatus("bar_frame_compact_9slice");
+        // The frames have dark solid centers, so draw the frame first and the background and fill on top.
         if (cozyFrame != null)
         {
-            Image frameImg = Box(track.transform, "Frame", 0f, 0f, barWidth, t.barHeight, Color.white);
+            Image frameImg = Box(row.root.transform, "Frame", barX, barY, barWidth, t.barHeight, Color.white);
             frameImg.sprite = cozyFrame;
             frameImg.type = Image.Type.Sliced;
         }
+        // Fill area starts at 3 (main) or 2 (compact) art px, drawn at 2x.
+        float inset = cozyFrame == null ? 0f : mainFrame ? 6f : 4f;
+        Image track = Box(row.root.transform, "Track", barX + inset, barY + inset, barWidth - 2f * inset, t.barHeight - 2f * inset, t.trackColor);
+        Sprite cozyBg = YardInventoryArt.GetStatus("bar_bg");
+        if (cozyBg != null) { track.sprite = cozyBg; track.color = Color.white; track.type = Image.Type.Simple; }
+        row.bar = Box(track.transform, "Fill", 0f, 0f, barWidth - 2f * inset, t.barHeight - 2f * inset, t.normalColor);
+        Sprite cozyFill = YardInventoryArt.GetStatus("bar_fill_" + Keys[i]);
+        if (cozyFill != null) { row.bar.sprite = cozyFill; row.bar.color = Color.white; row.bar.type = Image.Type.Simple; row.hasCozyFill = true; }
+        else if (YardCozyArt.UiEnabled) { row.bar.color = t.normalColor; row.hasCozyFill = false; }
         row.value = Label(row.root.transform, "Value", t.width - t.padding - t.valueWidth, 0f,
             t.valueWidth, t.rowHeight, t.fontSize, TextAnchor.MiddleRight, t.textColor);
         LoadArt(row, Keys[i]);
@@ -312,7 +330,11 @@ public class YardStatusPanel : MonoBehaviour
         Row row = rows[i];
         float frac = max > 0f ? Mathf.Clamp01(value / max) : 0f;
         float full = Mathf.Max(1f, t.width - (t.padding + IconSize() + t.gap) - t.gap - t.valueWidth - t.padding);
-        row.bar.rectTransform.sizeDelta = new Vector2(full * frac, t.barHeight);
+        RectTransform fillParent = row.bar.rectTransform.parent as RectTransform;
+        if (YardCozyArt.UiEnabled && fillParent != null)
+            row.bar.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, fillParent.sizeDelta.x * frac), fillParent.sizeDelta.y);
+        else
+            row.bar.rectTransform.sizeDelta = new Vector2(full * frac, t.barHeight);
         row.bar.color = row.hasCozyFill ? Color.white : StateColor(state);
         PaintIcon(row, state);
         string text = Mathf.RoundToInt(value).ToString();

@@ -462,7 +462,8 @@ public partial class YardCraft : MonoBehaviour
         cost.rectTransform.anchorMin = new Vector2(0f, 1f);
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
-        cost.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        cost.color = new Color(0.96f, 0.93f, 0.82f, 1f);
+        cost.fontSize = Mathf.Max(cost.fontSize, 15);
         if (r.needsWorkbench || r.needsLitCampfire)
         {
             cost.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, CraftColumnWidth() - 180f), 24f);

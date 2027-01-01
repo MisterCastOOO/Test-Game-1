@@ -193,7 +193,8 @@ public class YardTree : MonoBehaviour
         float wpp = body.bounds.size.y > 0.001f ? body.bounds.size.y / 256f : 0.01f;
         float dir = fallLeft ? -1f : 1f;
         Vector3 p = planted;
-        p.x += dir * 124f * along * wpp;
+        // The cozy fallen log is centred on its pivot, so keep it on the trunk base.
+        if (!YardCozyArt.Enabled) p.x += dir * 124f * along * wpp;
         transform.position = p;
     }
 }

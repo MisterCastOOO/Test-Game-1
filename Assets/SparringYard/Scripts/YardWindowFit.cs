@@ -85,6 +85,13 @@ public static class YardWindowFit
                 hx = left;
                 hy = top - (hotSize + 8f) * scale;
             }
+            if (hotbarRight && hx + hotWidth * scale > sw - edge)
+            {
+                // No room on the right: keep the hotbar above the inventory instead of sliding it over the window.
+                hotbarRight = false;
+                hx = left;
+                hy = top - (hotSize + 8f) * scale;
+            }
             hx = Mathf.Clamp(hx, edge, Mathf.Max(edge, sw - edge - hotWidth * scale));
             hy = Mathf.Clamp(hy, edge, Mathf.Max(edge, sh - edge - hotSize * scale));
             pack.PlaceHotbar(true, new Vector2(hx, hy));
@@ -96,7 +103,17 @@ public static class YardWindowFit
             if (s == null) continue;
             s.anchorMin = s.anchorMax = new Vector2(0f, 1f);
             s.pivot = new Vector2(0f, 1f);
-            Set(s, new Vector2(left + (p.sizeDelta.x + q.windowGap) * scale, -top), scale);
+            float sideTop = top;
+            if (YardCozyArt.UiEnabled)
+            {
+                // Keep container windows clear of the status HUD in the top-right corner.
+                YardTuning.StatusPanelGroup sp = YardTuning.Current.statusPanel;
+                float hudW = (sp != null ? sp.width : 230f) + 64f + 24f + 8f;
+                float hudH = 40f * 2f + 30f * 9f + 24f + 8f;
+                float sideRight = left + (p.sizeDelta.x + q.windowGap) * scale + s.sizeDelta.x * scale;
+                if (sideRight > sw - hudW && sideTop < hudH) sideTop = hudH;
+            }
+            Set(s, new Vector2(left + (p.sizeDelta.x + q.windowGap) * scale, -sideTop), scale);
         }
     }
 

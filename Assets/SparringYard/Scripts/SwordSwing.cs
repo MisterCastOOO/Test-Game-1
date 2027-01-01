@@ -289,7 +289,8 @@ public class SwordSwing : MonoBehaviour
         if (bush == null) return;
         SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
         if (sr == null || sr.sprite == null) return;
-        Vector2 at = sr.bounds.center;
+        Bounds bb = YardCozyArt.VisibleBounds(sr);
+        Vector2 at = new Vector2(bb.center.x, bb.min.y + bb.size.y * 0.25f);
         Vector2 to = at - from;
         float d = to.magnitude;
         if (d > bestD || d < 0.01f) return;
@@ -336,11 +337,12 @@ public class SwordSwing : MonoBehaviour
         if (rock == null) return;
         SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
         if (sr == null || sr.sprite == null) return;
-        Vector2 at = sr.bounds.center;
+        Bounds rb = YardCozyArt.VisibleBounds(sr);
+        Vector2 at = new Vector2(rb.center.x, rb.min.y + rb.size.y * 0.25f);
         Vector2 to = at - from;
-        float d = to.magnitude;
-        if (d > bestD || d < 0.01f) return;
-        if (Vector2.Dot(to.normalized, aim) < 0.05f) return;
+        float d = Mathf.Max(0f, to.magnitude - (YardCozyArt.Enabled ? rb.extents.x * 0.5f : 0f));
+        if (d > bestD || (d < 0.01f && to.magnitude > bestD)) return;
+        if (to.magnitude > 0.01f && Vector2.Dot(to.normalized, aim) < 0.05f && d > 0.05f) return;
         bestD = d;
         best = rock;
     }

@@ -351,8 +351,8 @@ public class TopDownWalker : MonoBehaviour
             foreach (SpriteRenderer sr in dummy.GetComponentsInChildren<SpriteRenderer>())
             {
                 if (sr.sprite == null) continue;
-                dummyFoot = Mathf.Min(dummyFoot, sr.bounds.min.y);
-                if (body.sprite != null && body.bounds.Intersects(sr.bounds)) overlap = true;
+                dummyFoot = Mathf.Min(dummyFoot, YardCozyArt.VisibleBounds(sr).min.y);
+                if (body.sprite != null && body.bounds.Intersects(YardCozyArt.VisibleBounds(sr))) overlap = true;
             }
             float knightFoot = body.sprite != null ? body.bounds.min.y : transform.position.y;
             cover = overlap || knightFoot <= dummyFoot + 0.05f;
@@ -420,7 +420,10 @@ public class TopDownWalker : MonoBehaviour
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         float wheel = Input.mouseScrollDelta.y;
         if (!overUi && !YardWorldMap.BlocksInput && Mathf.Abs(wheel) > 0.01f)
-            zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
+        {
+            if (YardCozyArt.Enabled) YardCozyArt.StepZoom(wheel);
+            else zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
+        }
         bool attackPressed = !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J));
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick && !YardPack.DropBlocksWorldClick())
         {
@@ -617,12 +620,17 @@ public class TopDownWalker : MonoBehaviour
             if (cozyHelmet == null)
             {
                 var go = new GameObject("CozyHelmet");
-                go.transform.SetParent(cozyBody.transform, false);
+                // Sibling of the body, not a child, so the body's west flip never moves or hides it.
+                go.transform.SetParent(body.transform, false);
                 cozyHelmet = go.AddComponent<SpriteRenderer>();
             }
-            cozyHelmet.enabled = true;
+            if (carryPack == null) carryPack = Object.FindObjectOfType<YardPack>();
+            bool wearingHelmet = carryPack != null && !string.IsNullOrEmpty(carryPack.EquippedId(YardEquipSlot.Head));
+            cozyHelmet.enabled = wearingHelmet;
             cozyHelmet.sprite = helmet;
             cozyHelmet.flipX = flip;
+            cozyHelmet.transform.localPosition = cozyBody.transform.localPosition;
+            cozyHelmet.transform.localScale = cozyBody.transform.localScale;
             cozyHelmet.color = body.color;
             cozyHelmet.sortingLayerID = cozyBody.sortingLayerID;
             cozyHelmet.sortingOrder = cozyBody.sortingOrder + 1;
@@ -681,7 +689,7 @@ public class TopDownWalker : MonoBehaviour
                         at = PushRect(at, tree.FallenBody(), span * 0.04f);
                         continue;
                     }
-                    Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                    Vector2 trunk = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
                     at = PushCircle(at, trunk, span * 0.72f);
                 }
                 for (int i = 0; i < chunk.bushes.Count; i++)
@@ -690,8 +698,8 @@ public class TopDownWalker : MonoBehaviour
                     if (bush == null) continue;
                     SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
                     if (sr == null || sr.sprite == null) continue;
-                    Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-                    at = PushCircle(at, stump, span * 0.32f);
+                    Vector2 stump = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
+                    at = PushCircle(at, stump, YardCozyArt.Enabled ? Mathf.Max(span * 0.32f, YardCozyArt.VisibleBounds(sr).extents.x * 0.85f) : span * 0.32f);
                 }
                 for (int i = 0; i < chunk.boulders.Count; i++)
                 {
@@ -699,8 +707,8 @@ public class TopDownWalker : MonoBehaviour
                     if (rock == null) continue;
                     SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
                     if (sr == null || sr.sprite == null) continue;
-                    Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-                    at = PushCircle(at, foot, span * 0.42f);
+                    Vector2 foot = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
+                    at = PushCircle(at, foot, YardCozyArt.Enabled ? Mathf.Max(span * 0.42f, YardCozyArt.VisibleBounds(sr).extents.x * 0.85f) : span * 0.42f);
                 }
                 for (int i = 0; i < chunk.stumps.Count; i++)
                 {
@@ -708,8 +716,8 @@ public class TopDownWalker : MonoBehaviour
                     if (stump == null) continue;
                     SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
                     if (sr == null || sr.sprite == null) continue;
-                    Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
-                    at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
+                    Vector2 mid = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y + YardCozyArt.VisibleBounds(sr).size.y * 0.35f);
+                    at = PushCircle(at, mid, YardCozyArt.VisibleBounds(sr).extents.x * 0.82f);
                 }
             }
         }
@@ -725,7 +733,7 @@ public class TopDownWalker : MonoBehaviour
                     at = PushRect(at, tree.FallenBody(), span * 0.04f);
                     continue;
                 }
-                Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                Vector2 trunk = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
                 at = PushCircle(at, trunk, span * 0.72f);
             }
             foreach (YardBush bush in YardSolids.Bushes)
@@ -733,24 +741,24 @@ public class TopDownWalker : MonoBehaviour
                 if (bush == null) continue;
                 SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
-                Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-                at = PushCircle(at, stump, span * 0.32f);
+                Vector2 stump = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
+                at = PushCircle(at, stump, YardCozyArt.Enabled ? Mathf.Max(span * 0.32f, YardCozyArt.VisibleBounds(sr).extents.x * 0.85f) : span * 0.32f);
             }
             foreach (YardBoulder rock in YardSolids.Boulders)
             {
                 if (rock == null) continue;
                 SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
-                Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-                at = PushCircle(at, foot, span * 0.42f);
+                Vector2 foot = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y);
+                at = PushCircle(at, foot, YardCozyArt.Enabled ? Mathf.Max(span * 0.42f, YardCozyArt.VisibleBounds(sr).extents.x * 0.85f) : span * 0.42f);
             }
             foreach (YardStump stump in YardSolids.Stumps)
             {
                 if (stump == null) continue;
                 SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
-                Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
-                at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
+                Vector2 mid = new Vector2(YardCozyArt.VisibleBounds(sr).center.x, YardCozyArt.VisibleBounds(sr).min.y + YardCozyArt.VisibleBounds(sr).size.y * 0.35f);
+                at = PushCircle(at, mid, YardCozyArt.VisibleBounds(sr).extents.x * 0.82f);
             }
         }
         cachedChest = YardChest.Starter();
@@ -774,6 +782,19 @@ public class TopDownWalker : MonoBehaviour
             YardBuild piece = YardBuild.ActivePieces[i];
             if (piece == null || !piece.BlocksMovement) continue;
             at = PushRect(at, piece.SolidBounds(), span * 0.04f);
+        }
+        if (YardCozyArt.Enabled)
+        {
+            for (int i = 0; i < YardCamp.ActiveCamps.Count; i++)
+            {
+                YardCamp camp = YardCamp.ActiveCamps[i];
+                if (camp == null) continue;
+                SpriteRenderer csr = camp.GetComponent<SpriteRenderer>();
+                if (csr == null || csr.sprite == null) continue;
+                Bounds cb = YardCozyArt.VisibleBounds(csr);
+                Vector2 foot = new Vector2(cb.center.x, cb.min.y + cb.size.y * 0.15f);
+                at = PushCircle(at, foot, Mathf.Max(span * 0.35f, cb.extents.x * 0.7f));
+            }
         }
         at = YardGeneratedTowns.PushOutOfTownPieces(at, span * 0.04f);
         Vector2 delta = at - feet;

@@ -2310,8 +2310,10 @@ public partial class YardPack : MonoBehaviour
         SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(CarryLimitKg()) + " kg");
         UpdateWeightBar(total, level);
         SetText(weightWarning, warning);
+        if (YardCozyArt.UiEnabled && level == 0) color = new Color(0.20f, 0.12f, 0.06f, 1f);
         weightText.color = color;
         weightWarning.color = color;
+        if (YardCozyArt.UiEnabled) weightText.fontSize = 18;
         SetText(closedWeightWarning, warning);
         closedWeightWarning.color = color;
         bool showClosed = !open && level > 0;
