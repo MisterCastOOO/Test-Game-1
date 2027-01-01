@@ -28,7 +28,8 @@ public class YardBush : MonoBehaviour
     Sprite pickedSprite;
 
     // Berry bushes (about 1 in 3). A berry bush gives berries when picked, once per growth,
-    // and then looks bare until it regrows.
+    // and then looks bare. After that it can still be picked for twigs and thatch like a
+    // normal bush. It stays in place and grows its berries back when its regrow timer ends.
     bool berry;
     Sprite berrySprite;
     Sprite bareSprite;
@@ -56,12 +57,17 @@ public class YardBush : MonoBehaviour
         get
         {
             if (dying) return false;
-            if (berry) return picks < Mathf.Max(1, YardTuning.Current.berries.berryPicksPerGrowth);
-            return picks < Mathf.Max(1, YardTuning.Current.picking.picksPerGrowth);
+            // A berry bush gives its berries first, then can be picked for twigs and thatch
+            // the same way as a normal bush (the same number of picks per growth).
+            if (berry) return picks < BerryPicks() + MaterialPicks();
+            return picks < MaterialPicks();
         }
     }
 
     public bool IsBerry { get { return berry; } }
+
+    static int BerryPicks() { return Mathf.Max(1, YardTuning.Current.berries.berryPicksPerGrowth); }
+    static int MaterialPicks() { return Mathf.Max(1, YardTuning.Current.picking.picksPerGrowth); }
 
     // Called by YardScatter when the bush is placed.
     public void MakeBerry()
@@ -154,7 +160,12 @@ public class YardBush : MonoBehaviour
     // First pick gives twigs, every later pick in the cycle gives thatch.
     protected virtual void GivePicked(int pickIndex)
     {
-        if (berry)
+        if (berry && pickIndex >= BerryPicks())
+        {
+            // Berries are gone: the next picks give twigs, then thatch, like a normal bush.
+            pickIndex -= BerryPicks();
+        }
+        else if (berry)
         {
             YardTuning.BerriesGroup b = YardTuning.Current.berries;
             int lo = Mathf.Max(0, Mathf.Min(b.berriesMin, b.berriesMax));
