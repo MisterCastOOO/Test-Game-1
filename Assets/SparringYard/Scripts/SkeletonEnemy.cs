@@ -21,6 +21,8 @@ public class SkeletonEnemy : MonoBehaviour
     float cooldown;
     float flash;
     float dieT;
+    // Starts unaware; a player who is not sneaking is noticed right away, as before.
+    bool aware;
     bool struck;
     string facing = "south";
     string anim = "idle";
@@ -78,6 +80,24 @@ public class SkeletonEnemy : MonoBehaviour
         if (to.sqrMagnitude > 0.0001f) facing = PixelLibrary.Facing(to);
 
         float reach = tile * 1.35f;
+        // Sneaking (card/sneaking): a sneaking player is only noticed within the skeleton's
+        // detection range, read through the shared hook. A player who is not sneaking is
+        // noticed from any distance, as before. Once noticed, the skeleton keeps chasing
+        // until the player gets away past the lose-interest distance.
+        if (player != null && player.Alive)
+        {
+            YardTuning.SneakGroup sneakTune = YardTuning.Current.sneak;
+            if (!aware)
+            {
+                if (!YardSneak.IsSneaking || YardDetection.NoticesPlayer(transform.position, sneakTune.skeletonDetectionTiles))
+                    aware = true;
+            }
+            else if (YardSneak.IsSneaking && dist > tile * Mathf.Max(sneakTune.skeletonDetectionTiles, sneakTune.skeletonLoseInterestTiles))
+            {
+                aware = false;
+            }
+        }
+        bool seesPlayer = player != null && player.Alive && aware;
         if (attackT > 0f)
         {
             float prev = attackT;
@@ -96,7 +116,7 @@ public class SkeletonEnemy : MonoBehaviour
                 cooldown = YardTuning.Current.combat.skeletonCooldownSeconds;
             }
         }
-        else if (player != null && player.Alive && dist > reach)
+        else if (seesPlayer && dist > reach)
         {
             bool run = dist > tile * 3.2f;
             float pace = run ? tile * 1.25f : tile * 0.85f;
@@ -109,7 +129,7 @@ public class SkeletonEnemy : MonoBehaviour
             animT += Time.deltaTime;
             cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);
         }
-        else if (player != null && player.Alive && cooldown <= 0f)
+        else if (seesPlayer && cooldown <= 0f)
         {
             attackT = 0.001f;
             struck = false;

@@ -525,3 +525,9 @@ MonoBehaviour:
     arrowsPerCraft: 4
     noArrowsMessageSeconds: 1.5
     debugTestArrowsInChest: 20
+  sneak:
+    sneakKey: 99
+    sneakMoveFraction: 0.5
+    sneakDetectionFraction: 0.5
+    skeletonDetectionTiles: 6
+    skeletonLoseInterestTiles: 9

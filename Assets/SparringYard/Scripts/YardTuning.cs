@@ -1720,6 +1720,28 @@ public class PickingGroup
         public int debugTestArrowsInChest = 20;
     }
 
+    public SneakGroup sneak = new SneakGroup();
+
+    [System.Serializable]
+    public class SneakGroup
+    {
+        // Sneaking (card/sneaking).
+        [Tooltip("Key that turns sneaking on and off.")]
+        public KeyCode sneakKey = KeyCode.C;
+
+        [Tooltip("Walking speed while sneaking, as a fraction of normal walking speed. 0.5 means half speed.")]
+        public float sneakMoveFraction = 0.5f;
+
+        [Tooltip("How far enemies and animals notice a sneaking player, as a fraction of their normal detection distance. 0.5 means half as far.")]
+        public float sneakDetectionFraction = 0.5f;
+
+        [Tooltip("How far a skeleton notices a sneaking player, in tiles. A player who is not sneaking is noticed from any distance.")]
+        public float skeletonDetectionTiles = 6f;
+
+        [Tooltip("A skeleton that noticed a sneaking player gives up when the player gets farther than this, in tiles.")]
+        public float skeletonLoseInterestTiles = 9f;
+    }
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

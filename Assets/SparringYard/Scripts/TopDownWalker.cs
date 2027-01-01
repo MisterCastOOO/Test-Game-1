@@ -461,7 +461,7 @@ public class TopDownWalker : MonoBehaviour
         bool blocking = Defense.Blocking;
         if (carryPack == null) carryPack = Object.FindObjectOfType<YardPack>();
         int carryLevel = carryPack != null ? carryPack.CarryLoadLevel : 0;
-        bool running = moving && !blocking && carryLevel < 2 && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        bool running = moving && !blocking && !YardSneak.IsSneaking && carryLevel < 2 && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         // An unsplinted fracture stops running.
         if (running && YardWounds.Current != null && !YardWounds.Current.CanRun()) running = false;
         Vector3 beforeMove = transform.position;
@@ -469,6 +469,8 @@ public class TopDownWalker : MonoBehaviour
         {
             // Combine all movement slowdowns here; multiply any other slowdown into this value.
             float movementMultiplier = 1f - YardPack.CarrySlowdown(carryLevel);
+            // Sneaking slows the player (card/sneaking).
+            movementMultiplier *= YardSneak.MoveMultiplier;
             if (Exhausted) movementMultiplier *= 1f - Mathf.Clamp01(YardTuning.Current.sleep.exhaustedSlowFraction);
             // Bruises and unsplinted fractures slow movement.
             if (YardWounds.Current != null) movementMultiplier *= YardWounds.Current.SpeedMultiplier();

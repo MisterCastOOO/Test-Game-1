@@ -374,6 +374,8 @@ public static class YardSave
         public bool hasGridChest;
         public List<GridItemData> gridChest = new List<GridItemData>();
 
+        // Sneaking (card/sneaking). Missing in older saves, which load as not sneaking.
+        public bool sneaking;
     }
 
     public static bool InMenu()
@@ -589,6 +591,7 @@ public static class YardSave
         }
 
         YardWorldMap.CaptureSave(slot);
+        slot.sneaking = YardSneak.Capture();
 
         return WriteSlot(slot);
     }
@@ -722,6 +725,8 @@ public static class YardSave
             if (slot.hasMentalState) YardMind.Current.SetValue(slot.mentalState);
             else YardMind.Current.ResetToStart();
         }
+
+        YardSneak.Restore(slot.sneaking);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;
