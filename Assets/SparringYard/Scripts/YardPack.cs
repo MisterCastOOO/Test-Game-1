@@ -509,6 +509,7 @@ public class YardPack : MonoBehaviour
 
     void Update()
     {
+        if (YardSkills.BlocksInput) return;
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             YardCamp fire = YardCamp.Opened();

@@ -53,19 +53,32 @@ public class SwordSwing : MonoBehaviour
         }
 
         if (swingStart < 0f) swingStart = Time.time;
-        if (hitThis || Time.time - swingStart < ContactTime) return;
+        if (hitThis || Time.time - swingStart < ContactTime / walker.AttackSpeed) return;
 
         hitThis = true;
         Vector2 aim = walker.AimDirection();
         Vector2 origin = (Vector2)transform.position + aim * (tile * 0.9f);
         Collider2D[] hits = Physics2D.OverlapCircleAll(origin, tile * 0.7f);
+        float combat = YardSkills.Multiplier(YardSkill.Combat);
+        int hitDamage = combat == 1f ? damage : Mathf.RoundToInt(damage * combat);
+        bool combatHit = false;
         foreach (var hit in hits)
         {
             var dummy = hit.GetComponent<PracticeDummy>();
-            if (dummy != null) dummy.Hit(damage);
+            if (dummy != null)
+            {
+                dummy.Hit(hitDamage);
+                combatHit = true;
+            }
             var bone = hit.GetComponent<SkeletonEnemy>();
-            if (bone != null) bone.Hit(damage);
+            if (bone != null)
+            {
+                if (bone.Alive) combatHit = true;
+                bone.Hit(hitDamage);
+            }
         }
+        // One award per swing that lands, even if several colliders are touched.
+        if (combatHit) YardSkills.Gain(YardSkill.Combat);
         ChopTree(aim);
         HitBush(aim);
         HitBoulder(aim);

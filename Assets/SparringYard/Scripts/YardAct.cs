@@ -74,6 +74,7 @@ public class YardAct : MonoBehaviour
 
     void Update()
     {
+        if (YardSkills.BlocksInput) return;
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         if (Input.GetMouseButtonDown(1) && YardDefense.SuppressesMenus)
         {

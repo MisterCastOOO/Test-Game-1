@@ -120,6 +120,13 @@ MonoBehaviour:
     exhaustedSlowFraction: 0.15
     sleepRangeTiles: 1.35
     fadeSeconds: 1.2
+  skills:
+    startingLevel: 0
+    maxLevel: 10
+    xpPerAction: 10
+    xpForFirstLevel: 100
+    bonusPercentPerLevel: 5
+    levelUpMessageSeconds: 3
   future:
     stackLimit: 99
     cookedMeatHunger: 45

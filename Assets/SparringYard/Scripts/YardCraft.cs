@@ -13,6 +13,21 @@ public class YardCraft : MonoBehaviour
         public string id;
         public string[] needs;
         public int[] counts;
+        // Optional skill requirement. A required level of 0 means anyone can craft it.
+        public YardSkill requiredSkill;
+        public int requiredLevel;
+    }
+
+    static bool SkillLocked(Recipe r)
+    {
+        return !YardSkills.Meets(r.requiredSkill, r.requiredLevel);
+    }
+
+    static bool HasIngredients(YardPack pack, Recipe r)
+    {
+        for (int i = 0; i < r.needs.Length; i++)
+            if (pack.Count(r.needs[i]) < r.counts[i]) return false;
+        return true;
     }
 
     static YardCraft current;
@@ -98,7 +113,7 @@ public class YardCraft : MonoBehaviour
     void LateUpdate()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        bool show = pack != null && pack.IsOpen && root != null;
+        bool show = pack != null && pack.IsOpen && root != null && !YardSkills.IsOpen;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (!show) return;
         RectTransform under = pack.PanelRoot;
@@ -118,7 +133,11 @@ public class YardCraft : MonoBehaviour
     {
         var parts = new List<string>();
         for (int i = 0; i < recipes.Length; i++)
-            parts.Add(Can(pack, recipes[i]) ? "1" : "0");
+        {
+            Recipe r = recipes[i];
+            string state = Can(pack, r) ? "1" : (HasIngredients(pack, r) && SkillLocked(r) ? "2" : "0");
+            parts.Add(state + (r.requiredLevel > 0 ? ":" + (int)r.requiredSkill + ":" + r.requiredLevel + ";" : ""));
+        }
         return string.Join("", parts);
     }
 
@@ -130,7 +149,7 @@ public class YardCraft : MonoBehaviour
         int n = 0;
         for (int i = 0; i < recipes.Length; i++)
         {
-            if (!Can(pack, recipes[i])) continue;
+            if (!Can(pack, recipes[i]) && !(HasIngredients(pack, recipes[i]) && SkillLocked(recipes[i]))) continue;
             rows.Add(Row(pack, i, n));
             n++;
         }
@@ -190,6 +209,12 @@ public class YardCraft : MonoBehaviour
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
         cost.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        if (SkillLocked(r))
+        {
+            hit.color = new Color(0.16f, 0.16f, 0.16f, 1f);
+            icon.color = new Color(icon.color.r, icon.color.g, icon.color.b, 0.5f);
+            cost.color = new Color(0.90f, 0.62f, 0.48f, 1f);
+        }
         return go;
     }
 
@@ -198,21 +223,20 @@ public class YardCraft : MonoBehaviour
         var bits = new List<string>();
         for (int i = 0; i < r.needs.Length; i++)
             bits.Add(r.counts[i] + " " + pack.ItemName(r.needs[i]));
+        if (SkillLocked(r)) bits.Insert(0, YardSkills.Requirement(r.requiredSkill, r.requiredLevel));
         return string.Join("\n", bits);
     }
 
     bool Can(YardPack pack, Recipe r)
     {
-        for (int i = 0; i < r.needs.Length; i++)
-            if (pack.Count(r.needs[i]) < r.counts[i]) return false;
-        return true;
+        return !SkillLocked(r) && HasIngredients(pack, r);
     }
 
     public void Make(int index)
     {
         if (index < 0 || index >= recipes.Length) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.Holding) return;
+        if (pack == null || pack.Holding || YardSkills.BlocksInput) return;
         Recipe r = recipes[index];
         if (!Can(pack, r)) return;
         var spent = new List<string>();
