@@ -129,8 +129,6 @@ MonoBehaviour:
     levelUpMessageSeconds: 3
   future:
     stackLimit: 99
-    cookedMeatHunger: 45
-    berriesHunger: 8
   stamina:
     maxStamina: 100
     runPerSecond: 8
@@ -168,3 +166,10 @@ MonoBehaviour:
     fadeInSeconds: 1.2
   debug:
     debugSpawnTestSkeleton: 0
+  cooking:
+    rawMeatHunger: 15
+    cookedMeatHunger: 45
+    berriesHunger: 8
+    driedBerriesHunger: 12
+    meatCookMinutes: 20
+    berriesCookMinutes: 10

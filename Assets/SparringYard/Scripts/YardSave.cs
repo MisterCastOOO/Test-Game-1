@@ -82,6 +82,8 @@ public static class YardSave
         public int inN;
         public string outId;
         public int outN;
+        public float cookDone;
+        public string cookId;
     }
 
     [Serializable]
