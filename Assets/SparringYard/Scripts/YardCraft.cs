@@ -126,9 +126,8 @@ public partial class YardCraft : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 125;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.scaleFactor = 1f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
         root = new GameObject("CraftRoot");
@@ -139,11 +138,9 @@ public partial class YardCraft : MonoBehaviour
         rootRt.pivot = new Vector2(0f, 1f);
         rootRt.sizeDelta = new Vector2(520f, 150f);
         var bg = root.AddComponent<Image>();
-        bg.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = root.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(3f, -3f);
-        Text title = Label(root.transform, "CRAFT", 22, new Vector2(16f, -8f), new Vector2(200f, 28f), TextAnchor.MiddleLeft);
+        bg.color = new Color(0f, 0f, 0f, 0f);
+        bg.raycastTarget = false;
+        Text title = Label(root.transform, "Crafting", 20, new Vector2(16f, -8f), new Vector2(200f, 28f), TextAnchor.MiddleLeft);
         title.rectTransform.anchorMin = new Vector2(0f, 1f);
         title.rectTransform.anchorMax = new Vector2(0f, 1f);
         title.rectTransform.pivot = new Vector2(0f, 1f);
@@ -156,7 +153,8 @@ public partial class YardCraft : MonoBehaviour
         trt.anchoredPosition = new Vector2(100f, -8f);
         trt.sizeDelta = new Vector2(150f, 28f);
         var toggleImage = toggle.AddComponent<Image>();
-        toggleImage.color = new Color(0.227f, 0.227f, 0.227f, 1f);
+        if (!YardInventoryArt.Apply(toggleImage, "crafting/craft_button_normal_9slice", true))
+            toggleImage.color = new Color(0.227f, 0.227f, 0.227f, 1f);
         var toggleClick = toggle.AddComponent<YardKnownRecipesClick>();
         toggleClick.craft = this;
         Label(toggle.transform, "Known recipes", 16, Vector2.zero, new Vector2(150f, 28f), TextAnchor.MiddleCenter);
@@ -248,15 +246,17 @@ public partial class YardCraft : MonoBehaviour
         if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
         if (!show) return;
         ShowKnownRecipes(pack);
+        // Chest sits beside the pack grid now, so crafting stays cleanly under the pack.
         RectTransform under = pack.PanelRoot;
-        foreach (YardChest chest in Object.FindObjectsOfType<YardChest>())
-        {
-            if (!chest.IsOpen || chest.PanelRoot == null) continue;
-            under = chest.PanelRoot;
-            break;
-        }
         if (under != null)
-            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(0f, -under.sizeDelta.y - 10f);
+        {
+            YardTuning.GridInventoryGroup gg = YardTuning.Current.gridInventory;
+            float contentT = gg.windowBorder + gg.contentInset;
+            float ey = contentT + 22f;
+            Vector2 gridPx = YardGridWidget.GridPixelSize(gg.packCols, gg.packRows);
+            float cy = ey + gridPx.y + 18f;
+            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(gg.windowBorder + gg.contentInset, -cy);
+        }
         string sig = Signature(pack);
         if (sig != shown) Rebuild(pack);
     }
@@ -295,8 +295,27 @@ public partial class YardCraft : MonoBehaviour
             empty.rectTransform.pivot = new Vector2(0f, 1f);
             rows.Add(empty.gameObject);
         }
-        rootRt.sizeDelta = new Vector2(Mathf.Max(360f, 16f + n * 250f), 150f);
+        rootRt.sizeDelta = new Vector2(CraftAreaWidth(), 190f);
         WrapCraftRows(n);
+    }
+
+
+    static float CraftAreaWidth()
+    {
+        YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+        return g.windowWidth - 2f * (g.windowBorder + g.contentInset);
+    }
+
+    static float CraftColumnWidth()
+    {
+        YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+        int cols = Mathf.Max(1, g.craftColumns);
+        return (CraftAreaWidth() - (cols - 1) * 8f) / cols;
+    }
+
+    static float CraftColumnPitch()
+    {
+        return CraftColumnWidth() + 8f;
     }
 
     GameObject Row(YardPack pack, int recipe, int slot)
@@ -312,10 +331,11 @@ public partial class YardCraft : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(16f + slot * 250f, -40f);
-        rt.sizeDelta = new Vector2(230f, 96f);
+        rt.anchoredPosition = new Vector2(slot * CraftColumnPitch(), -32f);
+        rt.sizeDelta = new Vector2(CraftColumnWidth(), YardTuning.Current.gridInventory.craftRowHeight);
         var hit = go.AddComponent<Image>();
-        hit.color = new Color(0.227f, 0.227f, 0.227f, 1f);
+        if (!YardInventoryArt.Apply(hit, "crafting/recipe_row_normal_9slice", true))
+            hit.color = new Color(0.227f, 0.227f, 0.227f, 1f);
         if (r.repair != null)
         {
             var repairClick = go.AddComponent<YardRepairClick>();
@@ -343,12 +363,12 @@ public partial class YardCraft : MonoBehaviour
         irt.anchorMin = new Vector2(0f, 0.5f);
         irt.anchorMax = new Vector2(0f, 0.5f);
         irt.pivot = new Vector2(0f, 0.5f);
-        irt.anchoredPosition = new Vector2(8f, 6f);
-        irt.sizeDelta = new Vector2(52f, 52f);
+        irt.anchoredPosition = new Vector2(6f, 0f);
+        irt.sizeDelta = new Vector2(24f, 24f);
 
         string title = pack.ItemName(r.id);
         if (r.output > 1) title = r.output + " x " + title;
-        Text name = Label(go.transform, title, 18, new Vector2(68f, -8f), new Vector2(150f, 24f), TextAnchor.MiddleLeft);
+        Text name = Label(go.transform, title, 15, new Vector2(34f, -3f), new Vector2(110f, 24f), TextAnchor.MiddleLeft);
         name.rectTransform.anchorMin = new Vector2(0f, 1f);
         name.rectTransform.anchorMax = new Vector2(0f, 1f);
         name.rectTransform.pivot = new Vector2(0f, 1f);
@@ -356,16 +376,17 @@ public partial class YardCraft : MonoBehaviour
         {
             name.text = "Repair " + pack.ItemName(r.id);
             name.fontSize = YardTuning.Current.durability.repairTitleFontSize;
-            name.rectTransform.sizeDelta = new Vector2(160f, 24f);
+            name.rectTransform.sizeDelta = new Vector2(110f, 24f);
         }
-        Text cost = Label(go.transform, Cost(pack, r), 14, new Vector2(68f, r.needs.Length > 2 ? -30f : -34f), new Vector2(154f, r.needs.Length > 2 ? 64f : 48f), TextAnchor.UpperLeft);
+        Text cost = Label(go.transform, Cost(pack, r).Replace("\n", "  "), 12, new Vector2(146f, -3f), new Vector2(CraftColumnWidth() - 150f, 24f), TextAnchor.MiddleLeft);
         cost.rectTransform.anchorMin = new Vector2(0f, 1f);
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
         cost.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         if (SkillLocked(r))
         {
-            hit.color = new Color(0.16f, 0.16f, 0.16f, 1f);
+            if (!YardInventoryArt.Apply(hit, "crafting/recipe_row_disabled_9slice", true))
+                hit.color = new Color(0.16f, 0.16f, 0.16f, 1f);
             icon.color = new Color(icon.color.r, icon.color.g, icon.color.b, 0.5f);
             cost.color = new Color(0.90f, 0.62f, 0.48f, 1f);
         }

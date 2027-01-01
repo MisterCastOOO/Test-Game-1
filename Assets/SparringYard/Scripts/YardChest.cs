@@ -8,7 +8,6 @@ using UnityEngine.UI;
 public class YardChest : MonoBehaviour, IYardStore
 {
     const float OpenTime = 0.9f;
-    const int LootSlots = 20;
 
     enum Phase { Idle, Opening, Open, Closing }
 
@@ -21,44 +20,15 @@ public class YardChest : MonoBehaviour, IYardStore
     int frame;
     int closeFrom;
 
+    YardGrid chestGrid;
+    YardGridWidget chestWidget;
+    GameObject panel;
+    Text prompt;
+    Font font;
+
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
     public RectTransform PanelRoot { get { return panel != null ? panel.GetComponent<RectTransform>() : null; } }
-
-    public List<YardSave.SlotItem> CaptureLoot()
-    {
-        var items = new List<YardSave.SlotItem>();
-        for (int i = 0; i < LootSlots; i++)
-        {
-            if (string.IsNullOrEmpty(lootId[i]) || lootCount[i] <= 0) continue;
-            items.Add(new YardSave.SlotItem { slot = i, id = lootId[i], count = lootCount[i], hasFill = true, fill = lootFill[i], hasDurability = true, durability = lootDurability[i] });
-        }
-        return items;
-    }
-
-    public void RestoreLoot(List<YardSave.SlotItem> items)
-    {
-        for (int i = 0; i < LootSlots; i++)
-        {
-            lootId[i] = null;
-            lootCount[i] = 0;
-            lootFill[i] = -1;
-            lootDurability[i] = -1;
-        }
-        if (items != null)
-        {
-            for (int i = 0; i < items.Count; i++)
-            {
-                YardSave.SlotItem item = items[i];
-                if (item == null || item.slot < 0 || item.slot >= LootSlots) continue;
-                if (string.IsNullOrEmpty(item.id) || item.count <= 0) continue;
-                lootId[item.slot] = item.id;
-                lootCount[item.slot] = item.count;
-                lootFill[item.slot] = item.hasFill ? item.fill : -1;
-                lootDurability[item.slot] = item.hasDurability ? item.durability : -1;
-            }
-        }
-        PaintLoot();
-    }
+    public YardGrid Grid { get { EnsureGrid(); return chestGrid; } }
 
     public bool StoreOpen { get { return IsOpen; } }
     public RectTransform StorePanel { get { return PanelRoot; } }
@@ -69,34 +39,135 @@ public class YardChest : MonoBehaviour, IYardStore
         if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
     }
 
-    string[] lootId = new string[LootSlots];
-    int[] lootCount = new int[LootSlots];
-    // Drinks left in a water skin stored in this slot (-1 = full). Kept so a used skin
-    // does not refill itself by being put in the chest and taken out again.
-    int[] lootFill = NewFills();
-
-    static int[] NewFills()
+    static YardTuning.GridInventoryGroup GridTuning
     {
-        var fills = new int[LootSlots];
-        for (int i = 0; i < fills.Length; i++) fills[i] = -1;
-        return fills;
+        get
+        {
+            YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+            return g != null ? g : new YardTuning.GridInventoryGroup();
+        }
     }
 
-    // Remaining durability of the tool in each chest slot (-1 = full).
-    int[] lootDurability = NewDurabilities();
-
-    static int[] NewDurabilities()
+    void EnsureGrid()
     {
-        var values = new int[LootSlots];
-        for (int i = 0; i < values.Length; i++) values[i] = -1;
-        return values;
+        if (chestGrid != null) return;
+        YardTuning.GridInventoryGroup g = GridTuning;
+        chestGrid = new YardGrid(Mathf.Max(1, g.chestCols), Mathf.Max(1, g.chestRows));
     }
-    Image[] lootIcon = new Image[LootSlots];
-    Text[] lootMark = new Text[LootSlots];
-    Text[] lootCountText = new Text[LootSlots];
-    GameObject panel;
-    Text prompt;
-    Font font;
+
+    public List<YardSave.SlotItem> CaptureLoot()
+    {
+        EnsureGrid();
+        var items = new List<YardSave.SlotItem>();
+        for (int i = 0; i < chestGrid.Items.Count; i++)
+        {
+            YardGridItem it = chestGrid.Items[i];
+            if (it == null || string.IsNullOrEmpty(it.id) || it.count <= 0) continue;
+            items.Add(new YardSave.SlotItem
+            {
+                slot = i,
+                id = it.id,
+                count = it.count,
+                hasFill = true,
+                fill = it.fill,
+                hasDurability = true,
+                durability = it.durability
+            });
+        }
+        return items;
+    }
+
+    public void CaptureGridLoot(YardSave.Slot slot)
+    {
+        EnsureGrid();
+        slot.hasGridChest = true;
+        slot.gridChest.Clear();
+        for (int i = 0; i < chestGrid.Items.Count; i++)
+        {
+            YardGridItem it = chestGrid.Items[i];
+            if (it == null || string.IsNullOrEmpty(it.id) || it.count <= 0) continue;
+            slot.gridChest.Add(new YardSave.GridItemData
+            {
+                id = it.id,
+                count = it.count,
+                x = it.x,
+                y = it.y,
+                rotated = it.rotated,
+                hasFill = true,
+                fill = it.fill,
+                hasDurability = true,
+                durability = it.durability
+            });
+        }
+    }
+
+    public void RestoreFromSlot(YardSave.Slot slot)
+    {
+        EnsureGrid();
+        chestGrid.Clear();
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        int maxStack = YardPack.StackLimit;
+
+        if (slot != null && slot.version >= 4 && slot.hasGridChest)
+        {
+            if (slot.gridChest != null)
+            {
+                for (int i = 0; i < slot.gridChest.Count; i++)
+                {
+                    YardSave.GridItemData item = slot.gridChest[i];
+                    if (item == null || string.IsNullOrEmpty(item.id) || item.count <= 0) continue;
+                    int fill = item.hasFill ? item.fill : -1;
+                    int dur = item.hasDurability ? item.durability : -1;
+                    var gi = new YardGridItem
+                    {
+                        id = item.id,
+                        count = item.count,
+                        x = item.x,
+                        y = item.y,
+                        rotated = item.rotated,
+                        fill = fill,
+                        durability = dur
+                    };
+                    bool stacks = pack != null && pack.Stacks(item.id);
+                    if (!chestGrid.Place(gi))
+                        chestGrid.TryAutoPlace(item.id, item.count, fill, dur, stacks, maxStack);
+                }
+            }
+        }
+        else if (slot != null && slot.chest != null)
+        {
+            RestoreLoot(slot.chest);
+            return;
+        }
+        RefreshGridUi();
+    }
+
+    // Migrate v3 (or older) slot-based chest save by auto-placing items into the chest grid.
+    public void RestoreLoot(List<YardSave.SlotItem> items)
+    {
+        EnsureGrid();
+        chestGrid.Clear();
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        int maxStack = YardPack.StackLimit;
+        if (items != null)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                YardSave.SlotItem item = items[i];
+                if (item == null || string.IsNullOrEmpty(item.id) || item.count <= 0) continue;
+                int fill = item.hasFill ? item.fill : -1;
+                int dur = item.hasDurability ? item.durability : -1;
+                bool stacks = pack != null && pack.Stacks(item.id);
+                chestGrid.TryAutoPlace(item.id, item.count, fill, dur, stacks, maxStack);
+            }
+        }
+        RefreshGridUi();
+    }
+
+    public void RefreshGridUi()
+    {
+        if (chestWidget != null) chestWidget.RebuildItems();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -118,56 +189,38 @@ public class YardChest : MonoBehaviour, IYardStore
 
     void Start()
     {
+        EnsureGrid();
         body = GetComponent<SpriteRenderer>();
         frames = Resources.LoadAll<Sprite>("ChestOpen/south");
         if (frames != null && frames.Length > 0)
             System.Array.Sort(frames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
-        // Always keep the starter chest in the origin chunk (0, 0).
         transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
 
-        lootId[0] = "tonic";
-        lootCount[0] = 2;
-        lootId[1] = "axe";
-        lootCount[1] = 1;
-        lootId[4] = "pick";
-        lootCount[4] = 1;
-        lootId[2] = "skin";
-        lootCount[2] = 1;
-        lootId[3] = "bread";
-        lootCount[3] = 2;
-        // TEMPORARY test supply for the cooking card. Raw meat will come from hunting and
-        // berries from berry bushes once those cards exist; remove these two lines then.
-        lootId[5] = "rawmeat";
-        lootCount[5] = 3;
-        lootId[6] = "berries";
-        lootCount[6] = 3;
-        // Test supply for the weapon types card: one of each weapon, plus materials to craft a dagger and a spear.
-        lootId[7] = "sword";
-        lootCount[7] = 1;
-        lootId[8] = "dagger";
-        lootCount[8] = 1;
-        lootId[9] = "mace";
-        lootCount[9] = 1;
-        lootId[10] = "spear";
-        lootCount[10] = 1;
-        lootId[11] = "twig";
-        lootCount[11] = 6;
-        lootId[12] = "flint";
-        lootCount[12] = 2;
-        lootId[13] = "thatch";
-        lootCount[13] = 4;
+        AddStartingLoot("tonic", 2);
+        AddStartingLoot("axe", 1);
+        AddStartingLoot("pick", 1);
+        AddStartingLoot("skin", 1);
+        AddStartingLoot("bread", 2);
+        AddStartingLoot("rawmeat", 3);
+        AddStartingLoot("berries", 3);
+        AddStartingLoot("sword", 1);
+        AddStartingLoot("dagger", 1);
+        AddStartingLoot("mace", 1);
+        AddStartingLoot("spear", 1);
+        AddStartingLoot("twig", 6);
+        AddStartingLoot("flint", 2);
+        AddStartingLoot("thatch", 4);
         AddSkillBookLoot();
         BuildUi();
     }
 
     bool skillBooksAdded;
 
-    // Filled once, when the chest is created. Opening the chest again never rerolls.
     void AddSkillBookLoot()
     {
         if (skillBooksAdded) return;
@@ -176,8 +229,6 @@ public class YardChest : MonoBehaviour, IYardStore
         if (tuning == null) tuning = new YardTuning.SkillBooksGroup();
         if (tuning.testSupply)
         {
-            // TEST SUPPLY: towns, merchants, and generated loot chests do not exist yet.
-            // Turn off Skill Books > Test Supply in YardTuning to use the random roll instead.
             for (int i = 0; i < YardSkillBooks.Count; i++)
                 AddStartingLoot(YardSkillBooks.Get(i).item, tuning.testBooksPerRecipe);
             AddStartingLoot("leather", tuning.testLeather);
@@ -193,14 +244,10 @@ public class YardChest : MonoBehaviour, IYardStore
 
     void AddStartingLoot(string id, int count)
     {
-        if (count <= 0) return;
-        for (int i = 0; i < LootSlots; i++)
-        {
-            if (!string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0) continue;
-            lootId[i] = id;
-            lootCount[i] = count;
-            return;
-        }
+        if (string.IsNullOrEmpty(id) || count <= 0) return;
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        bool stacks = pack != null && pack.Stacks(id);
+        chestGrid.TryAutoPlace(id, count, -1, -1, stacks, YardPack.StackLimit);
     }
 
     void Update()
@@ -250,10 +297,8 @@ public class YardChest : MonoBehaviour, IYardStore
         if (body == null || player == null) return;
         float mine = body.bounds.min.y;
         if (body.sprite != null) mine += body.bounds.size.y * (7f / 48f);
-        // Sort by the chest's own base, like trees, bushes and the player, so whatever
-        // stands lower on screen (a tree in front of the chest) draws in front of it.
         body.sortingOrder = YardFit.FootOrder(mine);
-        if (panel != null && panel.activeSelf) AlignToPack();
+        AlignToPack();
     }
 
     void AlignToPack()
@@ -265,10 +310,10 @@ public class YardChest : MonoBehaviour, IYardStore
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
-        float gridW = 5f * 70f + 4f * 8f;
-        float gridH = 4f * 70f + 3f * 8f;
-        rt.sizeDelta = new Vector2(gridW + 32f, gridH + 32f);
-        rt.anchoredPosition = pr.anchoredPosition + new Vector2(0f, -(pr.sizeDelta.y + 8f));
+        Vector2 gridPx = YardGridWidget.GridPixelSize(chestGrid.Cols, chestGrid.Rows);
+        rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
+        // Sit right beside the Pack panel so Pack + Chest are side-by-side and Crafting stays under Pack.
+        rt.anchoredPosition = pr.anchoredPosition + new Vector2(pr.sizeDelta.x + 12f, 0f);
     }
 
     bool Near()
@@ -283,7 +328,7 @@ public class YardChest : MonoBehaviour, IYardStore
         animT = 0f;
         if (panel != null) panel.SetActive(true);
         if (prompt != null) prompt.gameObject.SetActive(false);
-        PaintLoot();
+        RefreshGridUi();
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack != null && !pack.IsOpen) pack.SetOpen(true);
         AlignToPack();
@@ -325,11 +370,10 @@ public class YardChest : MonoBehaviour, IYardStore
         var canvasGo = new GameObject("ChestCanvas");
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 110;
+        canvas.sortingOrder = 115;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.scaleFactor = 1f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
         prompt = MakeText("Prompt", canvasGo.transform, "E  Open chest", 22, TextAnchor.MiddleCenter);
@@ -342,178 +386,93 @@ public class YardChest : MonoBehaviour, IYardStore
         prompt.raycastTarget = false;
         prompt.gameObject.SetActive(false);
 
+        Vector2 gridPx = YardGridWidget.GridPixelSize(chestGrid.Cols, chestGrid.Rows);
         var root = NewImage("Loot", canvasGo.transform);
         var rt = root.rectTransform;
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(28f, -480f);
-        rt.sizeDelta = new Vector2(5f * 70f + 4f * 8f + 32f, 4f * 70f + 3f * 8f + 32f);
-        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = root.gameObject.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(3f, -3f);
+        rt.anchoredPosition = new Vector2(820f, -24f);
+        rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
+        if (!YardInventoryArt.Apply(root, "window/window_frame_9slice", true))
+            root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+        if (root.sprite == null)
+        {
+            var rim = root.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+            rim.effectDistance = new Vector2(2f, -2f);
+        }
         panel = root.gameObject;
         panel.SetActive(false);
 
-        float slot = 70f;
-        float gap = 8f;
-        float gridH = 4f * slot + 3f * gap;
-        float height = gridH + 32f;
-        for (int i = 0; i < LootSlots; i++)
-        {
-            int col = i % 5;
-            int row = i / 5;
-            var frame = NewImage("Slot" + i, root.transform);
-            var fr = frame.rectTransform;
-            fr.anchorMin = new Vector2(0f, 0f);
-            fr.anchorMax = new Vector2(0f, 0f);
-            fr.pivot = new Vector2(0.5f, 0.5f);
-            fr.anchoredPosition = new Vector2(16f + col * (slot + gap) + slot * 0.5f, height - 16f - row * (slot + gap) - slot * 0.5f);
-            fr.sizeDelta = new Vector2(slot, slot);
-            frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
-            var click = frame.gameObject.AddComponent<ChestSlot>();
-            click.chest = this;
-            click.index = i;
+        YardTuning.GridInventoryGroup chestArt = YardTuning.Current.gridInventory;
+        var header = NewImage("Header", root.transform);
+        var hrt = header.rectTransform;
+        hrt.anchorMin = new Vector2(0.5f, 1f);
+        hrt.anchorMax = new Vector2(0.5f, 1f);
+        hrt.pivot = new Vector2(0.5f, 1f);
+        hrt.anchoredPosition = new Vector2(0f, 6f);
+        hrt.sizeDelta = new Vector2(chestArt.headerWidth, chestArt.headerHeight);
+        header.raycastTarget = false;
+        if (!YardInventoryArt.Apply(header, "window/header_plate_9slice", true))
+            header.color = new Color(0.16f, 0.14f, 0.11f, 0.96f);
+        Text title = MakeText("Title", header.transform, "Chest", 20, TextAnchor.MiddleCenter);
+        title.rectTransform.anchorMin = Vector2.zero;
+        title.rectTransform.anchorMax = Vector2.one;
+        title.rectTransform.offsetMin = Vector2.zero;
+        title.rectTransform.offsetMax = Vector2.zero;
+        title.raycastTarget = false;
 
-            var icon = NewImage("Icon", frame.transform);
-            icon.rectTransform.anchorMin = new Vector2(0.18f, 0.18f);
-            icon.rectTransform.anchorMax = new Vector2(0.82f, 0.82f);
-            icon.rectTransform.offsetMin = Vector2.zero;
-            icon.rectTransform.offsetMax = Vector2.zero;
-            icon.color = new Color(0.80f, 0.16f, 0.13f);
-            icon.raycastTarget = false;
-            lootIcon[i] = icon;
-
-            Text mark = MakeText("Mark", icon.transform, "T", 28, TextAnchor.MiddleCenter);
-            mark.rectTransform.anchorMin = Vector2.zero;
-            mark.rectTransform.anchorMax = Vector2.one;
-            mark.rectTransform.offsetMin = Vector2.zero;
-            mark.rectTransform.offsetMax = Vector2.zero;
-            mark.raycastTarget = false;
-            lootMark[i] = mark;
-
-            Text count = MakeText("Count", frame.transform, "2", 16, TextAnchor.LowerRight);
-            count.rectTransform.anchorMin = Vector2.zero;
-            count.rectTransform.anchorMax = Vector2.one;
-            count.rectTransform.offsetMin = new Vector2(0f, 2f);
-            count.rectTransform.offsetMax = new Vector2(-4f, 0f);
-            count.raycastTarget = false;
-            lootCountText[i] = count;
-        }
-        PaintLoot();
+        var gridGo = new GameObject("ChestGrid");
+        gridGo.transform.SetParent(root.transform, false);
+        var grt = gridGo.AddComponent<RectTransform>();
+        grt.anchorMin = new Vector2(0f, 1f);
+        grt.anchorMax = new Vector2(0f, 1f);
+        grt.pivot = new Vector2(0f, 1f);
+        grt.anchoredPosition = new Vector2(38f, -38f);
+        chestWidget = gridGo.AddComponent<YardGridWidget>();
+        chestWidget.Init(chestGrid, Object.FindObjectOfType<YardPack>(), this, font);
+        RefreshGridUi();
     }
 
-    public void ShiftClick(int index)
-    {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ShiftFromChest(index);
-    }
-
-    public void Click(int index)
-    {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ClickChest(index);
-    }
-
-    public void AltClick(int index)
-    {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.AltClickChest(index);
-    }
+    // ---- IYardStore compatibility implementation backed by chestGrid ----
 
     public bool Peek(int index, out string id, out int count)
     {
-        id = null;
-        count = 0;
-        if (index < 0 || index >= LootSlots) return false;
-        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return false;
-        id = lootId[index];
-        count = lootCount[index];
-        return true;
+        EnsureGrid();
+        id = null; count = 0;
+        if (index < 0 || index >= chestGrid.Items.Count) return false;
+        id = chestGrid.Items[index].id;
+        count = chestGrid.Items[index].count;
+        return !string.IsNullOrEmpty(id) && count > 0;
     }
 
-    // These wrappers carry durability while leaving the original chest methods' signatures unchanged.
-    int incomingDurability = -1;
-
-    public int DurabilityAt(int index)
-    {
-        if (index < 0 || index >= LootSlots) return -1;
-        return lootDurability[index];
-    }
-
-    public bool PlaceDurable(int index, string id, int count, int durability, out string displacedId, out int displacedCount, out int displacedDurability)
-    {
-        int displacedFill;
-        return PlaceDurable(index, id, count, durability, -1, out displacedId, out displacedCount, out displacedDurability, out displacedFill);
-    }
-
-    public bool PlaceDurable(int index, string id, int count, int durability, int fill, out string displacedId, out int displacedCount, out int displacedDurability, out int displacedFill)
-    {
-        displacedDurability = DurabilityAt(index);
-        int previous = incomingDurability;
-        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
-        bool placed = Place(index, id, count, fill, out displacedId, out displacedCount, out displacedFill);
-        incomingDurability = previous;
-        return placed;
-    }
-
-    public bool PlaceOneDurable(int index, string id, int durability, int fill = -1)
-    {
-        int previous = incomingDurability;
-        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
-        bool placed = PlaceOne(index, id, fill);
-        incomingDurability = previous;
-        return placed;
-    }
-
-    public void RestoreDurable(int index, string id, int count, int durability, int fill = -1)
-    {
-        int previous = incomingDurability;
-        incomingDurability = YardDurability.IsTool(id) ? durability : -1;
-        Restore(index, id, count, fill);
-        incomingDurability = previous;
-    }
-
-    public bool LiftOne(int index, out string id)
-    {
-        int fill;
-        return LiftOne(index, out id, out fill);
-    }
+    public bool LiftOne(int index, out string id) { int fill; return LiftOne(index, out id, out fill); }
 
     public bool LiftOne(int index, out string id, out int fill)
     {
-        id = null;
-        fill = -1;
-        int count;
-        if (!Peek(index, out id, out count)) return false;
-        fill = lootFill[index];
-        lootCount[index] = count - 1;
-        if (lootCount[index] <= 0) { lootId[index] = null; lootFill[index] = -1; }
-        PaintLoot();
+        EnsureGrid();
+        id = null; fill = -1;
+        if (index < 0 || index >= chestGrid.Items.Count) return false;
+        YardGridItem it = chestGrid.Items[index];
+        id = it.id; fill = it.fill;
+        it.count--;
+        if (it.count <= 0) chestGrid.Items.RemoveAt(index);
+        RefreshGridUi();
         return true;
     }
 
-    public bool Lift(int index, out string id, out int count)
-    {
-        int fill;
-        return Lift(index, out id, out count, out fill);
-    }
+    public bool Lift(int index, out string id, out int count) { int fill; return Lift(index, out id, out count, out fill); }
 
     public bool Lift(int index, out string id, out int count, out int fill)
     {
-        id = null;
-        count = 0;
-        fill = -1;
-        if (index < 0 || index >= LootSlots) return false;
-        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return false;
-        id = lootId[index];
-        count = lootCount[index];
-        fill = lootFill[index];
-        lootId[index] = null;
-        lootCount[index] = 0;
-        lootFill[index] = -1;
-        PaintLoot();
+        EnsureGrid();
+        id = null; count = 0; fill = -1;
+        if (index < 0 || index >= chestGrid.Items.Count) return false;
+        YardGridItem it = chestGrid.Items[index];
+        id = it.id; count = it.count; fill = it.fill;
+        chestGrid.Items.RemoveAt(index);
+        RefreshGridUi();
         return true;
     }
 
@@ -525,134 +484,36 @@ public class YardChest : MonoBehaviour, IYardStore
 
     public bool Place(int index, string id, int count, int fill, out string displacedId, out int displacedCount, out int displacedFill)
     {
-        displacedId = null;
-        displacedCount = 0;
-        displacedFill = -1;
-        if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id) || count <= 0) return false;
-        bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
-        if (!filled)
-        {
-            lootId[index] = id;
-            lootCount[index] = count;
-            lootFill[index] = fill;
-            lootDurability[index] = incomingDurability;
-            PaintLoot();
-            return true;
-        }
+        EnsureGrid();
+        displacedId = null; displacedCount = 0; displacedFill = -1;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (lootId[index] == id && pack != null && pack.Stacks(id))
-        {
-            lootCount[index] += count;
-            PaintLoot();
-            return true;
-        }
-        displacedId = lootId[index];
-        displacedCount = lootCount[index];
-        displacedFill = lootFill[index];
-        lootId[index] = id;
-        lootCount[index] = count;
-        lootFill[index] = fill;
-        lootDurability[index] = incomingDurability;
-        PaintLoot();
-        return true;
+        bool stacks = pack != null && pack.Stacks(id);
+        bool ok = chestGrid.TryAutoPlace(id, count, fill, -1, stacks, YardPack.StackLimit);
+        if (ok) RefreshGridUi();
+        return ok;
     }
 
     public bool PlaceOne(int index, string id) { return PlaceOne(index, id, -1); }
 
     public bool PlaceOne(int index, string id, int fill = -1)
     {
-        if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id)) return false;
-        bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
-        if (!filled)
-        {
-            lootId[index] = id;
-            lootCount[index] = 1;
-            lootFill[index] = fill;
-            lootDurability[index] = incomingDurability;
-            PaintLoot();
-            return true;
-        }
+        EnsureGrid();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (lootId[index] == id && pack != null && pack.Stacks(id))
-        {
-            lootCount[index]++;
-            PaintLoot();
-            return true;
-        }
-        return false;
+        bool stacks = pack != null && pack.Stacks(id);
+        bool ok = chestGrid.TryAutoPlace(id, 1, fill, -1, stacks, YardPack.StackLimit);
+        if (ok) RefreshGridUi();
+        return ok;
     }
 
     public void Restore(int index, string id, int count) { Restore(index, id, count, -1); }
 
     public void Restore(int index, string id, int count, int fill = -1)
     {
-        if (string.IsNullOrEmpty(id) || count <= 0) return;
-        if (index >= 0 && index < LootSlots && (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0))
-        {
-            lootId[index] = id;
-            lootCount[index] = count;
-            lootFill[index] = fill;
-            lootDurability[index] = incomingDurability;
-            PaintLoot();
-            return;
-        }
-        for (int i = 0; i < LootSlots; i++)
-        {
-            if (string.IsNullOrEmpty(lootId[i]) || lootCount[i] <= 0)
-            {
-                lootId[i] = id;
-                lootCount[i] = count;
-                lootFill[i] = fill;
-                lootDurability[i] = incomingDurability;
-                PaintLoot();
-                return;
-            }
-        }
+        EnsureGrid();
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.GiveDurable(id, count, incomingDurability, fill);
-    }
-
-    public void Take(int index)
-    {
-        if (phase != Phase.Open) return;
-        if (index < 0 || index >= LootSlots) return;
-        if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.GiveDurable(lootId[index], lootCount[index], lootDurability[index], lootFill[index])) return;
-        lootId[index] = null;
-        lootCount[index] = 0;
-        lootFill[index] = -1;
-        PaintLoot();
-    }
-
-    void PaintLoot()
-    {
-        for (int i = 0; i < LootSlots; i++)
-        {
-            bool filled = !string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0;
-            if (!filled && lootIcon[i] != null) YardDurability.PaintBar(lootIcon[i].transform.parent, null, -1);
-            if (lootIcon[i] != null)
-            {
-                lootIcon[i].gameObject.SetActive(filled);
-                if (filled)
-                {
-                    YardPack pack = Object.FindObjectOfType<YardPack>();
-                    if (pack == null || !pack.PaintItemDurable(lootId[i], lootIcon[i], lootMark[i], lootDurability[i], lootFill[i]))
-                    {
-                        lootIcon[i].sprite = null;
-                        lootIcon[i].color = Color.white;
-                        if (lootMark[i] != null) lootMark[i].text = "?";
-                    }
-                }
-                else if (lootMark[i] != null)
-                    lootMark[i].text = "";
-            }
-            if (lootCountText[i] != null)
-            {
-                lootCountText[i].gameObject.SetActive(filled && lootCount[i] > 1);
-                if (filled) lootCountText[i].text = lootCount[i].ToString();
-            }
-        }
+        bool stacks = pack != null && pack.Stacks(id);
+        chestGrid.TryAutoPlace(id, count, fill, -1, stacks, YardPack.StackLimit);
+        RefreshGridUi();
     }
 
     Image NewImage(string name, Transform parent)
@@ -675,40 +536,5 @@ public class YardChest : MonoBehaviour, IYardStore
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Overflow;
         return text;
-    }
-}
-
-public class ChestSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerExitHandler
-{
-    public YardChest chest;
-    public int index;
-
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        if (chest == null) return;
-        if (eventData.button == PointerEventData.InputButton.Left)
-        {
-            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (shift) chest.ShiftClick(index);
-            else chest.Click(index);
-        }
-        else if (eventData.button == PointerEventData.InputButton.Right)
-            chest.AltClick(index);
-    }
-
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        if (chest == null) return;
-        string id;
-        int count;
-        if (!chest.Peek(index, out id, out count)) return;
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ShowItemDurable(id, chest.DurabilityAt(index), (RectTransform)transform);
-    }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.HideName();
     }
 }
