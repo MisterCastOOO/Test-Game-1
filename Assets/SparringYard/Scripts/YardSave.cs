@@ -16,6 +16,49 @@ public static class YardSave
     static bool readWarningLogged;
     static bool writeWarningLogged;
     public static bool LoadFailed;
+    static bool pendingNewWorld;
+    static int pendingNewSeed;
+
+    public static bool TakeNewWorld(out int seed)
+    {
+        seed = pendingNewSeed;
+        bool had = pendingNewWorld;
+        pendingNewWorld = false;
+        return had;
+    }
+
+    public static void ResolveWorldSeed(Slot slot, out int seed, out int generatorVersion)
+    {
+        generatorVersion = YardWorldGen.LegacyGenerator;
+        if (slot != null && slot.generatorVersion == YardWorldGen.BiomeGenerator
+            && (slot.hasWorldSeed || slot.worldSeed != 0))
+            generatorVersion = YardWorldGen.BiomeGenerator;
+        if (slot != null && (slot.worldSeed != 0 || (slot.hasWorldSeed && generatorVersion == YardWorldGen.BiomeGenerator)))
+            seed = slot.worldSeed;
+        else
+            seed = YardWorldGen.LegacySeed;
+    }
+
+    public static int RollWorldSeed(int previous, bool hasPrevious)
+    {
+        int seed;
+        do
+        {
+            byte[] bytes = Guid.NewGuid().ToByteArray();
+            seed = (int)(BitConverter.ToUInt32(bytes, 0) % 999999999u) + 1;
+        } while (hasPrevious && seed == previous);
+        return seed;
+    }
+
+    public static bool SavedWorldSeed(out int seed)
+    {
+        seed = YardWorldGen.LegacySeed;
+        Slot slot;
+        if (!TryRead(out slot)) return false;
+        int generator;
+        ResolveWorldSeed(slot, out seed, out generator);
+        return true;
+    }
 
     [Serializable]
     public class SlotItem
@@ -124,6 +167,9 @@ public static class YardSave
 
         // v3 chunk-streamed open world fields.
         public int worldSeed;
+        public bool hasWorldSeed;
+        // 0 = original forest-only generator, used by saves from before seeded biomes.
+        public int generatorVersion;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -166,6 +212,12 @@ public static class YardSave
     // One slot. A new game replaces whatever was saved before.
     public static bool CreateNew()
     {
+        return CreateNew(null);
+    }
+
+    // Blank text rolls a new seed. Numbers are used directly; other text is hashed.
+    public static bool CreateNew(string enteredSeed)
+    {
         PendingLoad = false;
         var slot = new Slot();
         YardTuning table = YardTuning.Current;
@@ -174,11 +226,22 @@ public static class YardSave
         slot.health = table.survival.maxHealth;
         slot.thirst = table.survival.startThirst;
         slot.hunger = table.survival.startHunger;
-        slot.worldSeed = table.world != null ? table.world.worldSeed : 41;
+        int seed;
+        if (!YardWorldGen.TryParseSeed(enteredSeed, out seed))
+        {
+            int previous;
+            bool hadPrevious = SavedWorldSeed(out previous);
+            seed = RollWorldSeed(previous, hadPrevious);
+        }
+        slot.worldSeed = seed;
+        slot.hasWorldSeed = true;
+        slot.generatorVersion = YardWorldGen.BiomeGenerator;
         slot.created = DateTime.UtcNow.ToString("o");
         slot.volume = Volume();
         if (!WriteSlot(slot)) return false;
         savedCreated = slot.created;
+        pendingNewWorld = true;
+        pendingNewSeed = seed;
         LoadFailed = false;
         Debug.Log("New save written to " + FilePath);
         return true;
@@ -258,6 +321,7 @@ public static class YardSave
 
     public static bool LoadIntoScene()
     {
+        pendingNewWorld = false;
         Slot slot;
         if (!TryRead(out slot))
         {

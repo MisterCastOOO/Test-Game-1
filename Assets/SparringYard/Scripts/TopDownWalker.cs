@@ -385,8 +385,7 @@ public class TopDownWalker : MonoBehaviour
         bool moving = move.sqrMagnitude > 0.01f;
         bool blocking = Defense.Blocking;
         bool running = moving && !blocking && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-        Vector2 beforeMove = transform.position;
-
+        Vector3 beforeMove = transform.position;
         if (moving)
         {
             float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
@@ -399,6 +398,7 @@ public class TopDownWalker : MonoBehaviour
         KeepOffDummy();
         KeepOffSolids();
         StayInside();
+        KeepOffWater(beforeMove);
 
         if (Defense.Blocking)
         {
@@ -407,7 +407,7 @@ public class TopDownWalker : MonoBehaviour
         }
 
         // Only drain stamina if the player actually moved while running.
-        Vector2 moved = (Vector2)transform.position - beforeMove;
+        Vector2 moved = (Vector2)transform.position - (Vector2)beforeMove;
         if (running && Time.deltaTime > 0f && Vector2.Dot(moved, move) > 0.00001f)
         {
             Stamina.Run(Time.deltaTime);
@@ -574,6 +574,36 @@ public class TopDownWalker : MonoBehaviour
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)
             transform.position += (Vector3)delta;
+    }
+
+    void KeepOffWater(Vector3 before)
+    {
+        YardChunks chunks = YardChunks.Current;
+        if (chunks == null || !chunks.UsesBiomes) return;
+        Vector3 after = transform.position;
+        if (after.x == before.x && after.y == before.y) return;
+        Vector2 offset = Feet() - (Vector2)after;
+        // If an older or externally moved position is already in water, allow leaving it.
+        if (chunks.IsDeepWater((Vector2)before + offset)) return;
+        if (DryPath(chunks, before, after, offset)) return;
+        var slideX = new Vector3(after.x, before.y, after.z);
+        var slideY = new Vector3(before.x, after.y, after.z);
+        if (Mathf.Abs(slideX.x - before.x) > 0.00001f && DryPath(chunks, before, slideX, offset))
+            transform.position = slideX;
+        else if (Mathf.Abs(slideY.y - before.y) > 0.00001f && DryPath(chunks, before, slideY, offset))
+            transform.position = slideY;
+        else
+            transform.position = new Vector3(before.x, before.y, after.z);
+    }
+
+    bool DryPath(YardChunks chunks, Vector3 from, Vector3 to, Vector2 offset)
+    {
+        Vector2 a = from;
+        Vector2 b = to;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / Mathf.Max(0.05f, tile * 0.25f)));
+        for (int i = 1; i <= steps; i++)
+            if (chunks.IsDeepWater(Vector2.Lerp(a, b, (float)i / steps) + offset)) return false;
+        return true;
     }
 
     void StayInside()

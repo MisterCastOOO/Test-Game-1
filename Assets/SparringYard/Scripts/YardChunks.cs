@@ -35,6 +35,9 @@ public class YardChunks : MonoBehaviour
         public ChunkCoord coord;
         public GameObject root;
         public SpriteRenderer ground;
+        public Texture2D biomeTexture;
+        public Sprite biomeSprite;
+        public bool biomePending;
         public List<YardScatter.PlannedItem> plan;
         public int nextPlanIndex;
 
@@ -62,6 +65,15 @@ public class YardChunks : MonoBehaviour
     public static YardChunks Current { get; private set; }
 
     public int WorldSeed { get; private set; }
+    public int GeneratorVersion { get; private set; }
+    public bool UsesBiomes { get { return GeneratorVersion == YardWorldGen.BiomeGenerator; } }
+    bool seedChosen;
+
+    void ResolveLegacyStart()
+    {
+        WorldSeed = YardWorldGen.LegacySeed;
+        GeneratorVersion = YardWorldGen.LegacyGenerator;
+    }
     public int LoadedCount { get { return loadedChunks.Count; } }
 
     readonly Dictionary<ChunkCoord, LoadedChunk> loadedChunks = new Dictionary<ChunkCoord, LoadedChunk>();
@@ -93,13 +105,31 @@ public class YardChunks : MonoBehaviour
     void Awake()
     {
         Current = this;
-        YardTuning.WorldGroup world = YardTuning.Current.world;
-        WorldSeed = world != null ? world.worldSeed : 41;
+        ResolveLegacyStart();
     }
 
     void OnDestroy()
     {
+        foreach (var kvp in loadedChunks) ReleaseBiomeGround(kvp.Value);
         if (Current == this) Current = null;
+    }
+
+    static void ReleaseBiomeGround(LoadedChunk chunk)
+    {
+        if (chunk.biomeSprite != null) Destroy(chunk.biomeSprite);
+        if (chunk.biomeTexture != null) Destroy(chunk.biomeTexture);
+        chunk.biomeSprite = null;
+        chunk.biomeTexture = null;
+    }
+
+    public bool IsDeepWater(Vector2 world)
+    {
+        return UsesBiomes && YardWorldGen.IsDeepWater(WorldSeed, world, tile);
+    }
+
+    void LogSeed()
+    {
+        Debug.Log("World seed: " + WorldSeed + (UsesBiomes ? " (biomes)" : " (original forest)"));
     }
 
     void Start()
@@ -114,6 +144,25 @@ public class YardChunks : MonoBehaviour
     public void EnsureStarted()
     {
         if (started) return;
+        if (!seedChosen)
+        {
+            int seed;
+            if (YardSave.TakeNewWorld(out seed))
+            {
+                WorldSeed = seed;
+                GeneratorVersion = YardWorldGen.BiomeGenerator;
+            }
+            else if (!YardSave.LoadFailed && !YardSave.PendingLoad)
+            {
+                // Pressing Play directly in SampleScene starts a fresh world too.
+                int previous;
+                bool hadPrevious = YardSave.SavedWorldSeed(out previous);
+                WorldSeed = YardSave.RollWorldSeed(previous, hadPrevious);
+                GeneratorVersion = YardWorldGen.BiomeGenerator;
+            }
+            seedChosen = true;
+            LogSeed();
+        }
         started = true;
         tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
@@ -260,6 +309,7 @@ public class YardChunks : MonoBehaviour
         sr.size = new Vector2(cw, cw);
         sr.sortingOrder = -20;
         chunk.ground = sr;
+        chunk.biomePending = UsesBiomes;
 
         // Index saved state for this chunk (if any).
         YardSave.ChunkData saved;
@@ -299,15 +349,26 @@ public class YardChunks : MonoBehaviour
             }
         }
 
-        chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile);
+        chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
         chunk.nextPlanIndex = 0;
         loadedChunks[coord] = chunk;
         return chunk;
     }
 
+    void PaintBiome(LoadedChunk chunk)
+    {
+        if (chunk == null || !chunk.biomePending) return;
+        chunk.biomePending = false;
+        float sizeTiles = ChunkWorld() / tile;
+        YardWorldGen.MakeGround(chunk.root.transform, WorldSeed,
+            new Vector2(chunk.coord.x * sizeTiles, chunk.coord.y * sizeTiles), sizeTiles, tile,
+            out chunk.biomeTexture, out chunk.biomeSprite);
+    }
+
     void FinishSpawning(LoadedChunk chunk)
     {
         if (chunk == null || chunk.plan == null) return;
+        PaintBiome(chunk);
         while (chunk.nextPlanIndex < chunk.plan.Count)
             SpawnNextItem(chunk);
     }
@@ -317,7 +378,7 @@ public class YardChunks : MonoBehaviour
         spawnQueue.Clear();
         foreach (var kvp in loadedChunks)
         {
-            if (!kvp.Value.FullySpawned) spawnQueue.Add(kvp.Value);
+            if (!kvp.Value.FullySpawned || kvp.Value.biomePending) spawnQueue.Add(kvp.Value);
         }
         if (spawnQueue.Count == 0) return;
 
@@ -329,10 +390,19 @@ public class YardChunks : MonoBehaviour
             return da.CompareTo(db);
         });
 
+        int painted = 0;
+        for (int i = 0; i < spawnQueue.Count && painted < 1; i++)
+        {
+            if (!spawnQueue[i].biomePending) continue;
+            PaintBiome(spawnQueue[i]);
+            painted++;
+        }
+
         int spawned = 0;
         for (int i = 0; i < spawnQueue.Count && spawned < budget; i++)
         {
             LoadedChunk chunk = spawnQueue[i];
+            if (chunk.biomePending) continue;
             while (!chunk.FullySpawned && spawned < budget)
             {
                 if (SpawnNextItem(chunk)) spawned++;
@@ -435,6 +505,7 @@ public class YardChunks : MonoBehaviour
             }
         }
 
+        ReleaseBiomeGround(chunk);
         if (chunk.root != null) Destroy(chunk.root);
         loadedChunks.Remove(chunk.coord);
     }
@@ -520,6 +591,8 @@ public class YardChunks : MonoBehaviour
             CaptureChunkIntoMemory(kvp.Value);
 
         slot.worldSeed = WorldSeed;
+        slot.hasWorldSeed = true;
+        slot.generatorVersion = GeneratorVersion;
         slot.hasChunks = true;
         slot.chunks.Clear();
         // Write all changed chunks (both currently loaded and previously unloaded).
@@ -534,7 +607,10 @@ public class YardChunks : MonoBehaviour
     {
         // Clear any existing loaded chunks and stray dynamic objects.
         foreach (var kvp in loadedChunks)
+        {
+            ReleaseBiomeGround(kvp.Value);
             if (kvp.Value.root != null) Destroy(kvp.Value.root);
+        }
         loadedChunks.Clear();
         savedChunks.Clear();
 
@@ -551,9 +627,13 @@ public class YardChunks : MonoBehaviour
             if (drop != null) Destroy(drop.gameObject);
         }
 
-        YardTuning.WorldGroup world = YardTuning.Current.world;
-        int defaultSeed = world != null ? world.worldSeed : 41;
-        WorldSeed = slot.worldSeed != 0 ? slot.worldSeed : defaultSeed;
+        int restoredSeed;
+        int restoredGenerator;
+        YardSave.ResolveWorldSeed(slot, out restoredSeed, out restoredGenerator);
+        WorldSeed = restoredSeed;
+        GeneratorVersion = restoredGenerator;
+        seedChosen = true;
+        LogSeed();
         tile = Mathf.Max(0.0001f, YardFit.TileWorld());
 
         if (slot.hasChunks && slot.chunks != null)

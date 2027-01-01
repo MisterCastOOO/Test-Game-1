@@ -89,6 +89,116 @@ public static class YardScatter
         return items;
     }
 
+    public static List<PlannedItem> PlanChunk(int worldSeed, int cx, int cy, float chunkWorld, float tile, bool biomes)
+    {
+        if (!biomes) return PlanChunk(worldSeed, cx, cy, chunkWorld, tile);
+        var items = new List<PlannedItem>(180);
+        var taken = new List<Vector4>(180);
+        YardTuning.BiomeGroup t = YardTuning.Current.biomes ?? new YardTuning.BiomeGroup();
+
+        if (cx == 0 && cy == 0)
+            AddStartingResources(items, taken, worldSeed, tile);
+
+        float deepTrees = Mathf.Max(1f, t.deepWoodsTrees);
+        float hillRocks = Mathf.Max(1f, t.hillsRocks);
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Tree", "tree", 6.3f, 3.4f, 1.15f, 0.3125f,
+            1f, deepTrees, Mathf.Max(0f, t.plainsTrees), Mathf.Max(0f, t.hillsTrees));
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Boulder", "boulder", 0.95f, 5.4f, 0.85f, 1f,
+            1f, 0.55f, 0.15f, hillRocks);
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Bush", "bush", 1.05f, 3.8f, 0.7f, 0.8f,
+            1f, 1.1f, 0.4f, 0.3f);
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Stone", "stone", 0.42f, 3.1f, 0.45f, 0.72f,
+            1f, 0.6f, 0.5f, hillRocks);
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Flint", "flint", 0.36f, 4.6f, 0.4f, 0.55f,
+            1f, 0.6f, 0.65f, hillRocks);
+        return items;
+    }
+
+    // A small, deterministic supply near every starting clearing keeps the first day playable.
+    static void AddStartingResources(List<PlannedItem> items, List<Vector4> taken, int seed, float tile)
+    {
+        var rng = new System.Random(ChunkSeed(seed ^ 0x51A7, 0, 0));
+        string[] kinds = { "tree", "bush", "boulder", "stone", "flint", "tree", "bush", "stone" };
+        string[] names = { "Tree", "Bush", "Boulder", "Stone", "Flint", "Tree", "Bush", "Stone" };
+        float[] heights = { 6.3f, 1.05f, 0.95f, 0.42f, 0.36f, 6.3f, 1.05f, 0.42f };
+        float[] radii = { 1.15f, 0.7f, 0.85f, 0.45f, 0.4f, 1.15f, 0.7f, 0.45f };
+        int trees = 0, bushes = 0, boulders = 0, pickups = 0;
+        // Mirror the arrangement by seed, while keeping it north or south of the chest and dummy.
+        float rotate = (float)rng.NextDouble() * Mathf.PI * 2f;
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            float angle = rotate + i * Mathf.PI * 2f / kinds.Length;
+            float distance = 5.2f + (float)rng.NextDouble() * 1.2f;
+            var p = new Vector2(Mathf.Cos(angle) * distance * tile, Mathf.Sin(angle) * distance * tile);
+            int id;
+            string kind = kinds[i];
+            if (kind == "tree") id = trees++;
+            else if (kind == "bush") id = bushes++;
+            else if (kind == "boulder") id = boulders++;
+            else id = pickups++;
+            items.Add(new PlannedItem { name = names[i], kind = kind, spawnId = id, worldPos = p, height = heights[i] * tile });
+            taken.Add(new Vector4(p.x, p.y, radii[i] * tile, 0f));
+        }
+    }
+
+    static void BiomeFill(List<PlannedItem> items, List<Vector4> taken, int seed, int cx, int cy,
+        float chunkWorld, float tile, string name, string kind, float height, float spacing, float radius,
+        float chance, float forest, float deep, float plains, float hills)
+    {
+        int id = 0;
+        for (int i = 0; i < items.Count; i++)
+        {
+            string k = items[i].kind;
+            bool pickup = (kind == "stone" || kind == "flint") && (k == "stone" || k == "flint");
+            if (k == kind || pickup) id = Mathf.Max(id, items[i].spawnId + 1);
+        }
+
+        int salt = kind == "tree" ? 101 : kind == "boulder" ? 102 : kind == "bush" ? 103 : kind == "stone" ? 104 : 105;
+        var rng = new System.Random(ChunkSeed(unchecked(seed + salt * 7919), cx, cy));
+        float most = Mathf.Max(0.01f, Mathf.Max(Mathf.Max(forest, deep), Mathf.Max(plains, hills)));
+        // A uniform candidate grid avoids seams; biome weights change the chance at each position.
+        float maxChance = Mathf.Min(1f, chance * most);
+        float step = Mathf.Max(0.8f, spacing / Mathf.Sqrt(Mathf.Max(1f, chance * most / maxChance)));
+        int cells = Mathf.Max(1, Mathf.RoundToInt(chunkWorld / tile / step));
+        float cell = chunkWorld / cells;
+        float expected = chance * most * (cell / tile) * (cell / tile) / (spacing * spacing);
+        float minX = cx * chunkWorld - chunkWorld * 0.5f;
+        float minY = cy * chunkWorld - chunkWorld * 0.5f;
+
+        for (int y = 0; y < cells; y++)
+        {
+            for (int x = 0; x < cells; x++)
+            {
+                float roll = (float)rng.NextDouble();
+                float px = minX + (x + 0.08f + 0.84f * (float)rng.NextDouble()) * cell;
+                float py = minY + (y + 0.08f + 0.84f * (float)rng.NextDouble()) * cell;
+                if (cx == 0 && cy == 0 && px * px + py * py < tile * tile * 3.3f * 3.3f) continue;
+                YardWorldGen.Sample biome = YardWorldGen.At(seed, px / tile, py / tile);
+                if (biome.water > 0.05f || biome.shore > 0.55f) continue;
+                float density = biome.Weight(forest, deep, plains, hills);
+                float localChance = Mathf.Clamp01(expected * density / most);
+                if (roll >= localChance) continue;
+                float need = radius * tile;
+                bool blocked = false;
+                for (int i = 0; i < taken.Count; i++)
+                {
+                    Vector4 spot = taken[i];
+                    float dx = spot.x - px;
+                    float dy = spot.y - py;
+                    float minD = spot.z + need;
+                    if (dx * dx + dy * dy < minD * minD) { blocked = true; break; }
+                }
+                if (blocked) continue;
+                items.Add(new PlannedItem
+                {
+                    name = name, kind = kind, spawnId = id++,
+                    worldPos = new Vector2(px, py), height = height * tile
+                });
+                taken.Add(new Vector4(px, py, need, 0f));
+            }
+        }
+    }
+
     static void Fill(
         List<PlannedItem> items,
         System.Random rng,

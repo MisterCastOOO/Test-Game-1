@@ -8,6 +8,8 @@ public class YardMainMenu : MonoBehaviour
     Font font;
     GameObject home;
     GameObject settings;
+    GameObject newGamePanel;
+    InputField seedInput;
     Text volumeReadout;
 
     static readonly Color Ink = new Color(0.95f, 0.91f, 0.82f, 1f);
@@ -66,16 +68,46 @@ public class YardMainMenu : MonoBehaviour
         if (YardSave.HasSave())
         {
             Button(home.transform, "Continue", new Vector2(0f, 60f), ContinueGame);
-            Button(home.transform, "New Game", new Vector2(0f, -30f), NewGame);
+            Button(home.transform, "New Game", new Vector2(0f, -30f), ShowNewGame);
             Button(home.transform, "Settings", new Vector2(0f, -120f), ShowSettings);
             Button(home.transform, "Quit", new Vector2(0f, -210f), Quit);
         }
         else
         {
-            Button(home.transform, "New Game", new Vector2(0f, 40f), NewGame);
+            Button(home.transform, "New Game", new Vector2(0f, 40f), ShowNewGame);
             Button(home.transform, "Settings", new Vector2(0f, -50f), ShowSettings);
             Button(home.transform, "Quit", new Vector2(0f, -140f), Quit);
         }
+
+        int savedSeed;
+        if (YardSave.SavedWorldSeed(out savedSeed))
+            Label(home.transform, "Saved world seed: " + savedSeed, 22, Ink, new Vector2(0f, -290f), new Vector2(560f, 36f), FontStyle.Normal);
+
+        newGamePanel = new GameObject("NewGamePanel");
+        newGamePanel.transform.SetParent(canvasGo.transform, false);
+        var newRt = newGamePanel.AddComponent<RectTransform>();
+        newRt.anchorMin = newRt.anchorMax = new Vector2(0.5f, 0.5f);
+        newRt.sizeDelta = new Vector2(760f, 640f);
+        Label(newGamePanel.transform, "New Game", 52, Gold, new Vector2(0f, 230f), new Vector2(700f, 70f), FontStyle.Bold);
+        Label(newGamePanel.transform, "A new game replaces the saved slot.", 22, Ink, new Vector2(0f, 160f), new Vector2(700f, 36f), FontStyle.Normal);
+
+        GameObject field = Panel(newGamePanel.transform, new Vector2(0f, 65f), new Vector2(480f, 64f));
+        seedInput = field.AddComponent<InputField>();
+        Text inputText = Label(field.transform, "", 28, Ink, Vector2.zero, new Vector2(440f, 56f), FontStyle.Normal);
+        Text placeholder = Label(field.transform, "Seed (optional)", 28, new Color(Ink.r, Ink.g, Ink.b, 0.55f), Vector2.zero, new Vector2(440f, 56f), FontStyle.Italic);
+        inputText.supportRichText = false;
+        inputText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        inputText.verticalOverflow = VerticalWrapMode.Truncate;
+        inputText.raycastTarget = false;
+        placeholder.raycastTarget = false;
+        seedInput.textComponent = inputText;
+        seedInput.placeholder = placeholder;
+        seedInput.lineType = InputField.LineType.SingleLine;
+        seedInput.characterLimit = 40;
+        Label(newGamePanel.transform, "Leave blank for a new world, or enter a seed to replay one.", 22, Ink, new Vector2(0f, 5f), new Vector2(740f, 36f), FontStyle.Normal);
+        Button(newGamePanel.transform, "Start", new Vector2(0f, -90f), NewGame);
+        Button(newGamePanel.transform, "Back", new Vector2(0f, -180f), ShowHome);
+        newGamePanel.SetActive(false);
 
         settings = new GameObject("Settings");
         settings.transform.SetParent(canvasGo.transform, false);
@@ -113,10 +145,18 @@ public class YardMainMenu : MonoBehaviour
         SceneManager.LoadScene(YardSave.YardScene);
     }
 
+    void ShowNewGame()
+    {
+        home.SetActive(false);
+        settings.SetActive(false);
+        seedInput.text = "";
+        newGamePanel.SetActive(true);
+    }
+
     void NewGame()
     {
         YardSave.PendingLoad = false;
-        if (!YardSave.CreateNew()) return;
+        if (!YardSave.CreateNew(seedInput != null ? seedInput.text : null)) return;
         SceneManager.LoadScene(YardSave.YardScene);
     }
 
@@ -129,6 +169,7 @@ public class YardMainMenu : MonoBehaviour
     void ShowHome()
     {
         settings.SetActive(false);
+        newGamePanel.SetActive(false);
         home.SetActive(true);
     }
 

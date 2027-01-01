@@ -239,9 +239,37 @@ public class YardTuning : ScriptableObject
         [Tooltip("Max scatter objects spawned per frame when streaming chunks in. Lower is smoother; higher fills faster.")]
         public int spawnsPerFrame = 24;
 
-        // Fixed world seed for deterministic forest chunk generation. Later cards can swap in a per-game seed.
-        [Tooltip("Fixed world seed for deterministic forest chunk generation. Later cards can swap in a per-game seed.")]
+        // Legacy fixed seed used to test the original forest. New Games roll their own seed; old saves without a seed use 41.
+        [Tooltip("Legacy fixed seed used to test the original forest. New Games roll their own seed; old saves without a seed use 41.")]
         public int worldSeed = 41;
+    }
+
+    [System.Serializable]
+    public class BiomeGroup
+    {
+        [Tooltip("Approximate size of biome patches, in tiles. Smaller values make biomes change more often.")]
+        public float biomeSizeTiles = 36f;
+        [Tooltip("Elevation below this value becomes ponds and lakes. Higher values create more water.")]
+        public float waterLevel = 0.28f;
+        [Tooltip("Elevation above this value becomes hills and rocky ground.")]
+        public float hillLevel = 0.69f;
+        [Tooltip("Dry forest radius around the starting chest and dummy, in tiles.")]
+        public float startingAreaRadiusTiles = 7f;
+        [Tooltip("Distance over which the starting forest blends into the surrounding biomes, in tiles.")]
+        public float startingBlendTiles = 10f;
+        [Tooltip("Distance between the dry land routes that cross water, in tiles.")]
+        public float landRouteSpacingTiles = 64f;
+        [Tooltip("Width of each dry land route across water, in tiles.")]
+        public float landRouteWidthTiles = 4f;
+
+        [Tooltip("Deep woods tree density relative to normal forest.")]
+        public float deepWoodsTrees = 2.2f;
+        [Tooltip("Plains tree density relative to normal forest.")]
+        public float plainsTrees = 0.08f;
+        [Tooltip("Hills tree density relative to normal forest.")]
+        public float hillsTrees = 0.25f;
+        [Tooltip("Hills boulder, stone and flint density relative to normal forest.")]
+        public float hillsRocks = 3f;
     }
 
     [System.Serializable]
@@ -366,6 +394,7 @@ public class YardTuning : ScriptableObject
     public TimeGroup time = new TimeGroup();
     public SaveGroup save = new SaveGroup();
     public WorldGroup world = new WorldGroup();
+    public BiomeGroup biomes = new BiomeGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
