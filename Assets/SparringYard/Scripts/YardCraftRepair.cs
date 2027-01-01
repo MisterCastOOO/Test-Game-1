@@ -52,7 +52,7 @@ public partial class YardCraft
 
     void WrapCraftRows(int n)
     {
-        int columns = Mathf.Max(1, YardTuning.Current.durability.craftEntriesPerRow);
+        int columns = Mathf.Max(1, YardTuning.Current.gridInventory.craftColumns);
         if (n <= columns) return;
         int visibleRows = (n + columns - 1) / columns;
         int index = 0;
@@ -60,10 +60,10 @@ public partial class YardCraft
         {
             if (index >= n) break;
             var rt = row.GetComponent<RectTransform>();
-            rt.anchoredPosition = new Vector2(16f + (index % columns) * 250f, -40f - (index / columns) * 104f);
+            rt.anchoredPosition = new Vector2((index % columns) * CraftColumnPitch(), -32f - (index / columns) * (YardTuning.Current.gridInventory.craftRowHeight + 4f));
             index++;
         }
-        rootRt.sizeDelta = new Vector2(16f + columns * 250f, 150f + (visibleRows - 1) * 104f);
+        rootRt.sizeDelta = new Vector2(CraftAreaWidth(), 36f + visibleRows * (YardTuning.Current.gridInventory.craftRowHeight + 4f));
     }
 }
 

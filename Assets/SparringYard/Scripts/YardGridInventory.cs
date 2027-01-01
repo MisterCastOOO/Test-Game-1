@@ -576,6 +576,11 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 frt.anchoredPosition = new Vector2(col * pitch, -row * pitch);
                 frt.sizeDelta = new Vector2(outer, outer);
                 cellFrames[col, row] = frame;
+                if (YardInventoryArt.Apply(frame, "grid/cell_normal", false))
+                {
+                    // Art cells are the full 48x48 cell, placed on the 52 px pitch.
+                    frt.sizeDelta = new Vector2(cellSize, cellSize);
+                }
 
                 var innerGo = new GameObject("Inner");
                 innerGo.transform.SetParent(frameGo.transform, false);
@@ -589,6 +594,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 irt.anchoredPosition = new Vector2(border, -border);
                 irt.sizeDelta = new Vector2(cellSize, cellSize);
                 cellInteriors[col, row] = inner;
+                if (frame.sprite != null) inner.enabled = false;
             }
         }
 
@@ -622,7 +628,10 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 hrt.anchorMin = new Vector2(0f, 1f);
                 hrt.anchorMax = new Vector2(0f, 1f);
                 hrt.pivot = new Vector2(0f, 1f);
-                hrt.anchoredPosition = new Vector2(col * pitch + border, -(row * pitch + border));
+                bool artCells = cellFrames[col, row] != null && cellFrames[col, row].sprite != null;
+                hrt.anchoredPosition = artCells
+                    ? new Vector2(col * pitch, -row * pitch)
+                    : new Vector2(col * pitch + border, -(row * pitch + border));
                 hrt.sizeDelta = new Vector2(cellSize, cellSize);
                 img.gameObject.SetActive(false);
                 highlightCells[col, row] = img;
@@ -657,11 +666,22 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             var bg = tileGo.AddComponent<Image>();
             bg.color = g.itemFillColor;
             bg.raycastTarget = false;
+            bool artCell = cellFrames != null && cellFrames.Length > 0 && cellFrames[0, 0] != null && cellFrames[0, 0].sprite != null;
+            int inset = artCell ? 0 : border;
+            if (artCell && (w > 1 || h > 1))
+            {
+                if (!YardInventoryArt.Apply(bg, "grid/occupied_block_backdrop_9slice", true))
+                    bg.color = g.itemFillColor;
+            }
+            else if (artCell)
+            {
+                bg.color = Color.clear;
+            }
             var trt = bg.rectTransform;
             trt.anchorMin = new Vector2(0f, 1f);
             trt.anchorMax = new Vector2(0f, 1f);
             trt.pivot = new Vector2(0f, 1f);
-            trt.anchoredPosition = new Vector2(item.x * pitch + border, -(item.y * pitch + border));
+            trt.anchoredPosition = new Vector2(item.x * pitch + inset, -(item.y * pitch + inset));
             trt.sizeDelta = new Vector2(pxW, pxH);
 
             // Icon scaled into the (52*W - 4) x (52*H - 4) rect; rotated 90 deg when item.rotated is true.
@@ -698,15 +718,20 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             // Stack count in lower right (always upright).
             if (item.count > 1)
             {
-                Text count = MakeLabel("Count", tileGo.transform, item.count.ToString(), 15, TextAnchor.LowerRight);
-                var crt = count.rectTransform;
-                crt.anchorMin = Vector2.zero;
-                crt.anchorMax = Vector2.one;
-                crt.offsetMin = new Vector2(0f, 2f);
-                crt.offsetMax = new Vector2(-4f, 0f);
-                var outline = count.gameObject.AddComponent<Outline>();
-                outline.effectColor = Color.black;
-                outline.effectDistance = new Vector2(1f, -1f);
+                float digitH = g.digitHeight;
+                bool drewDigits = YardInventoryArt.DrawDigits(tileGo.transform, item.count.ToString(), pxW - 3f, pxH - digitH - 2f, true);
+                if (!drewDigits)
+                {
+                    Text count = MakeLabel("Count", tileGo.transform, item.count.ToString(), 15, TextAnchor.LowerRight);
+                    var crt = count.rectTransform;
+                    crt.anchorMin = Vector2.zero;
+                    crt.anchorMax = Vector2.one;
+                    crt.offsetMin = new Vector2(0f, 2f);
+                    crt.offsetMax = new Vector2(-4f, 0f);
+                    var outline = count.gameObject.AddComponent<Outline>();
+                    outline.effectColor = Color.black;
+                    outline.effectDistance = new Vector2(1f, -1f);
+                }
             }
 
             // Water skin bar along bottom.
@@ -799,6 +824,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
         else
         {
             ClearHighlights();
+            PaintHover(cx, cy);
             YardGridItem hovered = grid.ItemAt(cx, cy);
             if (hovered != null) p.ShowItemFull(hovered.id, hovered.durability, rootRt);
             else p.HideName();
@@ -859,7 +885,9 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 if (img == null) continue;
                 if (inside)
                 {
-                    img.color = col;
+                    string art = valid ? "grid/cell_valid" : "grid/cell_invalid";
+                    if (!YardInventoryArt.Apply(img, art, false))
+                        img.color = col;
                     img.gameObject.SetActive(true);
                 }
                 else if (img.gameObject.activeSelf)
@@ -868,6 +896,16 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 }
             }
         }
+    }
+
+    void PaintHover(int col, int row)
+    {
+        if (highlightCells == null || grid == null) return;
+        if (col < 0 || row < 0 || col >= grid.Cols || row >= grid.Rows) return;
+        Image img = highlightCells[col, row];
+        if (img == null) return;
+        if (!YardInventoryArt.Apply(img, "grid/cell_hover", false)) return;
+        img.gameObject.SetActive(true);
     }
 
     public void ClearHighlights()

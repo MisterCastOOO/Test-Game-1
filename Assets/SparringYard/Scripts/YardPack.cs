@@ -44,6 +44,7 @@ public partial class YardPack : MonoBehaviour
         public int index;
         public Image waterBack;
         public RectTransform waterFill;
+        public string artSlot;
     }
 
     static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>();
@@ -1328,43 +1329,18 @@ public partial class YardPack : MonoBehaviour
     void BuildPack(Transform canvas)
     {
         YardTuning.GridInventoryGroup g = GridTuning;
-        const float pad = 16f;
-        const float colGap = 20f;
-        const float eqGap = 12f;
-        const float labelH = 18f;
+        float winW = g.windowWidth;
+        float winH = g.windowHeight;
+        float border = g.windowBorder;
+        float inset = g.contentInset;
+        float contentL = border + inset;
+        float contentT = border + inset;
+        float equipCol = g.equipColumn;
+        float equipGap = g.equipGap;
+        float equipW = 3f * equipCol + 2f * equipGap;
 
         float hotSize = Mathf.Max(24, g.hotbarSlotSize);
         float hotGap = Mathf.Max(2, g.hotbarGap);
-        float hotBarW = HotCount * hotSize + (HotCount - 1) * hotGap;
-
-        Vector2 gridPx = YardGridWidget.GridPixelSize(packGrid.Cols, packGrid.Rows);
-
-        // Compute equipment column widths & row heights from tunable slot cell sizes.
-        Vector2 sMain = EquipSlotPixels(YardEquipSlot.MainHand);
-        Vector2 sHead = EquipSlotPixels(YardEquipSlot.Head);
-        Vector2 sOff = EquipSlotPixels(YardEquipSlot.OffHand);
-        Vector2 sHands = EquipSlotPixels(YardEquipSlot.Hands);
-        Vector2 sChest = EquipSlotPixels(YardEquipSlot.Chest);
-        Vector2 sFeet = EquipSlotPixels(YardEquipSlot.Feet);
-        Vector2 sJewel = EquipSlotPixels(YardEquipSlot.Jewelry);
-        Vector2 sLegs = EquipSlotPixels(YardEquipSlot.Legs);
-
-        float eqCol0W = Mathf.Max(sMain.x, Mathf.Max(sHands.x, sJewel.x));
-        float eqCol1W = Mathf.Max(sHead.x, Mathf.Max(sChest.x, sLegs.x));
-        float eqCol2W = Mathf.Max(sOff.x, sFeet.x);
-        float equipW = eqCol0W + eqGap + eqCol1W + eqGap + eqCol2W;
-
-        float eqRow0H = labelH + Mathf.Max(sMain.y, Mathf.Max(sHead.y, sOff.y));
-        float eqRow1H = labelH + Mathf.Max(sHands.y, Mathf.Max(sChest.y, sFeet.y));
-        float eqRow2H = labelH + Mathf.Max(sJewel.y, sLegs.y);
-        float equipTotalH = eqRow0H + eqGap + eqRow1H + eqGap + eqRow2H;
-
-        float leftW = Mathf.Max(gridPx.x, hotBarW);
-        float leftH = 12f + hotSize + 18f + gridPx.y + 56f;
-        float rightH = 12f + 30f + equipTotalH + 20f;
-
-        float width = pad + leftW + colGap + equipW + pad;
-        float height = Mathf.Max(leftH, rightH);
 
         var rootGo = new GameObject("PackRoot");
         rootGo.transform.SetParent(canvas, false);
@@ -1372,8 +1348,8 @@ public partial class YardPack : MonoBehaviour
         rootRt.anchorMin = new Vector2(0f, 1f);
         rootRt.anchorMax = new Vector2(0f, 1f);
         rootRt.pivot = new Vector2(0f, 1f);
-        rootRt.anchoredPosition = new Vector2(24f, -24f);
-        rootRt.sizeDelta = new Vector2(width, height);
+        rootRt.anchoredPosition = new Vector2(g.windowLeft, -g.windowTop);
+        rootRt.sizeDelta = new Vector2(winW, winH);
         panelRt = rootRt;
 
         var backdrop = NewImage("Pack", rootGo.transform, null);
@@ -1382,18 +1358,54 @@ public partial class YardPack : MonoBehaviour
         brt.anchorMax = Vector2.one;
         brt.offsetMin = Vector2.zero;
         brt.offsetMax = Vector2.zero;
-        backdrop.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = backdrop.gameObject.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(2f, -2f);
+        if (!YardInventoryArt.Apply(backdrop, "window/window_frame_9slice", true))
+        {
+            backdrop.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+            var rim = backdrop.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+            rim.effectDistance = new Vector2(2f, -2f);
+        }
         sheet = backdrop.gameObject;
 
-        // Hotbar (always visible at top-left even when pack is closed).
-        float hotY = height - 12f - hotSize * 0.5f;
+        // Header plate centred on the top border.
+        var header = NewImage("Header", backdrop.transform, null);
+        var hrt = header.rectTransform;
+        hrt.anchorMin = new Vector2(0.5f, 1f);
+        hrt.anchorMax = new Vector2(0.5f, 1f);
+        hrt.pivot = new Vector2(0.5f, 1f);
+        hrt.anchoredPosition = new Vector2(0f, 6f);
+        hrt.sizeDelta = new Vector2(g.headerWidth, g.headerHeight);
+        header.raycastTarget = false;
+        if (!YardInventoryArt.Apply(header, "window/header_plate_9slice", true))
+            header.color = new Color(0.16f, 0.14f, 0.11f, 0.96f);
+        Text headerText = MakeText("HeaderText", header.transform, "Inventory", 20, TextAnchor.MiddleCenter);
+        headerText.rectTransform.anchorMin = Vector2.zero;
+        headerText.rectTransform.anchorMax = Vector2.one;
+        headerText.rectTransform.offsetMin = Vector2.zero;
+        headerText.rectTransform.offsetMax = Vector2.zero;
+        headerText.raycastTarget = false;
+
+        // Close button in the top-right of the frame.
+        var close = NewImage("Close", backdrop.transform, null);
+        var crt = close.rectTransform;
+        crt.anchorMin = new Vector2(1f, 1f);
+        crt.anchorMax = new Vector2(1f, 1f);
+        crt.pivot = new Vector2(1f, 1f);
+        crt.anchoredPosition = new Vector2(-(border + 4f), -3f);
+        crt.sizeDelta = new Vector2(g.closeButtonSize, g.closeButtonSize);
+        if (!YardInventoryArt.Apply(close, "window/close_button_normal", false))
+            close.color = new Color(0.45f, 0.22f, 0.18f, 1f);
+        var closeClick = close.gameObject.AddComponent<YardInventoryClose>();
+        closeClick.pack = this;
+
+        // Hotbar stays above the window and remains visible when the pack is closed.
+        float hotY = winH + 8f + hotSize * 0.5f;
         for (int i = 0; i < HotCount; i++)
         {
-            float x = pad + i * (hotSize + hotGap) + hotSize * 0.5f;
+            float x = i * (hotSize + hotGap) + hotSize * 0.5f;
             SlotView view = MakeSlot(rootGo.transform, "hot", i, new Vector2(x, hotY), new Vector2(hotSize, hotSize));
+            if (YardInventoryArt.Apply(view.frame, "grid/cell_normal", false))
+                view.artSlot = "hot";
             Text key = MakeText("Key", view.frame.transform, (i + 1).ToString(), 13, TextAnchor.UpperLeft);
             var krt = key.rectTransform;
             krt.anchorMin = Vector2.zero;
@@ -1404,67 +1416,110 @@ public partial class YardPack : MonoBehaviour
             key.raycastTarget = false;
         }
 
-        // Pack title above equipment column.
-        float equipLeft = pad + leftW + colGap;
-        Text title = MakeText("Title", backdrop.transform, "EQUIPMENT", 20, TextAnchor.MiddleLeft);
-        title.rectTransform.anchorMin = new Vector2(0f, 1f);
-        title.rectTransform.anchorMax = new Vector2(0f, 1f);
-        title.rectTransform.pivot = new Vector2(0f, 1f);
-        title.rectTransform.anchoredPosition = new Vector2(equipLeft, -12f);
-        title.rectTransform.sizeDelta = new Vector2(equipW, 24f);
-        title.raycastTarget = false;
+        Text equipTitle = MakeText("EquipmentTitle", backdrop.transform, "Equipment", 20, TextAnchor.MiddleCenter);
+        PlaceTopLeft(equipTitle.rectTransform, contentL, contentT, equipW, 22f);
+        equipTitle.raycastTarget = false;
 
-        // Pack Grid Widget below hotbar.
+        float ey = contentT + 22f;
+        float[] cols = { contentL, contentL + equipCol + equipGap, contentL + 2f * (equipCol + equipGap) };
+        float rowPitch = equipCol + equipGap;
+
+        MakeEquipSlot(backdrop.transform, "MAIN HAND", YardEquipSlot.MainHand, cols[0], ey, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(backdrop.transform, "HEAD", YardEquipSlot.Head, cols[1], ey, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(backdrop.transform, "OFF HAND", YardEquipSlot.OffHand, cols[2], ey, new Vector2(equipCol, equipCol));
+
+        MakeEquipSlot(backdrop.transform, "HANDS", YardEquipSlot.Hands, cols[0], ey + rowPitch, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(backdrop.transform, "CHEST", YardEquipSlot.Chest, cols[1], ey + rowPitch, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(backdrop.transform, "LEGS", YardEquipSlot.Legs, cols[2], ey + rowPitch, new Vector2(equipCol, equipCol));
+
+        float feetTop = ey + 2f * rowPitch;
+        MakeEquipSlot(backdrop.transform, "FEET", YardEquipSlot.Feet, cols[1], feetTop, new Vector2(equipCol, equipCol));
+        Vector2 jewel = EquipSlotPixels(YardEquipSlot.Jewelry);
+        float jewelLeft = cols[0] + (equipCol - jewel.x) * 0.5f;
+        float jewelTop = feetTop + (equipCol - jewel.y) * 0.5f;
+        MakeEquipSlot(backdrop.transform, "JEWELRY", YardEquipSlot.Jewelry, jewelLeft, jewelTop, jewel);
+
+        // Weight bar under the third equipment row.
+        float wy = feetTop + equipCol + 30f;
+        weightText = MakeWeightText("Weight", backdrop.transform, contentL, winH - (wy - 4f), equipW * 0.45f, TextAnchor.MiddleLeft);
+        weightText.rectTransform.pivot = new Vector2(0f, 0.5f);
+        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, contentL + equipW * 0.45f, winH - (wy + 28f), equipW * 0.55f, TextAnchor.MiddleLeft);
+        weightText.fontSize = 15;
+        weightWarning.fontSize = 14;
+
+        var bar = NewImage("WeightBar", backdrop.transform, null);
+        weightBarFrame = bar;
+        PlaceTopLeft(bar.rectTransform, contentL, wy + 6f, equipW, g.weightBarHeight);
+        bar.raycastTarget = false;
+        if (!YardInventoryArt.Apply(bar, "extras/weight_bar_frame_9slice", true))
+            bar.color = new Color(0.16f, 0.17f, 0.14f, 1f);
+        var fill = NewImage("WeightFill", bar.transform, null);
+        weightBarFill = fill;
+        var frt = fill.rectTransform;
+        frt.anchorMin = new Vector2(0f, 0f);
+        frt.anchorMax = new Vector2(0f, 1f);
+        frt.pivot = new Vector2(0f, 0.5f);
+        frt.anchoredPosition = new Vector2(4f, 0f);
+        frt.offsetMin = new Vector2(4f, 4f);
+        frt.offsetMax = new Vector2(4f, -4f);
+        frt.sizeDelta = new Vector2(0f, -8f);
+        fill.raycastTarget = false;
+        if (!YardInventoryArt.Apply(fill, "extras/weight_bar_fill_normal", false))
+            fill.color = new Color(0.72f, 0.62f, 0.38f, 1f);
+
+        // Backpack on the right.
+        float gx = contentL + equipW + g.equipToPackGap;
+        Vector2 gridPx = YardGridWidget.GridPixelSize(packGrid.Cols, packGrid.Rows);
+        Text packTitle = MakeText("BackpackTitle", backdrop.transform, "Backpack", 20, TextAnchor.MiddleCenter);
+        PlaceTopLeft(packTitle.rectTransform, gx, contentT, gridPx.x, 22f);
+        packTitle.raycastTarget = false;
+
         var gridGo = new GameObject("PackGrid");
         gridGo.transform.SetParent(backdrop.transform, false);
         var grt = gridGo.AddComponent<RectTransform>();
         grt.anchorMin = new Vector2(0f, 1f);
         grt.anchorMax = new Vector2(0f, 1f);
         grt.pivot = new Vector2(0f, 1f);
-        grt.anchoredPosition = new Vector2(pad, -(12f + hotSize + 18f));
+        grt.anchoredPosition = new Vector2(gx, -ey);
         packWidget = gridGo.AddComponent<YardGridWidget>();
         packWidget.Init(packGrid, this, null, font);
 
-        // Equipment slots beside the pack grid (3 columns x 3 rows).
-        float c0 = equipLeft + eqCol0W * 0.5f;
-        float c1 = equipLeft + eqCol0W + eqGap + eqCol1W * 0.5f;
-        float c2 = equipLeft + eqCol0W + eqGap + eqCol1W + eqGap + eqCol2W * 0.5f;
+        // Divider above the crafting area.
+        float cy = ey + gridPx.y + 18f;
+        var div = NewImage("CraftDivider", backdrop.transform, null);
+        PlaceTopLeft(div.rectTransform, contentL, cy - 10f, winW - 2f * border - 2f * inset, 5f);
+        div.raycastTarget = false;
+        if (!YardInventoryArt.Apply(div, "extras/divider_horizontal_9slice", true))
+            div.color = new Color(0.45f, 0.40f, 0.30f, 1f);
+        var orn = NewImage("CraftOrnament", backdrop.transform, null);
+        PlaceTopLeft(orn.rectTransform, contentL + (winW - 2f * border - 2f * inset) * 0.5f - 4f, cy - 10f, 9f, 5f);
+        orn.raycastTarget = false;
+        if (!YardInventoryArt.Apply(orn, "extras/divider_ornament", false))
+            orn.color = Color.clear;
 
-        float row0Top = height - 42f;
-        float row1Top = row0Top - eqRow0H - eqGap;
-        float row2Top = row1Top - eqRow1H - eqGap;
-
-        MakeEquipSlot(backdrop.transform, "MAIN HAND", YardEquipSlot.MainHand, c0, row0Top, sMain);
-        MakeEquipSlot(backdrop.transform, "HEAD",      YardEquipSlot.Head,     c1, row0Top, sHead);
-        MakeEquipSlot(backdrop.transform, "OFF HAND",  YardEquipSlot.OffHand,  c2, row0Top, sOff);
-
-        MakeEquipSlot(backdrop.transform, "HANDS",     YardEquipSlot.Hands,    c0, row1Top, sHands);
-        MakeEquipSlot(backdrop.transform, "CHEST",     YardEquipSlot.Chest,    c1, row1Top, sChest);
-        MakeEquipSlot(backdrop.transform, "FEET",      YardEquipSlot.Feet,     c2, row1Top, sFeet);
-
-        MakeEquipSlot(backdrop.transform, "JEWELRY",   YardEquipSlot.Jewelry,  c0, row2Top, sJewel);
-        MakeEquipSlot(backdrop.transform, "LEGS",      YardEquipSlot.Legs,     c1, row2Top, sLegs);
-
-        // Weight & hint along the bottom of the pack panel.
-        weightText = MakeWeightText("Weight", backdrop.transform, pad, 36f, 220f, TextAnchor.MiddleLeft);
-        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, pad, 36f, leftW, TextAnchor.MiddleRight);
-        weightText.fontSize = 15;
-        weightWarning.fontSize = 15;
-
-        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  1-5 Hotbar", 14, TextAnchor.LowerLeft);
+        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  1-5 Hotbar", 13, TextAnchor.LowerRight);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
-        hint.rectTransform.pivot = new Vector2(0f, 0f);
-        hint.rectTransform.anchoredPosition = new Vector2(pad, 8f);
-        hint.rectTransform.sizeDelta = new Vector2(-pad * 2f, 20f);
+        hint.rectTransform.pivot = new Vector2(1f, 0f);
+        hint.rectTransform.anchoredPosition = new Vector2(-contentL, 6f);
+        hint.rectTransform.sizeDelta = new Vector2(-contentL * 2f, 16f);
         hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         hint.raycastTarget = false;
 
-        closedWeightWarning = MakeWeightText("ClosedWeightWarning", rootGo.transform, pad + hotBarW + 12f, hotY, 360f, TextAnchor.MiddleLeft);
+        closedWeightWarning = MakeWeightText("ClosedWeightWarning", rootGo.transform, HotCount * (hotSize + hotGap) + 12f, hotY, 360f, TextAnchor.MiddleLeft);
         var warningOutline = closedWeightWarning.gameObject.AddComponent<Outline>();
         warningOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
         warningOutline.effectDistance = new Vector2(2f, -2f);
         closedWeightWarning.gameObject.SetActive(false);
+    }
+
+    static void PlaceTopLeft(RectTransform rt, float x, float y, float w, float h)
+    {
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(x, -y);
+        rt.sizeDelta = new Vector2(w, h);
     }
 
     Vector2 EquipSlotPixels(YardEquipSlot slot)
@@ -1475,20 +1530,27 @@ public partial class YardPack : MonoBehaviour
         return new Vector2(g.ItemPixelWidth(cols), g.ItemPixelHeight(rows));
     }
 
-    void MakeEquipSlot(Transform parent, string label, YardEquipSlot slot, float centerX, float topY, Vector2 size)
+    void MakeEquipSlot(Transform parent, string label, YardEquipSlot slot, float left, float top, Vector2 size)
     {
-        const float labelH = 18f;
+        string key = YardItemShapes.SlotKey(slot);
+        string art = YardInventoryArt.EquipSlotArt(key);
+        float parentH = GridTuning.windowHeight;
+        float centerX = left + size.x * 0.5f;
+        float centerY = parentH - top - size.y * 0.5f;
+        SlotView view = MakeSlot(parent, key, 0, new Vector2(centerX, centerY), size);
+        if (art != null && YardInventoryArt.Apply(view.frame, "equipment/slot_" + art + "_normal", false))
+        {
+            view.artSlot = art;
+            return;
+        }
         Text text = MakeText(label, parent, label, 13, TextAnchor.LowerCenter);
-        text.rectTransform.anchorMin = new Vector2(0f, 0f);
-        text.rectTransform.anchorMax = new Vector2(0f, 0f);
-        text.rectTransform.pivot = new Vector2(0.5f, 1f);
-        text.rectTransform.anchoredPosition = new Vector2(centerX, topY);
-        text.rectTransform.sizeDelta = new Vector2(Mathf.Max(size.x, 96f), labelH);
+        text.rectTransform.anchorMin = new Vector2(0f, 1f);
+        text.rectTransform.anchorMax = new Vector2(0f, 1f);
+        text.rectTransform.pivot = new Vector2(0.5f, 0f);
+        text.rectTransform.anchoredPosition = new Vector2(centerX, -top);
+        text.rectTransform.sizeDelta = new Vector2(Mathf.Max(size.x, 96f), 16f);
         text.color = new Color(0.84f, 0.83f, 0.76f, 1f);
         text.raycastTarget = false;
-
-        float centerY = topY - labelH - size.y * 0.5f;
-        SlotView view = MakeSlot(parent, YardItemShapes.SlotKey(slot), 0, new Vector2(centerX, centerY), size);
         var border = view.frame.gameObject.AddComponent<Outline>();
         border.effectColor = GridTuning.cellBorderColor;
         border.effectDistance = new Vector2(1f, -1f);
@@ -1678,7 +1740,7 @@ public partial class YardPack : MonoBehaviour
         foreach (var view in views)
         {
             if (view.area != area || view.index != index) continue;
-            view.frame.color = FrameColor(area, index, over);
+            PaintSlotFrame(view, over);
             slot = view.frame.rectTransform;
         }
         if (!over || slot == null)
@@ -1960,6 +2022,22 @@ public partial class YardPack : MonoBehaviour
         return kg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    Image weightBarFrame;
+    Image weightBarFill;
+
+    void UpdateWeightBar(float total, int level)
+    {
+        if (weightBarFill == null) return;
+        float limit = Mathf.Max(0.01f, YardTuning.Current.carryWeight.carryLimitKg);
+        float frac = Mathf.Clamp01(total / limit);
+        RectTransform rt = weightBarFill.rectTransform;
+        float inner = Mathf.Max(0f, GridTuning.equipColumn * 3f + GridTuning.equipGap * 2f - 8f);
+        rt.sizeDelta = new Vector2(inner * frac, -8f);
+        string fill = level >= 2 ? "extras/weight_bar_fill_over" : level == 1 ? "extras/weight_bar_fill_heavy" : "extras/weight_bar_fill_normal";
+        if (!YardInventoryArt.Apply(weightBarFill, fill, false))
+            weightBarFill.color = level >= 2 ? new Color(0.85f, 0.28f, 0.22f, 1f) : level == 1 ? new Color(0.90f, 0.55f, 0.20f, 1f) : new Color(0.72f, 0.62f, 0.38f, 1f);
+    }
+
     Text weightText;
     Text weightWarning;
     Text closedWeightWarning;
@@ -1994,6 +2072,7 @@ public partial class YardPack : MonoBehaviour
             : level == 1 ? new Color(0.96f, 0.78f, 0.35f, 1f) : Ink;
 
         SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(YardTuning.Current.carryWeight.carryLimitKg) + " kg");
+        UpdateWeightBar(total, level);
         SetText(weightWarning, warning);
         weightText.color = color;
         weightWarning.color = color;
@@ -2130,8 +2209,35 @@ public partial class YardPack : MonoBehaviour
         foreach (var view in views)
         {
             if (view.area == "hot")
-                view.frame.color = FrameColor("hot", view.index, false);
+                PaintSlotFrame(view, false);
         }
+    }
+
+
+    void PaintSlotFrame(SlotView view, bool over)
+    {
+        if (view == null || view.frame == null) return;
+        if (string.IsNullOrEmpty(view.artSlot))
+        {
+            view.frame.color = FrameColor(view.area, view.index, over);
+            return;
+        }
+        view.frame.color = Color.white;
+        if (view.area == "hot")
+        {
+            string hotArt = view.index == selectedHot ? "grid/cell_selected" : (over ? "grid/cell_hover" : "grid/cell_normal");
+            YardInventoryArt.Apply(view.frame, hotArt, false);
+            return;
+        }
+        string state = over ? "_hover" : "_normal";
+        if (over && hand != null)
+        {
+            // Keep the slot art, and tint it green or red for the held item.
+            YardInventoryArt.Apply(view.frame, "equipment/slot_" + view.artSlot + "_hover", false);
+            view.frame.color = AcceptsSlot(view.area, hand) ? GridTuning.validHighlightColor : GridTuning.invalidHighlightColor;
+            return;
+        }
+        YardInventoryArt.Apply(view.frame, "equipment/slot_" + view.artSlot + state, false);
     }
 
     Color FrameColor(string area, int index, bool over)
@@ -2195,6 +2301,16 @@ public partial class YardPack : MonoBehaviour
             rt.anchorMax = new Vector2(0.82f, 0.82f);
         }
         view.count.text = stack.count.ToString();
+        Transform oldDigits = view.frame.transform.Find("Digits");
+        if (oldDigits != null) Destroy(oldDigits.gameObject);
+        if (filled && stack.count > 1 && view.artSlot != null)
+        {
+            RectTransform slotRt = view.frame.rectTransform;
+            float sw = slotRt.sizeDelta.x;
+            float sh = slotRt.sizeDelta.y;
+            if (YardInventoryArt.DrawDigits(view.frame.transform, stack.count.ToString(), sw - 3f, sh - GridTuning.digitHeight - 2f, true))
+                view.count.gameObject.SetActive(false);
+        }
     }
 
     static bool IsEmptySkin(Def def, int fill)
