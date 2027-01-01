@@ -163,6 +163,7 @@ public class YardCamp : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
         if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
+        if (YardFarmPlot.Occupies(at)) return false;
         foreach (YardCamp other in ActiveCamps)
         {
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
@@ -448,21 +449,38 @@ public class YardCamp : MonoBehaviour
     {
         if (id == "rawmeat") return "cookedmeat";
         if (id == "berries") return "driedberries";
+        if (id == "wheat") return "bread";
         return null;
+    }
+
+    static int CookInputNeed(string id)
+    {
+        if (id == "wheat")
+        {
+            YardTuning.FarmingGroup f = YardTuning.Current.farming != null ? YardTuning.Current.farming : new YardTuning.FarmingGroup();
+            return Mathf.Max(1, f.wheatPerBread);
+        }
+        return 1;
     }
 
     static float CookMinutes(string id)
     {
         if (id == "rawmeat") return Mathf.Max(0.01f, YardTuning.Current.cooking.meatCookMinutes);
         if (id == "berries") return Mathf.Max(0.01f, YardTuning.Current.cooking.berriesCookMinutes);
+        if (id == "wheat")
+        {
+            YardTuning.FarmingGroup f = YardTuning.Current.farming != null ? YardTuning.Current.farming : new YardTuning.FarmingGroup();
+            return Mathf.Max(0.01f, f.wheatCookMinutes);
+        }
         return 0f;
     }
 
-    // Cooks the Input stack one item at a time while the fire burns. `minutes` is time the
+    // Cooks the Input stack while the fire burns. `minutes` is time the
     // fire actually burned, so cooking never runs on time after the fuel ran out.
     void Cook(float minutes)
     {
-        if (inN <= 0 || CookResult(inId) == null)
+        int inputNeed = CookInputNeed(inId);
+        if (inN < inputNeed || CookResult(inId) == null)
         {
             cookDone = 0f;
             cookId = null;
@@ -473,7 +491,7 @@ public class YardCamp : MonoBehaviour
             cookDone = 0f;
             cookId = inId;
         }
-        while (minutes > 0.0001f && inN > 0 && CookResult(inId) != null)
+        while (minutes > 0.0001f && inN >= CookInputNeed(inId) && CookResult(inId) != null)
         {
             string result = CookResult(inId);
             float need = CookMinutes(inId);
@@ -492,7 +510,7 @@ public class YardCamp : MonoBehaviour
                 return;
             }
             minutes -= Mathf.Max(0f, left);
-            inN--;
+            inN -= CookInputNeed(inId);
             if (inN <= 0) inId = null;
             if (outN <= 0) outId = result;
             outN++;
@@ -558,6 +576,7 @@ public class YardCamp : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (player != null && Vector2.Distance(player.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return;
         if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return;
+        if (YardFarmPlot.Occupies(at)) return;
         foreach (YardCamp other in ActiveCamps)
         {
             if (other == this) continue;

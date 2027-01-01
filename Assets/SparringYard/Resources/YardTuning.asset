@@ -346,3 +346,28 @@ MonoBehaviour:
     splintThatch: 1
     debugSpawnTestSkeleton: 0
     debugForceWound: 0
+  farming:
+    tillRangeTiles: 1.8
+    plantRangeTiles: 1.8
+    waterRangeTiles: 1.8
+    harvestRangeTiles: 1.8
+    plotsPerWaterDrink: 3
+    wateringDurationDays: 1
+    turnipGrowDays: 3
+    wheatGrowDays: 4
+    harvestMinCrops: 2
+    harvestMaxCrops: 3
+    harvestSeedBonus: 1
+    wildSeedDropChance: 0.2
+    turnipHunger: 20
+    wheatPerBread: 2
+    wheatCookMinutes: 15
+    hoeTwigCost: 3
+    hoeStoneCost: 2
+    hoeThatchCost: 1
+    labelCharacterSize: 0.06
+    waterTileThreshold: 0.35
+    wheatSeedShare: 0.5
+    seedDropLengthTiles: 0.35
+    sproutStageEnd: 0.33
+    shootStageEnd: 0.66

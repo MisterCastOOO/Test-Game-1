@@ -446,6 +446,14 @@ public partial class YardChunks : MonoBehaviour
                         YardTwig.Restore(dd, dd.droppedByPlayer ? null : chunk.root.transform);
                 }
             }
+            if (saved.farmPlots != null)
+            {
+                for (int i = 0; i < saved.farmPlots.Count; i++)
+                {
+                    YardSave.FarmPlotData fp = saved.farmPlots[i];
+                    if (fp != null) YardFarmPlot.Restore(fp, minutes, chunk.root.transform);
+                }
+            }
         }
 
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
@@ -605,6 +613,15 @@ public partial class YardChunks : MonoBehaviour
                 Destroy(drop.gameObject);
             }
         }
+        for (int i = YardFarmPlot.ActivePlots.Count - 1; i >= 0; i--)
+        {
+            YardFarmPlot plot = YardFarmPlot.ActivePlots[i];
+            if (plot != null && WorldToChunk(plot.transform.position) == chunk.coord)
+            {
+                YardFarmPlot.ActivePlots.RemoveAt(i);
+                Destroy(plot.gameObject);
+            }
+        }
 
         ReleaseBiomeGround(chunk);
         if (chunk.root != null) Destroy(chunk.root);
@@ -688,6 +705,14 @@ public partial class YardChunks : MonoBehaviour
         foreach (YardSave.AnimalData animal in chunk.animals)
             data.animals.Add(YardAnimal.Copy(animal));
 
+        // 7. Farm plots in this chunk
+        for (int i = 0; i < YardFarmPlot.ActivePlots.Count; i++)
+        {
+            YardFarmPlot plot = YardFarmPlot.ActivePlots[i];
+            if (plot != null && WorldToChunk(plot.transform.position) == chunk.coord)
+                data.farmPlots.Add(plot.Capture());
+        }
+
         if (data.HasChanges()) savedChunks[chunk.coord] = data;
         else savedChunks.Remove(chunk.coord);
     }
@@ -750,6 +775,12 @@ public partial class YardChunks : MonoBehaviour
             YardTwig drop = YardTwig.ActiveDrops[i];
             YardTwig.ActiveDrops.RemoveAt(i);
             if (drop != null) Destroy(drop.gameObject);
+        }
+        for (int i = YardFarmPlot.ActivePlots.Count - 1; i >= 0; i--)
+        {
+            YardFarmPlot plot = YardFarmPlot.ActivePlots[i];
+            YardFarmPlot.ActivePlots.RemoveAt(i);
+            if (plot != null) Destroy(plot.gameObject);
         }
 
         int restoredSeed;
