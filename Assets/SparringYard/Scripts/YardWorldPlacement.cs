@@ -861,6 +861,9 @@ public static partial class YardWorldGen
         root.transform.SetParent(chunkRoot, false);
         root.transform.position = new Vector3(loc.x * tile, loc.y * tile, 0f);
 
+        // Generated towns draw their own pieces (YardGeneratedTowns).
+        if (loc.type == LocTown && YardGeneratedTowns.T.enabled && YardGeneratedTowns.T.replaceTownPlaceholders) return;
+
         if (loc.type == LocTown)
         {
             Color wall = new Color(0.70f, 0.54f, 0.36f, 1f);

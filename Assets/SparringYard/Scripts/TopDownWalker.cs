@@ -668,6 +668,7 @@ public class TopDownWalker : MonoBehaviour
             if (piece == null || !piece.BlocksMovement) continue;
             at = PushRect(at, piece.SolidBounds(), span * 0.04f);
         }
+        at = YardGeneratedTowns.PushOutOfTownPieces(at, span * 0.04f);
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)
             transform.position += (Vector3)delta;

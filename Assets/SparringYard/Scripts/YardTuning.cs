@@ -2063,6 +2063,44 @@ public class PickingGroup
 
     public AreaSpawnsGroup areaSpawns = new AreaSpawnsGroup();
 
+    [System.Serializable]
+    public class GeneratedTownsGroup
+    {
+        [Tooltip("Build generated towns at the town spots chosen by world placement.")]
+        public bool enabled = true;
+        [Tooltip("Hide the earlier placeholder town houses so the generated town is shown instead.")]
+        public bool replaceTownPlaceholders = true;
+        [Tooltip("Real seconds between checks for towns whose chunks loaded or unloaded.")]
+        public float checkSeconds = 0.5f;
+        public int minExtraHouses = 1;
+        public int maxExtraHouses = 3;
+        public float buildingRingTiles = 6.2f;
+        public float buildingWidthTiles = 2.8f;
+        public float buildingDepthTiles = 2.2f;
+        public float wellSizeTiles = 1.1f;
+        public float noticeBoardWidthTiles = 1.2f;
+        public float noticeBoardHeightTiles = 0.8f;
+        public float pathWidthTiles = 0.9f;
+        public float fenceSpacingTiles = 1.1f;
+        [Tooltip("Fence gaps are left where a road passes within this distance, in tiles.")]
+        public float roadGapTiles = 1.6f;
+        public float maxStaggerMinutes = 15f;
+        public Color houseColor = new Color(0.70f, 0.54f, 0.36f, 1f);
+        public Color innColor = new Color(0.62f, 0.42f, 0.30f, 1f);
+        public Color blacksmithBuildingColor = new Color(0.42f, 0.40f, 0.40f, 1f);
+        public Color farmColor = new Color(0.66f, 0.58f, 0.32f, 1f);
+        public Color wellColor = new Color(0.45f, 0.50f, 0.58f, 1f);
+        public Color noticeBoardColor = new Color(0.50f, 0.34f, 0.18f, 1f);
+        public Color pathColor = new Color(0.62f, 0.52f, 0.36f, 0.9f);
+        public Color fenceColor = new Color(0.40f, 0.27f, 0.15f, 1f);
+        public Color blacksmithColor = new Color(0.68f, 0.32f, 0.24f, 1f);
+        public Color innkeeperColor = new Color(0.55f, 0.36f, 0.66f, 1f);
+        public Color farmerColor = new Color(0.36f, 0.60f, 0.30f, 1f);
+        public Color villagerColor = new Color(0.40f, 0.50f, 0.70f, 1f);
+    }
+
+    public GeneratedTownsGroup generatedTowns = new GeneratedTownsGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

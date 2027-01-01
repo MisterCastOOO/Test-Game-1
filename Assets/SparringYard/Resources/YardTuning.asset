@@ -750,3 +750,31 @@ MonoBehaviour:
         weight: 1
       - creature: 4
         weight: 1
+  generatedTowns:
+    enabled: 1
+    replaceTownPlaceholders: 1
+    checkSeconds: 0.5
+    minExtraHouses: 1
+    maxExtraHouses: 3
+    buildingRingTiles: 6.2
+    buildingWidthTiles: 2.8
+    buildingDepthTiles: 2.2
+    wellSizeTiles: 1.1
+    noticeBoardWidthTiles: 1.2
+    noticeBoardHeightTiles: 0.8
+    pathWidthTiles: 0.9
+    fenceSpacingTiles: 1.1
+    roadGapTiles: 1.6
+    maxStaggerMinutes: 15
+    houseColor: {r: 0.70, g: 0.54, b: 0.36, a: 1}
+    innColor: {r: 0.62, g: 0.42, b: 0.30, a: 1}
+    blacksmithBuildingColor: {r: 0.42, g: 0.40, b: 0.40, a: 1}
+    farmColor: {r: 0.66, g: 0.58, b: 0.32, a: 1}
+    wellColor: {r: 0.45, g: 0.50, b: 0.58, a: 1}
+    noticeBoardColor: {r: 0.50, g: 0.34, b: 0.18, a: 1}
+    pathColor: {r: 0.62, g: 0.52, b: 0.36, a: 0.9}
+    fenceColor: {r: 0.40, g: 0.27, b: 0.15, a: 1}
+    blacksmithColor: {r: 0.68, g: 0.32, b: 0.24, a: 1}
+    innkeeperColor: {r: 0.55, g: 0.36, b: 0.66, a: 1}
+    farmerColor: {r: 0.36, g: 0.60, b: 0.30, a: 1}
+    villagerColor: {r: 0.40, g: 0.50, b: 0.70, a: 1}

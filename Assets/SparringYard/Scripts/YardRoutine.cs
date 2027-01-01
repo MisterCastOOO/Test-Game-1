@@ -231,7 +231,7 @@ public partial class YardRoutine : MonoBehaviour
         }
 
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        YardRoutineTown town = YardRoutineTown.Current;
+        IYardNpcNavigation town = Nav;
         YardTuning.RoutineGroup t = Tuning();
         Vector2 target = entry.destination;
         if (currentActivity == Activity.Wander && atDestination)
@@ -460,7 +460,7 @@ public partial class YardRoutine : MonoBehaviour
         if (entry == null || !data.hasRoutineState || data.activity != (int)entry.activity) return;
 
         Vector2 savedPos = new Vector2(data.x, data.y);
-        YardRoutineTown town = YardRoutineTown.Current;
+        IYardNpcNavigation town = Nav;
         if (town != null && town.IsBlocked(savedPos)) return;
 
         // Continue walking from the saved position toward the destination for this time.
@@ -506,6 +506,11 @@ public partial class YardRoutine : MonoBehaviour
         return YardTuning.Current.routines != null ? YardTuning.Current.routines : new YardTuning.RoutineGroup();
     }
 
+    // Generated towns give their townsfolk their own walking space. Other NPCs use the temporary town.
+    IYardNpcNavigation customNav;
+    public void SetNavigation(IYardNpcNavigation nav) { customNav = nav; }
+    IYardNpcNavigation Nav { get { return customNav ?? YardRoutineTown.Current; } }
+
     static Sprite MakeNpcSprite(Color tunic)
     {
         var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false);
@@ -545,7 +550,15 @@ public partial class YardRoutine : MonoBehaviour
 
 // Spawns the three placeholder townsfolk (two stallkeepers and one blacksmith) and their
 // temporary home/workplace/meal markers near the starter clearing so routines are testable.
-public partial class YardRoutineTown : MonoBehaviour
+// Walking space used by NPC routines.
+public interface IYardNpcNavigation
+{
+    bool IsBlocked(Vector2 p);
+    bool ClearLine(Vector2 a, Vector2 b);
+    bool FindPath(Vector2 from, Vector2 to, List<Vector2> path);
+}
+
+public partial class YardRoutineTown : MonoBehaviour, IYardNpcNavigation
 {
     public static YardRoutineTown Current;
 
@@ -692,6 +705,7 @@ public partial class YardRoutineTown : MonoBehaviour
     public static void CaptureTown(YardSave.Slot slot)
     {
         slot.npcRoutines = CaptureAll();
+        YardGeneratedTowns.AppendSavedNpcs(slot.npcRoutines);
         if (Current != null && Current.initialized)
         {
             slot.hasNpcTown = true;
@@ -712,6 +726,7 @@ public partial class YardRoutineTown : MonoBehaviour
             !float.IsNaN(slot.npcTownX) && !float.IsNaN(slot.npcTownY) &&
             !float.IsInfinity(slot.npcTownX) && !float.IsInfinity(slot.npcTownY);
         town.RebuildTown(hasOrigin, new Vector2(slot.npcTownX, slot.npcTownY));
+        YardGeneratedTowns.LoadSavedNpcs(slot.npcRoutines);
         RestoreAll(slot.npcRoutines, minutes);
     }
 
