@@ -66,7 +66,11 @@ MonoBehaviour:
     crudeAxeDurability: 200
     crudePickaxeDurability: 200
     wearPerHit: 1
-    wearIndicatorFraction: 0.25
+    barGreenFraction: 0.5
+    barYellowFraction: 0.25
+    barGreenColor: {r: 0.25, g: 0.8, b: 0.3, a: 1}
+    barYellowColor: {r: 0.95, g: 0.82, b: 0.15, a: 1}
+    barRedColor: {r: 0.9, g: 0.2, b: 0.15, a: 1}
     repairStones: 1
     repairThatch: 1
     workbenchOffsetTiles: {x: 0.8, y: -2.8}
@@ -77,8 +81,8 @@ MonoBehaviour:
     messageFontSize: 28
     messageHeight: 0.25
     barInsetFraction: 0.1
-    barBottomOffset: 3
-    barHeight: 5
+    barBottomFraction: 0.04
+    barTopFraction: 0.12
     craftEntriesPerRow: 7
     repairTitleFontSize: 15
     workbenchLabelFontSize: 32

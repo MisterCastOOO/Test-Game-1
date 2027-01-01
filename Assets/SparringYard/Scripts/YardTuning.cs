@@ -241,8 +241,20 @@ public class YardTuning : ScriptableObject
         [Tooltip("Durability removed by one successful hit on a tree, fallen log, or boulder.")]
         public int wearPerHit = 1;
 
-        [Tooltip("Show a small wear bar when remaining durability is at or below this fraction (0.25 = 25%).")]
-        public float wearIndicatorFraction = 0.25f;
+        [Tooltip("Remaining durability fraction at or above which the bar is green (0.5 = 50%). Keep this higher than Bar Yellow Fraction.")]
+        public float barGreenFraction = 0.5f;
+
+        [Tooltip("Remaining durability fraction at or above which the bar is yellow (0.25 = 25%). Below this fraction the bar is red.")]
+        public float barYellowFraction = 0.25f;
+
+        [Tooltip("Color of the durability bar when remaining durability is at or above Bar Green Fraction.")]
+        public Color barGreenColor = new Color(0.25f, 0.80f, 0.30f, 1f);
+
+        [Tooltip("Color of the durability bar when remaining durability is at or above Bar Yellow Fraction and below Bar Green Fraction.")]
+        public Color barYellowColor = new Color(0.95f, 0.82f, 0.15f, 1f);
+
+        [Tooltip("Color of the durability bar when remaining durability is below Bar Yellow Fraction.")]
+        public Color barRedColor = new Color(0.90f, 0.20f, 0.15f, 1f);
 
         [Tooltip("Stone used to fully repair one worn tool at a workbench.")]
         public int repairStones = 1;
@@ -274,11 +286,11 @@ public class YardTuning : ScriptableObject
         [Tooltip("Space on each side of the wear bar, as a fraction of the slot width.")]
         public float barInsetFraction = 0.1f;
 
-        [Tooltip("Distance in UI pixels between the bottom of the slot and the wear bar.")]
-        public float barBottomOffset = 3.0f;
+        [Tooltip("Bottom edge of the durability bar, as a fraction of the slot height (0.04 = 4%). Matches the water skin bar.")]
+        public float barBottomFraction = 0.04f;
 
-        [Tooltip("Height of the wear bar in UI pixels.")]
-        public float barHeight = 5.0f;
+        [Tooltip("Top edge of the durability bar, as a fraction of the slot height (0.12 = 12%). Matches the water skin bar.")]
+        public float barTopFraction = 0.12f;
 
         [Tooltip("Maximum crafting or repair entries shown in one row before the list starts another row.")]
         public int craftEntriesPerRow = 7;

@@ -39,7 +39,7 @@ public static class YardDurability
         return name + "\nDurability: " + Remaining(id, durability) + " / " + Max(id);
     }
 
-    // A small bar along the bottom of a slot. Only shown on heavily worn tools.
+    // A small bar along the bottom of a slot, matching the water skin bar.
     public static void PaintBar(Transform slot, string id, int durability)
     {
         if (slot == null) return;
@@ -51,7 +51,7 @@ public static class YardDurability
             int max = Max(id);
             int left = Remaining(id, durability);
             fraction = left / (float)max;
-            show = left < max && fraction <= YardTuning.Current.durability.wearIndicatorFraction;
+            show = true;
         }
         if (!show)
         {
@@ -64,29 +64,32 @@ public static class YardDurability
             var back = new GameObject("DurabilityBar");
             back.transform.SetParent(slot, false);
             var bg = back.AddComponent<Image>();
-            bg.color = new Color(0.08f, 0.08f, 0.08f, 0.95f);
+            bg.color = new Color(0.05f, 0.07f, 0.10f, 0.9f);
             bg.raycastTarget = false;
             var fill = new GameObject("Fill");
             fill.transform.SetParent(back.transform, false);
             var image = fill.AddComponent<Image>();
-            image.color = new Color(0.95f, 0.48f, 0.16f, 1f);
             image.raycastTarget = false;
             existing = back.transform;
         }
 
         YardTuning.DurabilityGroup t = YardTuning.Current.durability;
         var rt = (RectTransform)existing;
-        rt.anchorMin = new Vector2(t.barInsetFraction, 0f);
-        rt.anchorMax = new Vector2(1f - t.barInsetFraction, 0f);
-        rt.pivot = new Vector2(0.5f, 0f);
-        rt.offsetMin = new Vector2(0f, t.barBottomOffset);
-        rt.offsetMax = new Vector2(0f, t.barBottomOffset + t.barHeight);
+        rt.anchorMin = new Vector2(t.barInsetFraction, t.barBottomFraction);
+        rt.anchorMax = new Vector2(1f - t.barInsetFraction, t.barTopFraction);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
         Transform bar = existing.Find("Fill");
         var br = (RectTransform)bar;
         br.anchorMin = Vector2.zero;
         br.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
         br.offsetMin = Vector2.zero;
         br.offsetMax = Vector2.zero;
+        Color color = fraction >= t.barGreenFraction ? t.barGreenColor
+            : fraction >= t.barYellowFraction ? t.barYellowColor
+            : t.barRedColor;
+        bar.GetComponent<Image>().color = color;
         existing.gameObject.SetActive(true);
     }
 }
