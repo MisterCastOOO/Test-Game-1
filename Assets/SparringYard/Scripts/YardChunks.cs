@@ -172,6 +172,8 @@ public class YardChunks : MonoBehaviour
         LoadedChunk center = BeginLoadChunk(pc);
         FinishSpawning(center);
         StreamAround(pos);
+        EnsureOceanBackdrop();
+        LogWorldBounds();
     }
 
     public float ChunkWorld()
@@ -227,7 +229,92 @@ public class YardChunks : MonoBehaviour
         if (!started) return;
         if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
         if (player == null) return;
+        DebugEdgeTeleport();
         StreamAround(player.Feet());
+    }
+
+    GameObject oceanBackdrop;
+    static Sprite oceanSprite;
+
+    // A flat deep-ocean color behind every chunk, so anything the camera sees past the
+    // loaded ocean border looks like ocean instead of the green camera background.
+    void EnsureOceanBackdrop()
+    {
+        if (!UsesBiomes || oceanBackdrop != null) return;
+        if (oceanSprite == null)
+        {
+            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            tex.SetPixel(0, 0, Color.white);
+            tex.Apply();
+            oceanSprite = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+        }
+        oceanBackdrop = new GameObject("OceanBackdrop");
+        oceanBackdrop.transform.SetParent(transform, false);
+        oceanBackdrop.transform.position = Vector3.zero;
+        float span = (YardWorldBounds.OuterMaxTile - YardWorldBounds.OuterMinTile + 4096f) * tile;
+        oceanBackdrop.transform.localScale = new Vector3(span, span, 1f);
+        var sr = oceanBackdrop.AddComponent<SpriteRenderer>();
+        sr.sprite = oceanSprite;
+        sr.color = OceanColor;
+        sr.sortingOrder = -30;
+    }
+
+    // Same as the deep-water color in YardWorldGen.GroundColor.
+    static readonly Color OceanColor = new Color(0.12f, 0.32f, 0.52f, 1f);
+
+    void LogWorldBounds()
+    {
+        if (!UsesBiomes) return;
+        Debug.Log("World edge: " + YardWorldBounds.WorldSizeChunks + "x" + YardWorldBounds.WorldSizeChunks
+            + " chunks (" + YardWorldBounds.WorldSizeTiles + "x" + YardWorldBounds.WorldSizeTiles + " tiles), land chunks "
+            + YardWorldBounds.LandMinChunk + ".." + YardWorldBounds.LandMaxChunk + ", coastline at tiles "
+            + YardWorldBounds.LandMinTile + ".." + YardWorldBounds.LandMaxTile + ", ocean border "
+            + YardWorldBounds.OceanBorderTiles + " tiles, chunks load " + YardWorldBounds.LoadedMinChunk
+            + ".." + YardWorldBounds.LoadedMaxChunk + ".");
+    }
+
+    // DEBUG ONLY (YardTuning debug.debugWorldEdgeTeleport): F8 jumps to the east, north, west
+    // and south edges in turn, a few tiles inside the coastline; F9 jumps back to spawn.
+    int debugEdgeIndex;
+    void DebugEdgeTeleport()
+    {
+        YardTuning.DebugGroup debug = YardTuning.Current.debug;
+        if (debug == null || !debug.debugWorldEdgeTeleport || !UsesBiomes || player == null) return;
+        if (YardDeath.InDeath) return;
+        bool toEdge = Input.GetKeyDown(KeyCode.F8);
+        bool toSpawn = Input.GetKeyDown(KeyCode.F9);
+        if (!toEdge && !toSpawn) return;
+
+        Vector2 target;
+        string label;
+        if (toSpawn)
+        {
+            target = Vector2.zero;
+            label = "spawn";
+            debugEdgeIndex = 0;
+        }
+        else
+        {
+            float inset = 4f;
+            float hi = YardWorldBounds.LandMaxTile - inset;
+            float lo = YardWorldBounds.LandMinTile + inset;
+            int side = debugEdgeIndex % 4;
+            debugEdgeIndex = (debugEdgeIndex + 1) % 4;
+            if (side == 0) { target = new Vector2(hi, 0f); label = "east edge"; }
+            else if (side == 1) { target = new Vector2(0f, hi); label = "north edge"; }
+            else if (side == 2) { target = new Vector2(lo, 0f); label = "west edge"; }
+            else { target = new Vector2(0f, lo); label = "south edge"; }
+        }
+
+        // Step back toward spawn until the spot is dry land.
+        Vector2 spot = target;
+        for (int i = 0; i < 64 && YardWorldGen.IsDeepWater(WorldSeed, spot * tile, tile); i++)
+            spot = Vector2.MoveTowards(spot, Vector2.zero, 1f);
+
+        Vector3 p = player.transform.position;
+        player.transform.position = new Vector3(spot.x * tile, spot.y * tile + tile, p.z);
+        StreamAround(player.Feet());
+        Debug.Log("DEBUG teleport to " + label + " at tile (" + spot.x + ", " + spot.y + ").");
     }
 
     void StreamAround(Vector2 playerFeet)
@@ -257,6 +344,8 @@ public class YardChunks : MonoBehaviour
                 {
                     if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
                     var coord = new ChunkCoord(pc.x + dx, pc.y + dy);
+                    // The finite world: no chunks load beyond the ocean border.
+                    if (!YardWorldBounds.ShouldLoadChunk(coord.x, coord.y)) continue;
                     if (!loadedChunks.ContainsKey(coord))
                         BeginLoadChunk(coord);
                 }
@@ -681,6 +770,8 @@ public class YardChunks : MonoBehaviour
         LoadedChunk center = BeginLoadChunk(pc);
         FinishSpawning(center);
         StreamAround(pos);
+        EnsureOceanBackdrop();
+        LogWorldBounds();
     }
 
     // Tree canopy fade when the player walks behind a standing pine tree.

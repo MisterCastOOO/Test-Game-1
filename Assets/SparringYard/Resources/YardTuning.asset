@@ -135,6 +135,8 @@ MonoBehaviour:
     unloadDistanceChunks: 2
     spawnsPerFrame: 24
     worldSeed: 41
+    worldSizeChunks: 32
+    oceanBorderTiles: 24
   biomes:
     biomeSizeTiles: 36
     waterLevel: 0.28
@@ -246,6 +248,7 @@ MonoBehaviour:
     fadeInSeconds: 1.2
   debug:
     debugSpawnTestSkeleton: 0
+    debugWorldEdgeTeleport: 1
   cooking:
     rawMeatHunger: 15
     cookedMeatHunger: 45

@@ -286,6 +286,14 @@ public class YardTuning : ScriptableObject
         // Legacy fixed seed used to test the original forest. New Games roll their own seed; old saves without a seed use 41.
         [Tooltip("Legacy fixed seed used to test the original forest. New Games roll their own seed; old saves without a seed use 41.")]
         public int worldSeed = 41;
+
+        // Width and height of the finite world, in chunks. The land is placed around spawn and surrounded by ocean.
+        [Tooltip("Width and height of the finite world, in chunks (minimum 4). The land is placed around spawn and surrounded by ocean.")]
+        public int worldSizeChunks = 32;
+
+        // Thickness of the ocean border outside the land, in tiles. Nothing loads beyond it.
+        [Tooltip("Thickness of the ocean border outside the land, in tiles (minimum 4). Nothing loads or spawns beyond it.")]
+        public float oceanBorderTiles = 24f;
     }
 
     [System.Serializable]
@@ -430,6 +438,10 @@ public class YardTuning : ScriptableObject
         // TESTING ONLY. Turn off before moving this branch to main-test.
         [Tooltip("TESTING ONLY. Spawns one skeleton near the player when the yard starts, which walks over and attacks. Turn off before moving to main-test. Normal skeleton spawning stays disabled.")]
         public bool debugSpawnTestSkeleton = false;
+
+        // DEBUG ONLY. Lets F8 jump to the world edge and F9 jump back to spawn, for testing the world border.
+        [Tooltip("DEBUG ONLY. F8 jumps to the east, north, west or south edge of the world in turn; F9 jumps back to spawn. Turn off before release.")]
+        public bool debugWorldEdgeTeleport = true;
     }
 
     [System.Serializable]
