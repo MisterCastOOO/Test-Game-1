@@ -6,6 +6,16 @@ public class YardStone : MonoBehaviour
 {
     static readonly List<YardChunks.LoadedChunk> nearbyChunks = new List<YardChunks.LoadedChunk>(4);
 
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Stones, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Stones, this);
+    }
+
     SpriteRenderer body;
     TextMesh prompt;
     MeshRenderer promptRend;
@@ -94,8 +104,9 @@ public class YardStone : MonoBehaviour
             }
             return best;
         }
-        foreach (YardStone stone in Object.FindObjectsOfType<YardStone>())
+        foreach (YardStone stone in YardSolids.Stones)
         {
+            if (stone == null) continue;
             if (stone.taken) continue;
             float d = Vector2.Distance(stone.transform.position, p);
             if (d <= bestD)
