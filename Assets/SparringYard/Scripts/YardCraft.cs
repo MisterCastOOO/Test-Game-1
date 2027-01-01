@@ -71,6 +71,10 @@ public partial class YardCraft : MonoBehaviour
     GameObject root;
     RectTransform rootRt;
     readonly List<GameObject> rows = new List<GameObject>();
+    readonly HashSet<GameObject> cozyTallRows = new HashSet<GameObject>();
+    readonly Dictionary<GameObject, string> craftHoverDetails = new Dictionary<GameObject, string>();
+    GameObject craftTooltip;
+    Text craftTooltipText;
     string shown = "";
     GameObject knownPanel;
 
@@ -308,7 +312,11 @@ public partial class YardCraft : MonoBehaviour
         bool show = pack != null && pack.IsOpen && root != null && !YardSkills.IsOpen && !YardWorldMap.IsOpen;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
-        if (!show) return;
+        if (!show)
+        {
+            if (craftTooltip != null && craftTooltip.activeSelf) craftTooltip.SetActive(false);
+            return;
+        }
         ShowKnownRecipes(pack);
         // Chest sits beside the pack grid now, so crafting stays cleanly under the pack.
         RectTransform under = pack.PanelRoot;
@@ -332,6 +340,93 @@ public partial class YardCraft : MonoBehaviour
         string sig = Signature(pack);
         if (sig != shown) Rebuild(pack);
         LayoutCraftRows(true);
+        UpdateCraftTooltip();
+    }
+
+    static float CraftTextWidth(string value, int size)
+    {
+        if (string.IsNullOrEmpty(value)) return 0f;
+        float width = 0f;
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (c == ' ') width += 0.28f;
+            else if ("iljtfrI.,:;'|!()".IndexOf(c) >= 0) width += 0.32f;
+            else if ("mwMW@".IndexOf(c) >= 0) width += 0.86f;
+            else if (char.IsUpper(c)) width += 0.68f;
+            else width += 0.55f;
+        }
+        return width * size;
+    }
+
+    static string EllipsizeCraftText(string value, int size, float width)
+    {
+        if (CraftTextWidth(value, size) <= width) return value;
+        for (int n = value.Length - 1; n > 0; n--)
+        {
+            string cut = value.Substring(0, n).TrimEnd() + "...";
+            if (CraftTextWidth(cut, size) <= width) return cut;
+        }
+        return "";
+    }
+
+    void UpdateCraftTooltip()
+    {
+        string detail = null;
+        RectTransform hovered = null;
+        if (YardCozyArt.UiEnabled && craftHoverDetails.Count > 0)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameObject row = rows[i];
+                string text;
+                if (row == null || !row.activeSelf || !craftHoverDetails.TryGetValue(row, out text)) continue;
+                RectTransform rowRt = row.GetComponent<RectTransform>();
+                Vector2 local;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rowRt, Input.mousePosition, null, out local) &&
+                    local.x >= rowRt.rect.x && local.x <= rowRt.rect.x + rowRt.rect.width &&
+                    local.y >= rowRt.rect.y && local.y <= rowRt.rect.y + rowRt.rect.height)
+                {
+                    detail = text;
+                    hovered = rowRt;
+                    break;
+                }
+            }
+        }
+        if (detail == null || hovered == null)
+        {
+            if (craftTooltip != null && craftTooltip.activeSelf) craftTooltip.SetActive(false);
+            return;
+        }
+        if (craftTooltip == null)
+        {
+            craftTooltip = new GameObject("CraftTooltip");
+            craftTooltip.transform.SetParent(root.transform.parent, false);
+            RectTransform tipRt = craftTooltip.AddComponent<RectTransform>();
+            tipRt.anchorMin = tipRt.anchorMax = new Vector2(0f, 1f);
+            tipRt.pivot = new Vector2(0f, 1f);
+            Image bg = craftTooltip.AddComponent<Image>();
+            bg.color = new Color(0.12f, 0.08f, 0.05f, 0.97f);
+            bg.raycastTarget = false;
+            craftTooltipText = Label(craftTooltip.transform, "", 15, new Vector2(10f, -6f), new Vector2(400f, 22f), TextAnchor.UpperLeft);
+            craftTooltipText.color = new Color(0.96f, 0.93f, 0.82f, 1f);
+        }
+        float scale = Mathf.Max(0.001f, rootRt.localScale.x);
+        float width = Mathf.Min(Mathf.Max(160f, CraftTextWidth(detail, 15) + 20f), Mathf.Max(160f, Screen.width - 16f));
+        int lines = Mathf.Max(1, Mathf.CeilToInt(CraftTextWidth(detail, 15) / Mathf.Max(1f, width - 20f)));
+        float height = (lines + 1) * 19f + 12f;
+        if (lines == 1) height = 22f + 12f;
+        RectTransform tip = craftTooltip.GetComponent<RectTransform>();
+        tip.sizeDelta = new Vector2(width, height);
+        craftTooltipText.rectTransform.sizeDelta = new Vector2(width - 20f, height - 12f);
+        craftTooltipText.text = detail;
+        float x = rootRt.anchoredPosition.x + hovered.anchoredPosition.x * scale;
+        float y = rootRt.anchoredPosition.y + hovered.anchoredPosition.y * scale + height + 4f;
+        if (y > 0f) y = rootRt.anchoredPosition.y + (hovered.anchoredPosition.y - hovered.sizeDelta.y) * scale - 4f;
+        x = Mathf.Clamp(x, 8f, Mathf.Max(8f, Screen.width - width - 8f));
+        tip.anchoredPosition = new Vector2(x, y);
+        if (!craftTooltip.activeSelf) craftTooltip.SetActive(true);
+        craftTooltip.transform.SetAsLastSibling();
     }
 
     string Signature(YardPack pack)
@@ -343,7 +438,8 @@ public partial class YardCraft : MonoBehaviour
             string state = Can(pack, r) ? "1" : (HasIngredients(pack, r) && SkillLocked(r) ? "2" : "0");
             parts.Add(state + (r.requiredLevel > 0 ? ":" + (int)r.requiredSkill + ":" + r.requiredLevel + ";" : ""));
         }
-        return string.Join("", parts) + "|" + string.Join(",", YardKnownRecipes.Capture()) + RepairSignature(pack);
+        return string.Join("", parts) + "|" + string.Join(",", YardKnownRecipes.Capture()) + RepairSignature(pack)
+            + "|" + YardCozyArt.UiEnabled + (YardCozyArt.UiEnabled ? "|" + Mathf.RoundToInt(CraftColumnWidth()) : "");
     }
 
     void Rebuild(YardPack pack)
@@ -355,6 +451,9 @@ public partial class YardCraft : MonoBehaviour
             Destroy(rows[i]);
         }
         rows.Clear();
+        cozyTallRows.Clear();
+        craftHoverDetails.Clear();
+        if (craftTooltip != null) craftTooltip.SetActive(false);
         int n = 0;
         for (int i = 0; i < recipes.Length; i++)
         {
@@ -464,20 +563,45 @@ public partial class YardCraft : MonoBehaviour
         cost.rectTransform.pivot = new Vector2(0f, 1f);
         cost.color = new Color(0.96f, 0.93f, 0.82f, 1f);
         cost.fontSize = Mathf.Max(cost.fontSize, 15);
-        if (YardCozyArt.UiEnabled)
-        {
-            // Keep ingredient lists on one line inside the row instead of wrapping onto the next recipe.
-            cost.horizontalOverflow = HorizontalWrapMode.Overflow;
-            cost.verticalOverflow = VerticalWrapMode.Truncate;
-            float avail = Mathf.Max(20f, cost.rectTransform.sizeDelta.x);
-            if (r.needsWorkbench || r.needsLitCampfire) avail = Mathf.Max(20f, CraftColumnWidth() - 180f);
-            float needed = cost.text.Length * cost.fontSize * 0.52f;
-            if (needed > avail) cost.fontSize = Mathf.Max(10, Mathf.FloorToInt(avail / (cost.text.Length * 0.52f)));
-        }
-        if (r.needsWorkbench || r.needsLitCampfire)
+        bool station = r.needsWorkbench || r.needsLitCampfire;
+        if (station)
         {
             cost.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, CraftColumnWidth() - 180f), 24f);
             AddStationBadge(go.transform, pack, r.needsWorkbench ? "workbench" : "camp", r.needsWorkbench ? "W" : "F");
+        }
+        if (YardCozyArt.UiEnabled)
+        {
+            const int minFont = 14;
+            string fullCost = cost.text ?? "";
+            string fullName = name.text ?? "";
+            cost.horizontalOverflow = HorizontalWrapMode.Overflow;
+            cost.verticalOverflow = VerticalWrapMode.Overflow;
+            float avail = Mathf.Max(0f, cost.rectTransform.sizeDelta.x);
+            if (CraftTextWidth(fullCost, cost.fontSize) > avail)
+            {
+                if (CraftTextWidth(fullCost, minFont) <= avail)
+                {
+                    cost.fontSize = minFont;
+                }
+                else
+                {
+                    // Use a taller row: recipe name above, ingredients across the remaining width below.
+                    cozyTallRows.Add(go);
+                    rt.sizeDelta = new Vector2(CraftColumnWidth(), Mathf.Max(44f, YardTuning.Current.gridInventory.craftRowHeight));
+                    avail = Mathf.Max(0f, CraftColumnWidth() - 34f - (station ? 34f : 6f));
+                    name.rectTransform.anchoredPosition = new Vector2(34f, -2f);
+                    name.rectTransform.sizeDelta = new Vector2(avail, 20f);
+                    cost.rectTransform.anchoredPosition = new Vector2(34f, -22f);
+                    cost.rectTransform.sizeDelta = new Vector2(avail, 20f);
+                    while (cost.fontSize > minFont && CraftTextWidth(fullCost, cost.fontSize) > avail)
+                        cost.fontSize--;
+                }
+            }
+            cost.text = EllipsizeCraftText(fullCost, cost.fontSize, avail);
+            if (cozyTallRows.Contains(go))
+                name.text = EllipsizeCraftText(fullName, name.fontSize, avail);
+            if (cost.text != fullCost || name.text != fullName)
+                craftHoverDetails[go] = fullName + ": " + fullCost;
         }
         if (SkillLocked(r))
         {

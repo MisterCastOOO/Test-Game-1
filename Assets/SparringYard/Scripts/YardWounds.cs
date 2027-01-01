@@ -113,15 +113,33 @@ public class YardWounds : MonoBehaviour
         }
     }
 
-    // Called from TopDownWalker.Hit after a combat hit. Only heavy hits that leave the player alive can wound.
+    // Wound chance in percent. Rises linearly between the tunable damage points and stays within the limits.
+    public static float WoundChancePercent(int amount)
+    {
+        YardTuning.WoundsGroup w = YardTuning.Current.wounds;
+        if (amount <= 0 || amount <= w.woundMinDamage) return 0f;
+        float chance;
+        if (amount <= w.woundLightDamage)
+        {
+            float t = (amount - w.woundMinDamage) / Mathf.Max(0.001f, w.woundLightDamage - w.woundMinDamage);
+            chance = Mathf.Lerp(0f, w.woundLightChancePercent, Mathf.Clamp01(t));
+        }
+        else
+        {
+            float t = (amount - w.woundLightDamage) / Mathf.Max(0.001f, w.woundMaxDamage - w.woundLightDamage);
+            chance = Mathf.Lerp(w.woundLightChancePercent, w.woundMaxChancePercent, Mathf.Clamp01(t));
+        }
+        return Mathf.Clamp(chance, 0f, 100f);
+    }
+
+    // Called from TopDownWalker.Hit after a combat hit. Harder hits that leave the player alive are more likely to wound.
     public void OnCombatHit(int amount, bool aliveAfter)
     {
         YardTuning.WoundsGroup w = YardTuning.Current.wounds;
         if (!aliveAfter) return;
-        // Chaser (wolf) hits deal 8, below the heavy-hit threshold, so any damaging combat hit can wound.
         if (amount <= 0) return;
         int forced = w.debugForceWound;
-        if (forced <= 0 && Random.Range(0f, 100f) >= w.woundChancePercent) return;
+        if (forced <= 0 && Random.Range(0f, 100f) >= WoundChancePercent(amount)) return;
 
         Wound kind;
         if (forced >= 1 && forced <= 3)

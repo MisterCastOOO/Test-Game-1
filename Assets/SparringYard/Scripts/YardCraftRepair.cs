@@ -56,6 +56,31 @@ public partial class YardCraft
     float craftAreaWidth;
     Text craftScrollLabel;
 
+    float CraftLineHeight(int line, int columns, float baseHeight)
+    {
+        if (!YardCozyArt.UiEnabled || cozyTallRows.Count == 0) return baseHeight;
+        for (int c = 0; c < columns; c++)
+        {
+            int i = line * columns + c;
+            if (i >= 0 && i < rows.Count && cozyTallRows.Contains(rows[i]))
+                return Mathf.Max(baseHeight, 44f);
+        }
+        return baseHeight;
+    }
+
+    int CozyVisibleLines(int first, int total, int columns, float available, float baseHeight)
+    {
+        int count = 0;
+        float used = 0f;
+        for (int l = first; l < total; l++)
+        {
+            used += CraftLineHeight(l, columns, baseHeight) + 4f;
+            if (used > available + 0.001f) break;
+            count++;
+        }
+        return count;
+    }
+
     void WrapCraftRows(int n)
     {
         craftCount = n;
@@ -76,6 +101,19 @@ public partial class YardCraft
         int visible = Mathf.Max(0, Mathf.FloorToInt((craftAreaHeight - start + 4f) / pitch));
         int total = (craftCount + columns - 1) / columns;
         int maxScroll = Mathf.Max(0, total - visible);
+        bool variableRows = craftCount > 0 && YardCozyArt.UiEnabled && cozyTallRows.Count > 0;
+        float available = craftAreaHeight - start + 4f;
+        if (variableRows)
+        {
+            maxScroll = total;
+            float used = 0f;
+            for (int l = total - 1; l >= 0; l--)
+            {
+                used += CraftLineHeight(l, columns, rowHeight) + 4f;
+                if (used > available + 0.001f) break;
+                maxScroll = l;
+            }
+        }
         if (input && maxScroll > 0)
         {
             float wheel = Input.mouseScrollDelta.y;
@@ -90,6 +128,7 @@ public partial class YardCraft
             }
         }
         craftScroll = Mathf.Clamp(craftScroll, 0, maxScroll);
+        if (variableRows) visible = CozyVisibleLines(craftScroll, total, columns, available, rowHeight);
 
         for (int i = 0; i < rows.Count; i++)
         {
@@ -105,8 +144,17 @@ public partial class YardCraft
             if (row.activeSelf != visibleRow) row.SetActive(visibleRow);
             if (!visibleRow) continue;
             var rt = row.GetComponent<RectTransform>();
-            rt.anchoredPosition = new Vector2((i % columns) * (columnWidth + 8f), -start - line * pitch);
-            rt.sizeDelta = new Vector2(columnWidth, rowHeight);
+            float offset = line * pitch;
+            float thisHeight = rowHeight;
+            if (variableRows)
+            {
+                offset = 0f;
+                for (int l = 0; l < line; l++)
+                    offset += CraftLineHeight(craftScroll + l, columns, rowHeight) + 4f;
+                thisHeight = CraftLineHeight(craftScroll + line, columns, rowHeight);
+            }
+            rt.anchoredPosition = new Vector2((i % columns) * (columnWidth + 8f), -start - offset);
+            rt.sizeDelta = new Vector2(columnWidth, thisHeight);
         }
 
         if (craftScrollLabel != null)

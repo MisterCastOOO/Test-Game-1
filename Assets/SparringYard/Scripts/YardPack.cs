@@ -1634,7 +1634,11 @@ public partial class YardPack : MonoBehaviour
         {
             // Anchor from the top so the label stays under the equipment column and never rides up over the Backpack heading.
             PlaceTopLeft(weightText.rectTransform, contentL, wy - 16f, equipW, 22f);
-            PlaceTopLeft(weightWarning.rectTransform, contentL, wy + 16f, equipW, 22f);
+            // The unused right-hand part of the third equipment row keeps the warning above the Crafting heading.
+            PlaceTopLeft(weightWarning.rectTransform, cols[2], feetTop, equipCol, equipCol);
+            weightWarning.alignment = TextAnchor.MiddleCenter;
+            weightWarning.horizontalOverflow = HorizontalWrapMode.Wrap;
+            weightWarning.verticalOverflow = VerticalWrapMode.Overflow;
         }
         else weightText.rectTransform.pivot = new Vector2(0f, 0.5f);
         weightText.fontSize = 15;
@@ -1666,7 +1670,6 @@ public partial class YardPack : MonoBehaviour
         Text packTitle = MakeText("BackpackTitle", backdrop.transform, "Backpack", 20, TextAnchor.MiddleCenter);
         PlaceTopLeft(packTitle.rectTransform, gx, contentT, gridPx.x, 22f);
         packTitle.raycastTarget = false;
-        if (YardCozyArt.UiEnabled) packTitle.color = new Color(0.20f, 0.12f, 0.06f, 1f);
 
         var gridGo = new GameObject("PackGrid");
         gridGo.transform.SetParent(backdrop.transform, false);
@@ -2316,10 +2319,18 @@ public partial class YardPack : MonoBehaviour
 
         SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(CarryLimitKg()) + " kg");
         UpdateWeightBar(total, level);
-        SetText(weightWarning, warning);
-        if (YardCozyArt.UiEnabled && level == 0) color = new Color(0.20f, 0.12f, 0.06f, 1f);
-        weightText.color = color;
-        weightWarning.color = color;
+        SetText(weightWarning, YardCozyArt.UiEnabled && level > 0
+            ? warning.Replace("Overloaded: ", "Overloaded:\n").Replace(", ", "\n")
+            : warning);
+        Color panelColor = color;
+        if (YardCozyArt.UiEnabled)
+        {
+            panelColor = level == 2 ? new Color(0.42f, 0.02f, 0.02f, 1f)
+                : level == 1 ? new Color(0.43f, 0.15f, 0.00f, 1f)
+                : new Color(0.20f, 0.12f, 0.06f, 1f);
+        }
+        weightText.color = panelColor;
+        weightWarning.color = panelColor;
         if (YardCozyArt.UiEnabled) weightText.fontSize = 18;
         SetText(closedWeightWarning, warning);
         closedWeightWarning.color = color;

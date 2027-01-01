@@ -719,11 +719,24 @@ public class PickingGroup
     [System.Serializable]
     public class WoundsGroup
     {
-        [Tooltip("A combat hit of at least this much damage is a heavy hit and can cause a wound.")]
+        [Tooltip("Legacy threshold, no longer used. Wound chance now scales with damage.")]
         public int heavyHitDamage = 10;
 
-        [Tooltip("Percent chance that a heavy hit which leaves the player alive causes one wound.")]
+        [Tooltip("Legacy fixed chance, no longer used. Wound chance now scales with damage.")]
         public float woundChancePercent = 50f;
+
+        [Tooltip("Hits of this damage or less have no chance to cause a wound.")]
+        public float woundMinDamage = 4f;
+
+        [Tooltip("A light hit, such as a wolf bite. The wound chance rises linearly from woundMinDamage to this damage.")]
+        public float woundLightDamage = 8f;
+        [Tooltip("Percent chance of a wound at woundLightDamage.")]
+        public float woundLightChancePercent = 12f;
+
+        [Tooltip("Hits of this damage or more use woundMaxChancePercent. Between light and maximum damage the chance rises linearly.")]
+        public float woundMaxDamage = 20f;
+        [Tooltip("Percent chance of a wound at woundMaxDamage or more.")]
+        public float woundMaxChancePercent = 95f;
 
         [Tooltip("Relative chance that a wound is a cut (bleeds until bandaged).")]
         public float cutWeight = 50f;

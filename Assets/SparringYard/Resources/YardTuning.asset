@@ -331,6 +331,11 @@ MonoBehaviour:
   wounds:
     heavyHitDamage: 10
     woundChancePercent: 50
+    woundMinDamage: 4
+    woundLightDamage: 8
+    woundLightChancePercent: 12
+    woundMaxDamage: 20
+    woundMaxChancePercent: 95
     cutWeight: 50
     bruiseWeight: 35
     fractureWeight: 15
