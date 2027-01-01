@@ -344,7 +344,7 @@ public class YardChest : MonoBehaviour, IYardStore
         }
 
         if (prompt != null)
-            prompt.gameObject.SetActive(phase == Phase.Idle && near);
+            prompt.gameObject.SetActive(phase == Phase.Idle && near && IsNearestNear());
     }
 
     void LateUpdate()
