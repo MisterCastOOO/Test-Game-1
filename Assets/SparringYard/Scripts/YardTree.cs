@@ -2,6 +2,16 @@ using UnityEngine;
 
 public class YardTree : MonoBehaviour
 {
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Trees, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Trees, this);
+    }
+
     const float FrameTime = 0.07f;
 
     int left;
@@ -154,6 +164,16 @@ public class YardTree : MonoBehaviour
 
 public class YardStump : MonoBehaviour
 {
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Stumps, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Stumps, this);
+    }
+
     SpriteRenderer body;
 
     void Awake()
