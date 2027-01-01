@@ -171,6 +171,9 @@ public class YardTuning : ScriptableObject
     [System.Serializable]
     public class FireGroup
     {
+        [Tooltip("Game minutes of fuel a new campfire gets from its own materials.")]
+        public float startingFuelMinutes = 30f;
+
         // Game minutes one twig burns in a campfire.
         [Tooltip("Game minutes one twig burns in a campfire.")]
         public float twigBurnMinutes = 10f;
@@ -178,6 +181,12 @@ public class YardTuning : ScriptableObject
         // Game minutes one log burns in a campfire.
         [Tooltip("Game minutes one log burns in a campfire.")]
         public float logBurnMinutes = 60f;
+
+        [Tooltip("Game minutes one piece of thatch burns in a campfire.")]
+        public float thatchBurnMinutes = 5f;
+
+        [Tooltip("Game minutes one stick burns in a campfire.")]
+        public float stickBurnMinutes = 20f;
 
         // How far from the player's feet a campfire can be placed or moved, in tiles.
         [Tooltip("How far from the player's feet a campfire can be placed or moved, in tiles.")]

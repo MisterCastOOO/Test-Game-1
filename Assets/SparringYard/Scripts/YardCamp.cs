@@ -31,6 +31,7 @@ public class YardCamp : MonoBehaviour
     float burnLeft;
     float seen = -1f;
     bool fed;
+    float fuelBarFull;
     string inId;
     int inN;
     string outId;
@@ -63,6 +64,7 @@ public class YardCamp : MonoBehaviour
     bool menu;
     GameObject ui;
     Text fuelRead;
+    Image fuelFill;
     Font font;
 
     public bool IsOpen { get { return menu; } }
@@ -70,8 +72,12 @@ public class YardCamp : MonoBehaviour
 
     public YardSave.CampData Capture()
     {
+        // Any time not processed yet is caught up later from fuelSavedAt.
         return new YardSave.CampData
         {
+            hasFuelState = true,
+            fuelBarFull = fuelBarFull,
+            fuelSavedAt = seen,
             x = transform.position.x,
             y = transform.position.y,
             stage = (int)stage,
@@ -113,6 +119,19 @@ public class YardCamp : MonoBehaviour
         cookDone = Mathf.Max(0f, data.cookDone);
         cookId = !string.IsNullOrEmpty(data.cookId) ? data.cookId : inId;
         seen = gameMinutes;
+        fuelBarFull = Mathf.Max(0f, data.fuelBarFull);
+        if (data.hasFuelState)
+        {
+            // Catch up on time that passed while this campfire's chunk was unloaded.
+            if (data.fuelSavedAt >= 0f && data.fuelSavedAt < gameMinutes)
+                seen = data.fuelSavedAt;
+        }
+        else if (stage == Stage.Fresh || (stage == Stage.Lit && !fed))
+        {
+            // Old campfires that never received fuel used to burn forever when lit.
+            burnLeft += Mathf.Max(0f, YardTuning.Current.fire.startingFuelMinutes);
+            fed = burnLeft > 0f;
+        }
         if (body != null)
         {
             if (stage == Stage.Lit && lit != null) body.sprite = lit;
@@ -182,15 +201,82 @@ public class YardCamp : MonoBehaviour
 
     public void OpenMenu()
     {
+        Burn();
         var choices = new System.Collections.Generic.List<YardAct.Choice>();
         YardPack pack = Object.FindObjectOfType<YardPack>();
+        choices.Add(new YardAct.Choice { label = FuelLabel(), act = null });
         if (stage != Stage.Lit)
-            choices.Add(new YardAct.Choice { label = HasStarter(pack) ? "Light" : "Light (need starter)", act = Light });
+        {
+            string lightLabel = stage == Stage.Burnt ? "Relight" : "Light";
+            if (!HasFuel()) lightLabel = "Light (need fuel)";
+            else if (!HasStarter(pack)) lightLabel = "Light (need starter)";
+            choices.Add(new YardAct.Choice { label = lightLabel, act = Light });
+        }
+        bool anyFuel = false;
+        if (pack != null)
+        {
+            foreach (string fuel in FuelItems)
+            {
+                string id = fuel;
+                float minutes = FuelValue(id);
+                if (minutes <= 0.0001f || pack.Count(id) <= 0) continue;
+                anyFuel = true;
+                choices.Add(new YardAct.Choice
+                {
+                    label = "Add " + id + " (+" + FuelTime(minutes) + ")",
+                    act = () => AddFuel(id)
+                });
+            }
+        }
+        if (!anyFuel)
+            choices.Add(new YardAct.Choice { label = "Add fuel (none in pack)", act = null });
         choices.Add(new YardAct.Choice { label = "Move", act = BeginMove });
         // Sleep sits next to Move, only beside a lit campfire at night.
         if (YardSleep.CanSleepAt(this))
             choices.Add(new YardAct.Choice { label = "Sleep", act = () => YardSleep.Begin(this) });
         YardAct.Show(Input.mousePosition, choices);
+    }
+
+    static readonly string[] FuelItems = { "twig", "thatch", "stick", "log" };
+
+    static float FuelValue(string id)
+    {
+        YardTuning.FireGroup fire = YardTuning.Current.fire;
+        float value = 0f;
+        if (id == "twig") value = fire.twigBurnMinutes;
+        else if (id == "thatch") value = fire.thatchBurnMinutes;
+        else if (id == "stick") value = fire.stickBurnMinutes;
+        else if (id == "log") value = fire.logBurnMinutes;
+        return Mathf.Max(0f, value);
+    }
+
+    float QueuedFuel()
+    {
+        return fuelN > 0 ? fuelN * FuelValue(fuelId) : 0f;
+    }
+
+    float TotalFuel()
+    {
+        return Mathf.Max(0f, burnLeft) + QueuedFuel();
+    }
+
+    bool HasFuel()
+    {
+        return burnLeft > 0.0001f || (fuelN > 0 && FuelValue(fuelId) > 0.0001f);
+    }
+
+    // Adds one item directly. An unlit campfire stays unlit until the player lights it.
+    void AddFuel(string id)
+    {
+        if (this == null) return;
+        Burn();
+        float minutes = FuelValue(id);
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (minutes <= 0.0001f || pack == null || !pack.Consume(id, 1)) return;
+        burnLeft = Mathf.Max(0f, burnLeft) + minutes;
+        fed = true;
+        fuelBarFull = Mathf.Max(fuelBarFull, TotalFuel());
+        PaintFuel();
     }
 
     void OnEnable()
@@ -206,6 +292,9 @@ public class YardCamp : MonoBehaviour
 
     void Awake()
     {
+        burnLeft = Mathf.Max(0f, YardTuning.Current.fire.startingFuelMinutes);
+        fuelBarFull = burnLeft;
+        fed = burnLeft > 0f;
         fresh = Resources.Load<Sprite>("World/CampFresh");
         lit = Resources.Load<Sprite>("World/CampLit");
         burnt = Resources.Load<Sprite>("World/CampBurnt");
@@ -258,8 +347,16 @@ public class YardCamp : MonoBehaviour
         Burn();
         if (YardDeath.InDeath) return;
         if (moving == this && !YardSkills.BlocksInput) DriveMove();
-        if (prompt != null) prompt.gameObject.SetActive(!menu && moving != this && Near() && this == Nearest());
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (prompt != null)
+        {
+            bool canOpen = Near() && this == Nearest();
+            bool hovering = !overUi && this == UnderCursor();
+            bool show = !menu && moving != this && (canOpen || hovering);
+            prompt.gameObject.SetActive(show);
+            if (show)
+                prompt.text = (canOpen ? "E\n" : "") + FuelLabel();
+        }
         if (!YardSkills.BlocksInput && Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
             OpenMenu();
         if (handledFrame == Time.frameCount) return;
@@ -304,9 +401,9 @@ public class YardCamp : MonoBehaviour
             PaintFuel();
             return;
         }
-        if (burnLeft <= 0.0001f && fuelN <= 0)
+        if (!HasFuel())
         {
-            if (fed) Extinguish();
+            Extinguish();
             PaintFuel();
             return;
         }
@@ -321,7 +418,7 @@ public class YardCamp : MonoBehaviour
             burnLeft -= use;
             delta -= use;
             Cook(use);
-            if (burnLeft <= 0.0001f && fuelN <= 0) Extinguish();
+            if (burnLeft <= 0.0001f && (fuelN <= 0 || FuelValue(fuelId) <= 0.0001f)) Extinguish();
         }
         PaintFuel();
         PaintSlots();
@@ -388,9 +485,9 @@ public class YardCamp : MonoBehaviour
     bool PullFuel()
     {
         if (fuelN <= 0) return false;
-        if (fuelId == "log") burnLeft += YardTuning.Current.fire.logBurnMinutes;
-        else if (fuelId == "twig") burnLeft += YardTuning.Current.fire.twigBurnMinutes;
-        else return false;
+        float minutes = FuelValue(fuelId);
+        if (minutes <= 0.0001f) return false;
+        burnLeft += minutes;
         fuelN--;
         if (fuelN <= 0) fuelId = null;
         fed = true;
@@ -401,11 +498,12 @@ public class YardCamp : MonoBehaviour
     {
         if (stage == Stage.Lit) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (!HasStarter(pack)) return;
+        if (!HasStarter(pack) || !HasFuel()) return;
         if (lit == null) lit = Resources.Load<Sprite>("World/CampLit");
         stage = Stage.Lit;
         if (body != null && lit != null) body.sprite = lit;
         if (burnLeft <= 0.0001f) PullFuel();
+        fed = true;
         // The last campfire the player lit is where they wake up after dying.
         YardDeath.RememberLit(this);
         YardTime time = YardTime.Current;
@@ -454,6 +552,7 @@ public class YardCamp : MonoBehaviour
     {
         stage = Stage.Burnt;
         burnLeft = 0f;
+        fuelBarFull = 0f;
         fed = false;
         if (body != null && burnt != null) body.sprite = burnt;
     }
@@ -566,6 +665,8 @@ public class YardCamp : MonoBehaviour
         Slot(panel.transform, "fuel", "Fuel", new Vector2(322f, -128f));
         fuelRead = Heading(panel.transform, "", new Vector2(16f, -196f), 400f, 16);
         fuelRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        FuelBar(panel.transform, new Color(0.22f, 0.22f, 0.20f, 1f));
+        fuelFill = FuelBar(panel.transform, new Color(0.86f, 0.52f, 0.20f, 1f));
         cookRead = Heading(panel.transform, "", new Vector2(16f, -220f), 400f, 16);
         cookRead.color = new Color(0.75f, 0.74f, 0.66f, 1f);
     }
@@ -650,7 +751,7 @@ public class YardCamp : MonoBehaviour
     {
         if (count <= 0 || string.IsNullOrEmpty(id)) return false;
         string which = null;
-        if (id == "twig" || id == "log") which = "fuel";
+        if (FuelValue(id) > 0.0001f) which = "fuel";
         else
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
@@ -754,13 +855,46 @@ public class YardCamp : MonoBehaviour
         }
     }
 
+    static string FuelTime(float minutes)
+    {
+        int mins = minutes <= 0.0001f ? 0 : Mathf.CeilToInt(minutes - 0.001f);
+        return mins + " min";
+    }
+
+    string FuelLabel()
+    {
+        float total = TotalFuel();
+        if (stage == Stage.Lit) return "Fuel: " + FuelTime(total) + " left";
+        if (total <= 0.0001f) return "Fuel: empty";
+        return "Fuel: " + FuelTime(total) + " (unlit)";
+    }
+
+    Image FuelBar(Transform parent, Color color)
+    {
+        Image bar = NewImage(parent, color);
+        bar.raycastTarget = false;
+        var rt = bar.rectTransform;
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(16f, -252f);
+        rt.sizeDelta = new Vector2(408f, 12f);
+        return bar;
+    }
+
     void PaintFuel()
     {
+        float total = TotalFuel();
+        if (total > fuelBarFull) fuelBarFull = total;
         if (fuelRead == null) return;
-        int mins = Mathf.CeilToInt(burnLeft);
-        string pile = fuelN > 0 ? fuelN + " " + fuelId : "no fuel";
-        string state = stage == Stage.Lit ? "lit" : stage == Stage.Burnt ? "burnt out" : "unlit";
-        fuelRead.text = state + "   " + pile + (mins > 0 ? "   " + mins + " min" : "");
+        string state = stage == Stage.Lit ? "lit" : stage == Stage.Burnt ? "out" : "unlit";
+        string stored = fuelN > 0 ? "   (Fuel slot: " + fuelN + " " + fuelId + ")" : "";
+        fuelRead.text = "Fuel: " + FuelTime(total) + " left   " + state + stored;
+        if (fuelFill != null)
+        {
+            float fraction = fuelBarFull > 0.0001f ? Mathf.Clamp01(total / fuelBarFull) : 0f;
+            fuelFill.rectTransform.sizeDelta = new Vector2(408f * fraction, 12f);
+        }
         PaintCook();
     }
 

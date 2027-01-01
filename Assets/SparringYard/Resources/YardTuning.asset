@@ -77,8 +77,11 @@ MonoBehaviour:
     boulderHits: 3
     boulderStones: 3
   fire:
+    startingFuelMinutes: 30
     twigBurnMinutes: 10
     logBurnMinutes: 60
+    thatchBurnMinutes: 5
+    stickBurnMinutes: 20
     placementRangeTiles: 4
   crafting:
     campfireTwigs: 6

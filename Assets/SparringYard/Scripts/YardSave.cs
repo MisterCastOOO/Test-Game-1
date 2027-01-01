@@ -88,6 +88,10 @@ public static class YardSave
         public int outN;
         public float cookDone;
         public string cookId;
+        // Missing in saves from before campfires started with their own fuel.
+        public bool hasFuelState;
+        public float fuelBarFull;
+        public float fuelSavedAt;
     }
 
     [Serializable]
