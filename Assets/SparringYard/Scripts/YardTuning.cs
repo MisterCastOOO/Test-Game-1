@@ -921,7 +921,48 @@ public class YardTuning : ScriptableObject
 
     public StaminaGroup stamina = new StaminaGroup();
 
+    [System.Serializable]
+    public class WeatherGroup
+    {
+        [Tooltip("Game hours between deterministic weather rolls.")]
+        public float rollIntervalHours = 3.0f;
+
+        [Tooltip("Relative weight for Clear weather (default 50%).")]
+        public int clearChancePercent = 50;
+
+        [Tooltip("Relative weight for Rain weather (default 25%).")]
+        public int rainChancePercent = 25;
+
+        [Tooltip("Relative weight for Fog weather (default 15%).")]
+        public int fogChancePercent = 15;
+
+        [Tooltip("Relative weight for Storm weather (default 10%).")]
+        public int stormChancePercent = 10;
+
+        [Tooltip("Game minutes of rain or storm exposure before an unsheltered lit campfire goes out.")]
+        public float rainExtinguishMinutes = 10.0f;
+
+        [Tooltip("Sight range multiplier during fog (0.5 = 50% of normal).")]
+        public float fogSightMultiplier = 0.5f;
+
+        [Tooltip("Placeholder rain streak count during normal rain.")]
+        public int rainDrops = 48;
+
+        [Tooltip("Placeholder rain streak count during a storm.")]
+        public int stormRainDrops = 90;
+
+        [Tooltip("Overlay tint alpha during rain (0 to 1, no lighting change).")]
+        public float rainTintAlpha = 0.10f;
+
+        [Tooltip("Overlay tint alpha during a storm (0 to 1, no lighting change).")]
+        public float stormTintAlpha = 0.18f;
+
+        [Tooltip("Overlay tint alpha during fog (0 to 1, no lighting change).")]
+        public float fogTintAlpha = 0.24f;
+    }
+
     public DefenseGroup defense = new DefenseGroup();
+    public WeatherGroup weather = new WeatherGroup();
 
     static YardTuning current;
 

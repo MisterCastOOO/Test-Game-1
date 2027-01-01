@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public class YardTime : MonoBehaviour
 {
     public static YardTime Current;
+    public static event Action<float> OnForwardMinutes;
 
     // Four real seconds is one game minute. A full day is 1 hour 36 minutes.
     public float realSecondsPerGameMinute = 4f;
@@ -92,15 +93,21 @@ public class YardTime : MonoBehaviour
                 if (p.tick != null) p.tick();
             }
         }
-        if (clock != null)
-            clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
+        if (step > 0f && OnForwardMinutes != null) OnForwardMinutes(step);
+        UpdateClockText();
     }
 
     public void SetGameMinutes(float minutes)
     {
         GameMinutes = Mathf.Max(0f, minutes);
-        if (clock != null)
-            clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
+        UpdateClockText();
+    }
+
+    void UpdateClockText()
+    {
+        if (clock == null) return;
+        string suffix = YardWeather.Current != null ? "   " + YardWeather.DisplayName : "";
+        clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00") + suffix;
     }
 
     public static void Set(string id, float value)
@@ -123,6 +130,8 @@ public class YardTime : MonoBehaviour
             if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
                 n.changed(n.value, n.max);
         }
+        if (minutes > 0f && OnForwardMinutes != null) OnForwardMinutes(minutes);
+        UpdateClockText();
     }
 
     public static void Watch(string id, float start, float max, float perGameMinute, Action<float, float> changed)
@@ -220,7 +229,7 @@ public class YardTime : MonoBehaviour
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(1f, 1f);
         rt.anchoredPosition = new Vector2(-36f, -108f);
-        rt.sizeDelta = new Vector2(240f, 32f);
+        rt.sizeDelta = new Vector2(360f, 32f);
         clock.text = "Day 1   06:00";
     }
 }

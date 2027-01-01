@@ -142,6 +142,8 @@ public static class YardSave
         public string created;
         public float volume = 1f;
         public float minutes = 360f;
+        public bool hasWeather;
+        public int weatherKind;
         public float health = 100f;
         public float thirst = 50f;
         public float hunger = 100f;
@@ -332,6 +334,11 @@ public static class YardSave
         slot.learnedRecipes = YardKnownRecipes.Capture();
         }
 
+        if (YardWeather.Current != null)
+        {
+            slot.hasWeather = true;
+            slot.weatherKind = YardWeather.Current.CaptureKind();
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -385,6 +392,11 @@ public static class YardSave
         if (YardChunks.Current != null)
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
+        }
+        if (YardWeather.Current != null)
+        {
+            if (slot.hasWeather) YardWeather.Current.RestoreKind(slot.weatherKind);
+            else YardWeather.Current.RefreshFromClock();
         }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");

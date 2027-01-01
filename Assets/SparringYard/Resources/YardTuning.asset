@@ -267,3 +267,16 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  weather:
+    rollIntervalHours: 3
+    clearChancePercent: 50
+    rainChancePercent: 25
+    fogChancePercent: 15
+    stormChancePercent: 10
+    rainExtinguishMinutes: 10
+    fogSightMultiplier: 0.5
+    rainDrops: 48
+    stormRainDrops: 90
+    rainTintAlpha: 0.1
+    stormTintAlpha: 0.18
+    fogTintAlpha: 0.24

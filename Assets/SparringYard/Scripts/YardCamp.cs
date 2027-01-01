@@ -66,7 +66,6 @@ public class YardCamp : MonoBehaviour
     Font font;
 
     public bool IsOpen { get { return menu; } }
-    public bool IsLit { get { return stage == Stage.Lit; } }
 
     public YardSave.CampData Capture()
     {
@@ -448,6 +447,16 @@ public class YardCamp : MonoBehaviour
         }
         transform.position = new Vector3(at.x, at.y, 0f);
         moving = null;
+    }
+
+    public bool IsLit { get { return stage == Stage.Lit; } }
+    public bool IsSheltered { get { return false; } } // Hook for future camp shelter card.
+
+    public void ExtinguishKeepFuel()
+    {
+        if (stage != Stage.Lit) return;
+        stage = Stage.Burnt;
+        if (body != null && burnt != null) body.sprite = burnt;
     }
 
     void Extinguish()
