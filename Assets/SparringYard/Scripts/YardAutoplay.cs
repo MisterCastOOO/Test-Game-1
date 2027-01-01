@@ -10,6 +10,7 @@ public class YardAutoplay : MonoBehaviour
 {
     static YardAutoplay instance;
     bool running;
+    YardPack hotbarPack;
     string status = "Autoplay off (F9)";
     readonly StringBuilder log = new StringBuilder();
     int passed;
@@ -52,7 +53,22 @@ public class YardAutoplay : MonoBehaviour
     {
         if (!Enabled) return;
         YardTuning.QaFixesGroup q = YardTuning.Current.qaFixes;
-        GUI.Box(new Rect(q.autoplayStatusPosition.x, q.autoplayStatusPosition.y, q.autoplayStatusSize.x, q.autoplayStatusSize.y), status);
+        Rect box = new Rect(q.autoplayStatusPosition.x, q.autoplayStatusPosition.y, q.autoplayStatusSize.x, q.autoplayStatusSize.y);
+        if (hotbarPack == null && !YardSave.InMenu()) hotbarPack = UnityEngine.Object.FindObjectOfType<YardPack>();
+        Rect hot;
+        const float gap = 16f;
+        if (hotbarPack != null && hotbarPack.TryGetHotbarScreenRect(out hot))
+        {
+            bool overlaps = box.x < hot.x + hot.width + gap && box.x + box.width + gap > hot.x &&
+                            box.y < hot.y + hot.height + gap && box.y + box.height + gap > hot.y;
+            if (overlaps)
+            {
+                float right = hot.x + hot.width + gap;
+                if (right + box.width <= Screen.width - 8f) box.x = right;
+                else box.y = hot.y + hot.height + gap;
+            }
+        }
+        GUI.Box(box, status);
     }
 
     string LogPath

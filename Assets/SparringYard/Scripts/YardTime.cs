@@ -107,6 +107,23 @@ public class YardTime : MonoBehaviour
         UpdateClockText();
     }
 
+    // Clock bounds in screen pixels, measured from the top-left corner.
+    public static Rect ClockScreenRect()
+    {
+        float canvasScale = Mathf.Sqrt(Mathf.Max(1f, Screen.width) / 1920f * Mathf.Max(1f, Screen.height) / 1080f);
+        Vector2 pos = ClockPosition();
+        Vector2 size = new Vector2(360f, 32f);
+        if (Current != null && Current.clock != null)
+        {
+            RectTransform rt = Current.clock.rectTransform;
+            if (rt.lossyScale.y > 0.0001f) canvasScale = rt.lossyScale.y;
+            size = rt.sizeDelta;
+        }
+        float width = size.x * canvasScale;
+        return new Rect(Screen.width + pos.x * canvasScale - width, -pos.y * canvasScale,
+                        width, size.y * canvasScale);
+    }
+
     static Vector2 ClockPosition()
     {
         Vector2 pos = YardTuning.Current.statusPanel.clockPosition;

@@ -251,6 +251,7 @@ public partial class YardCraft : MonoBehaviour
     public void ToggleKnownRecipes()
     {
         knownPanelVisible = !knownPanelVisible;
+        knownScroll = 0f;
         knownShown = "";
     }
 
@@ -259,17 +260,35 @@ public partial class YardCraft : MonoBehaviour
         if (knownPanel == null) return;
         if (knownPanel.activeSelf != knownPanelVisible) knownPanel.SetActive(knownPanelVisible);
         if (!knownPanelVisible) return;
-        RectTransform anchor = pack.PanelRoot;
-        if (anchor != null)
-            knownPanel.GetComponent<RectTransform>().anchoredPosition =
-                anchor.anchoredPosition + new Vector2(anchor.sizeDelta.x + 16f, 0f);
         string sig = string.Join(",", YardKnownRecipes.Capture());
-        if (sig == knownShown && knownPanel.transform.childCount > 0) return;
+        if (sig == knownShown && knownPanel.transform.childCount > 0)
+        {
+            LayoutKnownRecipes(pack);
+            return;
+        }
         knownShown = sig;
         for (int i = 0; i < knownPanel.transform.childCount; i++)
-            Destroy(knownPanel.transform.GetChild(i).gameObject);
-        Label(knownPanel.transform, "KNOWN RECIPES", 22, new Vector2(16f, -8f), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
-        float y = -44f;
+        {
+            GameObject child = knownPanel.transform.GetChild(i).gameObject;
+            child.SetActive(false);
+            Destroy(child);
+        }
+        var viewportGo = new GameObject("KnownRecipesViewport", typeof(RectTransform));
+        viewportGo.transform.SetParent(knownPanel.transform, false);
+        knownViewport = viewportGo.GetComponent<RectTransform>();
+        knownViewport.anchorMin = knownViewport.anchorMax = new Vector2(0f, 1f);
+        knownViewport.pivot = new Vector2(0f, 1f);
+        knownViewport.anchoredPosition = new Vector2(0f, -40f);
+        viewportGo.AddComponent<RectMask2D>();
+
+        var contentGo = new GameObject("KnownRecipesContent", typeof(RectTransform));
+        contentGo.transform.SetParent(knownViewport, false);
+        knownContent = contentGo.GetComponent<RectTransform>();
+        knownContent.anchorMin = knownContent.anchorMax = new Vector2(0f, 1f);
+        knownContent.pivot = new Vector2(0f, 1f);
+        knownContent.anchoredPosition = Vector2.zero;
+        Label(knownPanel.transform, "KNOWN RECIPES", 22, new Vector2(20f, -10f), new Vector2(380f, 28f), TextAnchor.MiddleLeft);
+        float y = -4f;
         int learnedCount = 0;
         for (int pass = 0; pass < 2; pass++)
         {
@@ -278,19 +297,19 @@ public partial class YardCraft : MonoBehaviour
             {
                 if (learnedCount == 0)
                 {
-                    Label(knownPanel.transform, "Read a skill book to learn a new recipe.", 16, new Vector2(16f, y), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
+                    Label(knownContent, "Read a skill book to learn a new recipe.", 16, new Vector2(16f, y), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
                     y -= 32f;
                 }
                 y -= 8f;
             }
-            Label(knownPanel.transform, basic ? "Basic recipes" : "Learned recipes", 16,
+            Label(knownContent, basic ? "Basic recipes" : "Learned recipes", 16,
                 new Vector2(16f, y), new Vector2(388f, 26f), TextAnchor.MiddleLeft);
             y -= 28f;
             foreach (Recipe r in recipes)
             {
                 if (r.knownByDefault != basic || !IsKnown(r)) continue;
                 if (!basic) learnedCount++;
-                Label(knownPanel.transform, pack.ItemName(r.id), 18, new Vector2(16f, y), new Vector2(388f, 24f), TextAnchor.MiddleLeft);
+                Label(knownContent, pack.ItemName(r.id), 18, new Vector2(16f, y), new Vector2(388f, 24f), TextAnchor.MiddleLeft);
                 y -= 24f;
                 var ingredients = new List<string>();
                 for (int i = 0; i < r.needs.Length; i++)
@@ -298,12 +317,83 @@ public partial class YardCraft : MonoBehaviour
                 string line = string.Join(", ", ingredients);
                 if (r.needsWorkbench) line += "   (near a workbench)";
                 if (r.needsLitCampfire) line += "   (near a lit campfire)";
-                Text detail = Label(knownPanel.transform, line, 14, new Vector2(16f, y), new Vector2(388f, 22f), TextAnchor.MiddleLeft);
+                Text detail = Label(knownContent, line, 14, new Vector2(16f, y), new Vector2(388f, 22f), TextAnchor.MiddleLeft);
                 detail.color = new Color(0.75f, 0.74f, 0.66f, 1f);
                 y -= 30f;
             }
         }
-        knownPanel.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, -y + 10f);
+        knownContentHeight = -y + 4f;
+        knownContent.sizeDelta = new Vector2(420f, knownContentHeight);
+        knownFooter = Label(knownPanel.transform, "Scroll to see more", 14, Vector2.zero, new Vector2(380f, 22f), TextAnchor.MiddleCenter);
+        LayoutKnownRecipes(pack);
+    }
+
+    RectTransform knownViewport;
+    RectTransform knownContent;
+    Text knownFooter;
+    float knownContentHeight;
+    float knownScroll;
+
+    void LayoutKnownRecipes(YardPack pack)
+    {
+        RectTransform rt = knownPanel.GetComponent<RectTransform>();
+        const float edge = 12f;
+        const float width = 420f;
+        float sw = Mathf.Max(1f, Screen.width);
+        float sh = Mathf.Max(1f, Screen.height);
+        RectTransform anchor = pack.PanelRoot;
+        float x = rt.anchoredPosition.x;
+        float top = -rt.anchoredPosition.y;
+        if (anchor != null)
+        {
+            x = anchor.anchoredPosition.x + anchor.sizeDelta.x * anchor.localScale.x + 16f;
+            top = -anchor.anchoredPosition.y;
+        }
+        float scale = Mathf.Min(1f, Mathf.Max(0.1f, sw - 2f * edge) / width);
+        if (x + width * scale > sw - edge)
+        {
+            float rightSpace = sw - edge - x;
+            float leftSpace = anchor != null ? anchor.anchoredPosition.x - 16f - edge : 0f;
+            if (leftSpace >= width * scale)
+                x = anchor.anchoredPosition.x - 16f - width * scale;
+            else if (rightSpace >= 300f)
+                scale = Mathf.Min(scale, rightSpace / width);
+        }
+        top = Mathf.Max(edge, top);
+        Rect blocked = YardStatusPanel.HudAndClockScreenRect();
+        if (YardTime.Current != null)
+        {
+            // Always leave the top-right HUD and clock visible, accounting for the final clamped position.
+            float possibleX = Mathf.Clamp(x, edge, Mathf.Max(edge, sw - edge - width * scale));
+            float estimatedBottom = top + Mathf.Min(knownContentHeight + 56f, sh) * scale;
+            if (possibleX + width * scale > blocked.x && possibleX < blocked.x + blocked.width &&
+                top < blocked.y + blocked.height + 8f && estimatedBottom > blocked.y)
+                top = Mathf.Min(blocked.y + blocked.height + 8f, Mathf.Max(edge, sh - edge - 120f));
+        }
+        float maxHeight = Mathf.Max(100f, (sh - edge - top) / scale);
+        bool scrolling = knownContentHeight + 56f > maxHeight;
+        float footer = scrolling ? 42f : 16f;
+        float height = Mathf.Min(knownContentHeight + 40f + footer, maxHeight);
+        rt.sizeDelta = new Vector2(width, height);
+        rt.localScale = new Vector3(scale, scale, 1f);
+        x = Mathf.Clamp(x, edge, Mathf.Max(edge, sw - edge - width * scale));
+        top = Mathf.Clamp(top, edge, Mathf.Max(edge, sh - edge - height * scale));
+        rt.anchoredPosition = new Vector2(x, -top);
+
+        float viewHeight = Mathf.Max(1f, height - 40f - footer);
+        knownViewport.sizeDelta = new Vector2(width, viewHeight);
+        float maxScroll = Mathf.Max(0f, knownContentHeight - viewHeight);
+        Vector3 mouse = Input.mousePosition;
+        if (maxScroll > 0f && mouse.x >= x && mouse.x <= x + width * scale &&
+            sh - mouse.y >= top && sh - mouse.y <= top + height * scale)
+            knownScroll -= Input.mouseScrollDelta.y * 54f;
+        knownScroll = Mathf.Clamp(knownScroll, 0f, maxScroll);
+        knownContent.anchoredPosition = new Vector2(0f, knownScroll);
+        if (knownFooter != null)
+        {
+            knownFooter.gameObject.SetActive(maxScroll > 0f);
+            knownFooter.rectTransform.anchoredPosition = new Vector2(20f, -(height - 40f));
+        }
     }
 
     void LateUpdate()
@@ -324,12 +414,12 @@ public partial class YardCraft : MonoBehaviour
         {
             YardTuning.GridInventoryGroup gg = YardTuning.Current.gridInventory;
             float cy = YardPack.CraftTop(gg);
-            float contentL = gg.windowBorder + gg.contentInset;
+            float contentL = YardPack.PackContentInset(gg);
             float scale = Mathf.Max(0.001f, under.localScale.x);
             rootRt.anchoredPosition = under.anchoredPosition + new Vector2(contentL * scale, -cy * scale);
             rootRt.localScale = under.localScale;
             // Keep the crafting area inside the inventory frame and above the bottom hint.
-            float bottom = under.sizeDelta.y - (YardCozyArt.UiEnabled ? Mathf.Max(gg.windowBorder, YardPack.CozyCraftBottomInset) : gg.windowBorder);
+            float bottom = under.sizeDelta.y - YardPack.PackBottomInset(gg);
             float margin = Mathf.Max(0f, YardTuning.Current.qaFixes.windowScreenMargin);
             float screenBottom = -rootRt.anchoredPosition.y;
             craftAreaHeight = Mathf.Max(0f, Mathf.Min(bottom - cy, (Screen.height - margin - screenBottom) / scale));
@@ -479,7 +569,7 @@ public partial class YardCraft : MonoBehaviour
         YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
         YardPack pack = Object.FindObjectOfType<YardPack>();
         float width = pack != null && pack.PanelRoot != null ? pack.PanelRoot.sizeDelta.x : g.windowWidth;
-        return width - 2f * (g.windowBorder + g.contentInset);
+        return width - 2f * YardPack.PackContentInset(g);
     }
 
     static float CraftColumnWidth()

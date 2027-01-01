@@ -78,7 +78,7 @@ public class YardInjuryOverlay : MonoBehaviour
         rt.offsetMax = Vector2.zero;
         rt.pivot = new Vector2(0.5f, 0.5f);
 
-        Shader shader = Resources.Load<Shader>("HeadInjuryGhost");
+        Shader shader = CanRenderGhost() ? Resources.Load<Shader>("HeadInjuryGhost") : null;
         if (shader != null && shader.isSupported)
         {
             ghostMaterial = new Material(shader);
@@ -234,8 +234,21 @@ public class YardInjuryOverlay : MonoBehaviour
 
     bool lastGhostSevere;
 
+    // Offscreen rendering is unavailable without a graphics device and can crash headless runs.
+    static bool CanRenderGhost()
+    {
+        return !Application.isBatchMode &&
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+    }
+
     void DrawGhost(bool head, bool critical, Sprite mask, float dt, float fade, float scale, float left, float bottom)
     {
+        if (!CanRenderGhost())
+        {
+            ghostVisibility = 0f;
+            if (ghostCamera != null || sceneTexture != null) ReleaseGhost();
+            return;
+        }
         Camera source = Camera.main;
         int width = Screen.width;
         int height = Screen.height;
@@ -349,7 +362,18 @@ public class YardInjuryOverlay : MonoBehaviour
         // The art assumes a bottom-center player pivot. This player's root is at the
         // body's center; the drawn sprite is offset down to the feet.
         if (source != null) feet = player.transform.InverseTransformPoint(source.transform.position);
-        stars.transform.localPosition = feet + new Vector3(0f, 1.3125f, 0f);
+        // Measured idle tops: bare head 27-28 px, helmet 28-29 px above the feet.
+        // West uses the flipped east sprites. Four pixels raise the stars in every direction,
+        // and the helmet adds one more because its top is generally one pixel higher.
+        YardTuning.InjuryOverlayGroup t = Tuning;
+        float starY = t.starsHeight;
+        if (player.WearingHelmet) starY += t.starsHelmetExtraHeight;
+        string spriteName = source != null && source.sprite != null ? source.sprite.name : "";
+        if (spriteName.Contains("north")) starY += t.starsNorthOffset;
+        else if (spriteName.Contains("south")) starY += t.starsSouthOffset;
+        else if (spriteName.Contains("west") || (spriteName.Contains("east") && source.flipX)) starY += t.starsWestOffset;
+        else if (spriteName.Contains("east")) starY += t.starsEastOffset;
+        stars.transform.localPosition = feet + new Vector3(0f, starY, 0f);
         stars.transform.localRotation = Quaternion.identity;
         stars.transform.localScale = Vector3.one;
 
