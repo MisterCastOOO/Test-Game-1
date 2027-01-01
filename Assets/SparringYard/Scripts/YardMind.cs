@@ -141,22 +141,38 @@ public class YardMind : MonoBehaviour
         if (clock == null) return;
 
         YardTuning.MentalStateGroup g = Tuning();
+
+        // Night is judged hour by hour across the elapsed span, so sleeping or skipping
+        // through the night counts the night hours that actually passed.
+        float nightHours = 0f;
+        float end = clock.GameMinutes;
+        float cursor = Mathf.Max(0f, end - minutes);
+        int guard = 0;
+        while (cursor < end - 0.0001f && guard++ < 20000)
+        {
+            float next = Mathf.Min(end, (Mathf.Floor(cursor / 60f) + 1f) * 60f);
+            if (next <= cursor + 0.0001f) next = end;
+            int hour = Mathf.FloorToInt(cursor / 60f) % 24;
+            if (IsNightHour(hour, g)) nightHours += (next - cursor) / 60f;
+            cursor = next;
+        }
+
         float hours = minutes / 60f;
-        float ratePerHour = 0f;
+        float delta = 0f;
 
         if (walker.Hunger <= g.starvingThreshold)
-            ratePerHour -= Mathf.Max(0f, g.starvingDrainPerHour);
+            delta -= Mathf.Max(0f, g.starvingDrainPerHour) * hours;
 
         if (walker.Health <= g.hurtThreshold)
-            ratePerHour -= Mathf.Max(0f, g.hurtDrainPerHour);
+            delta -= Mathf.Max(0f, g.hurtDrainPerHour) * hours;
 
         bool nearFire = YardCamp.LitCampfireNearPlayer(g.campfireRangeTiles);
         if (nearFire)
-            ratePerHour += Mathf.Max(0f, g.campfireRecoverPerHour);
-        else if (IsNightHour(clock.Hour, g))
-            ratePerHour -= Mathf.Max(0f, g.nightAloneDrainPerHour);
+            delta += Mathf.Max(0f, g.campfireRecoverPerHour) * hours;
+        else
+            delta -= Mathf.Max(0f, g.nightAloneDrainPerHour) * nightHours;
 
-        if (Mathf.Abs(ratePerHour) > 0.0001f)
-            Value = Mathf.Clamp(Value + ratePerHour * hours, 0f, Max);
+        if (Mathf.Abs(delta) > 0.0001f)
+            Value = Mathf.Clamp(Value + delta, 0f, Max);
     }
 }
