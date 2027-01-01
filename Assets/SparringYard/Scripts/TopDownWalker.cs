@@ -820,6 +820,13 @@ public class TopDownWalker : MonoBehaviour
             else
                 transform.position = target;
         }
+        if (area != null && area.offsetTiles.sqrMagnitude > 0.01f)
+        {
+            float t = Mathf.Max(0.0001f, YardFit.TileWorld());
+            YardCharacterData.hasStartingPoint = true;
+            YardCharacterData.startingPoint = new Vector2(transform.position.x, transform.position.y - t);
+            if (YardChunks.Current != null) YardChunks.Current.ClearSafeAreaSpawns();
+        }
         if (!string.IsNullOrEmpty(ch.openingStory))
             YardHud.ShowMessage(ch.openingStory);
         YardCharacterData.MarkNewCharacterApplied();

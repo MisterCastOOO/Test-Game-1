@@ -312,19 +312,6 @@ MonoBehaviour:
     textColor: {r: 0.98, g: 0.94, b: 0.8, a: 1}
     playerArrowColor: {r: 1, g: 0.35, b: 0.25, a: 1}
   hunting:
-    forest:
-      rabbits: 3
-      deer: 2
-    deepWoods:
-      rabbits: 2
-      deer: 3
-    plains:
-      rabbits: 4
-      deer: 1
-    hills:
-      rabbits: 1
-      deer: 1
-    animalsNearStart: 1
     respawnGameDays: 1
     rabbitHealth: 20
     deerHealth: 40
@@ -660,3 +647,106 @@ MonoBehaviour:
     townGroundColor: {r: 0.68, g: 0.63, b: 0.52, a: 0.82}
     castleGroundColor: {r: 0.52, g: 0.53, b: 0.56, a: 0.88}
     campGroundColor: {r: 0.34, g: 0.27, b: 0.21, a: 0.78}
+  areaSpawns:
+    maxAnimalsPerChunk: 5
+    maxEnemiesPerChunk: 3
+    startClearanceTiles: 12
+    enemyStartClearanceTiles: 20
+    townClearanceTiles: 3
+    npcTownRadiusTiles: 8
+    enemyPlayerDistanceTiles: 8
+    enemyRespawnGameDays: 1
+    checkSeconds: 1
+    shoreThreshold: 0.15
+    maxWater: 0.05
+    maxShore: 0.55
+    edgeClearanceTiles: 2
+    chunkInsetTiles: 1
+    separationTiles: 1.5
+    terrainSamplesPerSide: 6
+    placementAttempts: 40
+    tables:
+    - area: 0
+      spawnRolls: 6
+      spawnChance: 0.8
+      entries:
+      - creature: 0
+        weight: 5
+      - creature: 1
+        weight: 3
+      - creature: 3
+        weight: 1
+    - area: 1
+      spawnRolls: 6
+      spawnChance: 0.8
+      entries:
+      - creature: 0
+        weight: 2
+      - creature: 1
+        weight: 3
+      - creature: 2
+        weight: 1.5
+      - creature: 3
+        weight: 0.5
+    - area: 2
+      spawnRolls: 6
+      spawnChance: 0.85
+      entries:
+      - creature: 0
+        weight: 4
+      - creature: 1
+        weight: 1
+    - area: 3
+      spawnRolls: 4
+      spawnChance: 0.8
+      entries:
+      - creature: 0
+        weight: 1
+      - creature: 1
+        weight: 1
+      - creature: 4
+        weight: 1.5
+    - area: 4
+      spawnRolls: 4
+      spawnChance: 0.7
+      entries:
+      - creature: 0
+        weight: 2
+      - creature: 3
+        weight: 1
+    - area: 5
+      spawnRolls: 3
+      spawnChance: 0.6
+      entries:
+      - creature: 3
+        weight: 1
+      - creature: 2
+        weight: 1
+    - area: 6
+      spawnRolls: 2
+      spawnChance: 1
+      entries:
+      - creature: 4
+        weight: 1
+    - area: 7
+      spawnRolls: 3
+      spawnChance: 1
+      entries:
+      - creature: 2
+        weight: 2
+      - creature: 4
+        weight: 2
+      - creature: 3
+        weight: 1
+    - area: 8
+      spawnRolls: 4
+      spawnChance: 1
+      entries:
+      - creature: 1
+        weight: 2
+      - creature: 0
+        weight: 1
+      - creature: 2
+        weight: 1
+      - creature: 4
+        weight: 1

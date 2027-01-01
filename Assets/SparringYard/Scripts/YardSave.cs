@@ -203,6 +203,30 @@ public static class YardSave
     }
 
     [Serializable]
+    public class AreaEnemyData
+    {
+        public int kind;
+        public float x;
+        public float y;
+        public float homeX;
+        public float homeY;
+        public int health;
+        public bool dead;
+        public float diedAt;
+
+        [NonSerialized] public YardActor view;
+
+        public AreaEnemyData Copy()
+        {
+            return new AreaEnemyData
+            {
+                kind = kind, x = x, y = y, homeX = homeX, homeY = homeY,
+                health = health, dead = dead, diedAt = diedAt
+            };
+        }
+    }
+
+    [Serializable]
     public class FarmPlotData
     {
         public float x;
@@ -246,6 +270,8 @@ public static class YardSave
         public List<CampData> campfires = new List<CampData>();
         public List<DropData> drops = new List<DropData>();
         public List<AnimalData> animals = new List<AnimalData>();
+        public bool areaSpawnsPlanned;
+        public List<AreaEnemyData> areaEnemies = new List<AreaEnemyData>();
         public List<FarmPlotData> farmPlots = new List<FarmPlotData>();
         public List<BuildPieceData> buildPieces = new List<BuildPieceData>();
 
@@ -258,6 +284,8 @@ public static class YardSave
                 || (campfires != null && campfires.Count > 0)
                 || (drops != null && drops.Count > 0)
                 || (animals != null && animals.Count > 0)
+                || areaSpawnsPlanned
+                || (areaEnemies != null && areaEnemies.Count > 0)
                 || (farmPlots != null && farmPlots.Count > 0)
                 || (buildPieces != null && buildPieces.Count > 0);
         }
@@ -374,6 +402,9 @@ public static class YardSave
         public int[] skillXps;
 
         public List<NpcRoutineData> npcRoutines = new List<NpcRoutineData>();
+        public bool hasCharacterStart;
+        public Vector2 characterStart;
+
         public bool hasNpcTown;
         public float npcTownX;
         public float npcTownY;

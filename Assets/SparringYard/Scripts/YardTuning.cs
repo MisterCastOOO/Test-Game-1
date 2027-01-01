@@ -6,6 +6,9 @@ using UnityEngine;
 // If the asset is missing, the game uses the defaults written in this file, which are the
 // same numbers the game had before the table existed.
 [CreateAssetMenu(fileName = "YardTuning", menuName = "Sparring Yard/Tuning Table")]
+public enum YardSpawnArea { Forest, DeepWoods, Plains, Hills, Shore, Road, Castle, BanditGround, WildArea }
+public enum YardSpawnCreature { Rabbit, Deer, Chaser, Fleer, Guard }
+
 public class YardTuning : ScriptableObject
 {
     [System.Serializable]
@@ -1083,39 +1086,8 @@ public class PickingGroup
     }
 
     [System.Serializable]
-    public class HuntingArea
-    {
-        [Tooltip("Rabbits per chunk in this area (0 to 50). Applies to chunks where animals have not been saved yet.")]
-        public int rabbits;
-        [Tooltip("Deer per chunk in this area (0 to 50). Applies to chunks where animals have not been saved yet.")]
-        public int deer;
-
-        public HuntingArea() {}
-        public HuntingArea(int rabbits, int deer)
-        {
-            this.rabbits = rabbits;
-            this.deer = deer;
-        }
-    }
-
-    [System.Serializable]
     public class HuntingGroup
     {
-        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
-        public HuntingArea forest = new HuntingArea(3, 2);
-
-        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
-        public HuntingArea deepWoods = new HuntingArea(2, 3);
-
-        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
-        public HuntingArea plains = new HuntingArea(4, 1);
-
-        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
-        public HuntingArea hills = new HuntingArea(1, 1);
-
-        [Tooltip("Place the first rabbit and deer of the starting chunk near the starting clearing.")]
-        public bool animalsNearStart = true;
-
         [Tooltip("Game days until a killed animal returns at full health to its starting spot. 0 or less means killed animals never return.")]
         public float respawnGameDays = 1.0f;
 
@@ -2003,6 +1975,93 @@ public class PickingGroup
     }
 
     public PlacementGroup placement = new PlacementGroup();
+
+    [System.Serializable]
+    public class AreaSpawnEntry
+    {
+        public YardSpawnCreature creature;
+        [Tooltip("Relative chance of choosing this creature from the area's table. 0 disables it.")]
+        public float weight = 1f;
+        public AreaSpawnEntry() {}
+        public AreaSpawnEntry(YardSpawnCreature creature, float weight) { this.creature = creature; this.weight = weight; }
+    }
+
+    [System.Serializable]
+    public class AreaSpawnTable
+    {
+        public YardSpawnArea area;
+        [Tooltip("Spawn rolls per full chunk. Biomes and terrain scale this by how much of the chunk they cover. Castle, Bandit Ground and Wild Area use this many rolls per placed region.")]
+        public int spawnRolls;
+        [Tooltip("Chance that each roll produces a creature.")]
+        public float spawnChance;
+        public System.Collections.Generic.List<AreaSpawnEntry> entries = new System.Collections.Generic.List<AreaSpawnEntry>();
+
+        public AreaSpawnTable() {}
+        public AreaSpawnTable(YardSpawnArea area, int rolls, float chance, params AreaSpawnEntry[] items)
+        {
+            this.area = area; spawnRolls = rolls; spawnChance = chance;
+            entries.AddRange(items);
+        }
+    }
+
+    [System.Serializable]
+    public class AreaSpawnsGroup
+    {
+        [Tooltip("Maximum rabbits and deer per loaded chunk, including killed animals waiting to respawn.")]
+        public int maxAnimalsPerChunk = 5;
+        [Tooltip("Maximum natural test enemies per loaded chunk. Manual F8 enemies are separate.")]
+        public int maxEnemiesPerChunk = 3;
+        [Tooltip("No animals or natural test enemies spawn within this distance of the world start or the character's starting point.")]
+        public float startClearanceTiles = 12.0f;
+        [Tooltip("Natural test enemies keep at least this distance from the world start and the character's starting point.")]
+        public float enemyStartClearanceTiles = 20.0f;
+        [Tooltip("Extra distance around towns where animals and natural test enemies do not spawn.")]
+        public float townClearanceTiles = 3.0f;
+        [Tooltip("Radius of the existing NPC settlement, which is kept clear like other towns.")]
+        public float npcTownRadiusTiles = 8.0f;
+        [Tooltip("Natural test enemies appear only when the player is at least this far away.")]
+        public float enemyPlayerDistanceTiles = 8.0f;
+        [Tooltip("Game days until a killed natural test enemy returns. 0 or less means never.")]
+        public float enemyRespawnGameDays = 1.0f;
+        [Tooltip("Real seconds between checks for enemy spawns and respawns.")]
+        public float checkSeconds = 1.0f;
+        [Tooltip("Shore value at or above which dry ground uses the Shore table.")]
+        public float shoreThreshold = 0.15f;
+        [Tooltip("Highest water value on which creatures can spawn.")]
+        public float maxWater = 0.05f;
+        [Tooltip("Highest shore value on which creatures can spawn.")]
+        public float maxShore = 0.55f;
+        [Tooltip("Distance kept between spawns and the coastline inside the ocean border.")]
+        public float edgeClearanceTiles = 2.0f;
+        [Tooltip("Distance kept between spawns and the edge of their chunk.")]
+        public float chunkInsetTiles = 1.0f;
+        [Tooltip("Minimum distance between newly planned creatures.")]
+        public float separationTiles = 1.5f;
+        [Tooltip("Number of samples along each side of a chunk used to measure its mix of terrain.")]
+        public int terrainSamplesPerSide = 6;
+        [Tooltip("Attempts to find a valid position for each creature.")]
+        public int placementAttempts = 40;
+        [Tooltip("Spawn tables. Towns never spawn animals or enemies. Applies to newly generated chunks; start a new game to see changes everywhere.")]
+        public System.Collections.Generic.List<AreaSpawnTable> tables = new System.Collections.Generic.List<AreaSpawnTable>
+        {
+            Table(YardSpawnArea.Forest, 6, 0.8f, new AreaSpawnEntry(YardSpawnCreature.Rabbit, 5f), new AreaSpawnEntry(YardSpawnCreature.Deer, 3f), new AreaSpawnEntry(YardSpawnCreature.Fleer, 1f)),
+            Table(YardSpawnArea.DeepWoods, 6, 0.8f, new AreaSpawnEntry(YardSpawnCreature.Rabbit, 2f), new AreaSpawnEntry(YardSpawnCreature.Deer, 3f), new AreaSpawnEntry(YardSpawnCreature.Chaser, 1.5f), new AreaSpawnEntry(YardSpawnCreature.Fleer, 0.5f)),
+            Table(YardSpawnArea.Plains, 6, 0.85f, new AreaSpawnEntry(YardSpawnCreature.Rabbit, 4f), new AreaSpawnEntry(YardSpawnCreature.Deer, 1f)),
+            Table(YardSpawnArea.Hills, 4, 0.8f, new AreaSpawnEntry(YardSpawnCreature.Rabbit, 1f), new AreaSpawnEntry(YardSpawnCreature.Deer, 1f), new AreaSpawnEntry(YardSpawnCreature.Guard, 1.5f)),
+            Table(YardSpawnArea.Shore, 4, 0.7f, new AreaSpawnEntry(YardSpawnCreature.Rabbit, 2f), new AreaSpawnEntry(YardSpawnCreature.Fleer, 1f)),
+            Table(YardSpawnArea.Road, 3, 0.6f, new AreaSpawnEntry(YardSpawnCreature.Fleer, 1f), new AreaSpawnEntry(YardSpawnCreature.Chaser, 1f)),
+            Table(YardSpawnArea.Castle, 2, 1f, new AreaSpawnEntry(YardSpawnCreature.Guard, 1f)),
+            Table(YardSpawnArea.BanditGround, 3, 1f, new AreaSpawnEntry(YardSpawnCreature.Chaser, 2f), new AreaSpawnEntry(YardSpawnCreature.Guard, 2f), new AreaSpawnEntry(YardSpawnCreature.Fleer, 1f)),
+            Table(YardSpawnArea.WildArea, 4, 1f, new AreaSpawnEntry(YardSpawnCreature.Deer, 2f), new AreaSpawnEntry(YardSpawnCreature.Rabbit, 1f), new AreaSpawnEntry(YardSpawnCreature.Chaser, 1f), new AreaSpawnEntry(YardSpawnCreature.Guard, 1f))
+        };
+
+        static AreaSpawnTable Table(YardSpawnArea area, int rolls, float chance, params AreaSpawnEntry[] items)
+        {
+            return new AreaSpawnTable(area, rolls, chance, items);
+        }
+    }
+
+    public AreaSpawnsGroup areaSpawns = new AreaSpawnsGroup();
 
     static YardTuning current;
 

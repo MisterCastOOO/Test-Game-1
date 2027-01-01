@@ -176,12 +176,15 @@ public static class YardCharacterData
     }
 
     public static Choice Active { get; private set; }
+    public static bool hasStartingPoint;
+    public static Vector2 startingPoint;
     public static bool PendingNewCharacter { get; private set; }
 
     public static bool PendingPack { get; private set; }
 
     public static void SetPendingNew(Choice choice)
     {
+        hasStartingPoint = false;
         Active = CloneChoice(choice);
         PendingNewCharacter = Active != null;
         PendingPack = Active != null;
@@ -189,6 +192,7 @@ public static class YardCharacterData
 
     public static void RestoreSaved(Choice choice)
     {
+        hasStartingPoint = false;
         Active = CloneChoice(choice);
         PendingNewCharacter = false;
         PendingPack = false;
@@ -196,6 +200,7 @@ public static class YardCharacterData
 
     public static void Clear()
     {
+        hasStartingPoint = false;
         Active = null;
         PendingNewCharacter = false;
         PendingPack = false;

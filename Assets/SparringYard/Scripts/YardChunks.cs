@@ -67,6 +67,7 @@ public partial class YardChunks : MonoBehaviour
 
         public readonly List<YardSave.AnimalData> animals = new List<YardSave.AnimalData>();
         public List<YardAnimal> animalViews = new List<YardAnimal>();
+        public readonly List<YardSave.AreaEnemyData> areaEnemies = new List<YardSave.AreaEnemyData>();
 
         public bool FullySpawned { get { return plan == null || nextPlanIndex >= plan.Count; } }
     }
@@ -120,7 +121,11 @@ public partial class YardChunks : MonoBehaviour
 
     void OnDestroy()
     {
-        foreach (var kvp in loadedChunks) ReleaseBiomeGround(kvp.Value);
+        foreach (var kvp in loadedChunks)
+        {
+            ReleaseBiomeGround(kvp.Value);
+            RetireAreaEnemies(kvp.Value);
+        }
         if (Current == this) Current = null;
     }
 
@@ -344,6 +349,7 @@ public partial class YardChunks : MonoBehaviour
         DebugEdgeTeleport();
         StreamAround(player.Feet());
         CheckAnimalRespawns();
+        UpdateAreaSpawns();
     }
 
     GameObject oceanBackdrop;
@@ -579,7 +585,7 @@ public partial class YardChunks : MonoBehaviour
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
         chunk.nextPlanIndex = 0;
         loadedChunks[coord] = chunk;
-        LoadAnimals(chunk, saved);
+        LoadAreaSpawns(chunk, saved);
         return chunk;
     }
 
@@ -725,6 +731,7 @@ public partial class YardChunks : MonoBehaviour
     {
         CaptureChunkIntoMemory(chunk);
         RetireAnimals(chunk);
+        RetireAreaEnemies(chunk);
 
         // Destroy any runtime-placed campfires and dropped items belonging to this chunk.
         for (int i = YardCamp.ActiveCamps.Count - 1; i >= 0; i--)
@@ -846,6 +853,8 @@ public partial class YardChunks : MonoBehaviour
         foreach (YardSave.AnimalData animal in chunk.animals)
             data.animals.Add(YardAnimal.Copy(animal));
 
+        CaptureAreaEnemies(chunk, data);
+
         // 7. Farm plots in this chunk
         for (int i = 0; i < YardFarmPlot.ActivePlots.Count; i++)
         {
@@ -909,6 +918,8 @@ public partial class YardChunks : MonoBehaviour
         foreach (var kvp in loadedChunks)
             CaptureChunkIntoMemory(kvp.Value);
 
+        slot.hasCharacterStart = YardCharacterData.hasStartingPoint;
+        slot.characterStart = YardCharacterData.startingPoint;
         slot.worldSeed = WorldSeed;
         slot.hasWorldSeed = true;
         slot.generatorVersion = GeneratorVersion;
@@ -938,10 +949,16 @@ public partial class YardChunks : MonoBehaviour
         {
             ReleaseBiomeGround(kvp.Value);
             RetireAnimals(kvp.Value);
+            RetireAreaEnemies(kvp.Value);
             if (kvp.Value.root != null) Destroy(kvp.Value.root);
         }
         loadedChunks.Clear();
         savedChunks.Clear();
+        if (slot.hasCharacterStart)
+        {
+            YardCharacterData.hasStartingPoint = true;
+            YardCharacterData.startingPoint = slot.characterStart;
+        }
 
         for (int i = YardCamp.ActiveCamps.Count - 1; i >= 0; i--)
         {

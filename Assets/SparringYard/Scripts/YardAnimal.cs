@@ -48,6 +48,7 @@ public class YardAnimal : MonoBehaviour
 
     bool IsDeer { get { return state.kind == Deer; } }
     public bool Alive { get { return !retired && state != null && !state.dead; } }
+    public YardSave.AnimalData State { get { return state; } }
 
     public static YardSave.AnimalData Copy(YardSave.AnimalData s)
     {
@@ -300,6 +301,7 @@ public class YardAnimal : MonoBehaviour
         float cy = home.coord.y * world.ChunkWorld();
         if (Mathf.Abs(to.x - cx) > half || Mathf.Abs(to.y - cy) > half) return false;
         if (world.IsDeepWater(to) && !world.IsDeepWater(from)) return false;
+        if (world.SpawnAreaExcluded(to, false)) return false;
 
         float extra = IsDeer ? 0.15f : 0f;
         world.FillNearbyChunks(to, tile * 2f, nearby);
@@ -458,28 +460,6 @@ public partial class YardChunks
     public bool IsChunkLoaded(Vector2 position) { return loadedChunks.ContainsKey(WorldToChunk(position)); }
     float animalRespawnCheck;
 
-    // Called by BeginLoadChunk. Uses its own random sequence, so trees and resources stay where they were.
-    void LoadAnimals(LoadedChunk chunk, YardSave.ChunkData saved)
-    {
-        if (saved != null && saved.animals != null && saved.animals.Count > 0)
-        {
-            foreach (YardSave.AnimalData s in saved.animals)
-                if (s != null) chunk.animals.Add(YardAnimal.Copy(s));
-        }
-        else
-        {
-            PlanAnimals(chunk);
-        }
-
-        var views = new List<YardAnimal>();
-        foreach (YardSave.AnimalData s in chunk.animals)
-        {
-            if (YardAnimal.ReadyToRespawn(s) && RespawnSpotClear(s)) ReviveAnimal(s);
-            if (!s.dead) views.Add(YardAnimal.Create(this, chunk, s, tile));
-        }
-        chunk.animalViews = views;
-    }
-
     // Wait until the player is a little way off instead of appearing right beside them.
     bool RespawnSpotClear(YardSave.AnimalData s)
     {
@@ -494,99 +474,6 @@ public partial class YardChunks
         s.health = Mathf.Max(1, s.kind == YardAnimal.Deer ? t.deerHealth : t.rabbitHealth);
         s.x = s.homeX;
         s.y = s.homeY;
-    }
-
-    void PlanAnimals(LoadedChunk chunk)
-    {
-        YardTuning.HuntingGroup t = YardAnimal.T;
-        int cx = chunk.coord.x;
-        int cy = chunk.coord.y;
-        float cw = ChunkWorld();
-        var rng = new System.Random(YardScatter.ChunkSeed(unchecked(WorldSeed + 7301), cx, cy));
-
-        YardWorldGen.Biome biome = YardWorldGen.Biome.Forest;
-        if (UsesBiomes)
-        {
-            // Dominant land biome from nine samples across the chunk.
-            var votes = new int[5];
-            for (int y = -1; y <= 1; y++)
-                for (int x = -1; x <= 1; x++)
-                {
-                    YardWorldGen.Sample sample = YardWorldGen.At(WorldSeed,
-                        (cx * cw + x * cw / 3f) / tile, (cy * cw + y * cw / 3f) / tile);
-                    votes[(int)sample.Dominant]++;
-                }
-            int best = 0;
-            for (int i = 1; i < 4; i++)
-                if (votes[i] > votes[best]) best = i;
-            if (votes[best] == 0) return;
-            biome = (YardWorldGen.Biome)best;
-        }
-
-        YardTuning.HuntingArea area = Area(t, biome);
-        if (area == null) return;
-        for (int kind = 0; kind < 2; kind++)
-        {
-            int count = Mathf.Clamp(kind == YardAnimal.Deer ? area.deer : area.rabbits, 0, 50);
-            for (int n = 0; n < count; n++)
-            {
-                for (int attempt = 0; attempt < 80; attempt++)
-                {
-                    Vector2 p;
-                    bool nearStart = cx == 0 && cy == 0 && n == 0 && t.animalsNearStart && attempt < 40;
-                    if (nearStart)
-                    {
-                        // The first rabbit and deer of the starting chunk stand near the starting clearing.
-                        float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                        float distance = 8f + (float)rng.NextDouble() * 3f;
-                        p = new Vector2(Mathf.Cos(angle) * distance * tile, Mathf.Sin(angle) * distance * tile);
-                    }
-                    else
-                    {
-                        float inset = tile * 1f;
-                        p = new Vector2(
-                            cx * cw - cw * 0.5f + inset + (float)rng.NextDouble() * (cw - inset * 2f),
-                            cy * cw - cw * 0.5f + inset + (float)rng.NextDouble() * (cw - inset * 2f));
-                    }
-                    // The smallest chunk is 16 tiles wide; keep the starting animals inside it.
-                    if (WorldToChunk(p) != chunk.coord) continue;
-                    if (Mathf.Abs(p.x - cx * cw) > cw * 0.5f - tile * 0.5f ||
-                        Mathf.Abs(p.y - cy * cw) > cw * 0.5f - tile * 0.5f) continue;
-                    if (cx == 0 && cy == 0 && p.magnitude < tile * 6f) continue;
-
-                    if (UsesBiomes)
-                    {
-                        YardWorldGen.Sample sample = YardWorldGen.At(WorldSeed, p.x / tile, p.y / tile);
-                        if (sample.water > 0.05f || sample.shore > 0.55f) continue;
-                        if (!nearStart && attempt < 30 && sample.Dominant != biome) continue;
-                    }
-                    if (!AnimalSpotFree(chunk, p)) continue;
-
-                    chunk.animals.Add(new YardSave.AnimalData
-                    {
-                        id = kind * 100 + n,
-                        kind = kind,
-                        x = p.x, y = p.y,
-                        homeX = p.x, homeY = p.y,
-                        health = Mathf.Max(1, kind == YardAnimal.Deer ? t.deerHealth : t.rabbitHealth),
-                        dead = false
-                    });
-                    break;
-                }
-            }
-        }
-    }
-
-    static YardTuning.HuntingArea Area(YardTuning.HuntingGroup t, YardWorldGen.Biome biome)
-    {
-        switch (biome)
-        {
-            case YardWorldGen.Biome.DeepWoods: return t.deepWoods;
-            case YardWorldGen.Biome.Plains: return t.plains;
-            case YardWorldGen.Biome.Hills: return t.hills;
-            case YardWorldGen.Biome.Water: return null;
-            default: return t.forest;
-        }
     }
 
     bool AnimalSpotFree(LoadedChunk chunk, Vector2 p)
@@ -628,6 +515,7 @@ public partial class YardChunks
             foreach (YardSave.AnimalData s in chunk.animals)
             {
                 if (!YardAnimal.ReadyToRespawn(s) || !RespawnSpotClear(s)) continue;
+                if (SpawnAreaExcluded(new Vector2(s.homeX, s.homeY), false)) continue;
                 ReviveAnimal(s);
                 chunk.animalViews.RemoveAll(v => v == null || !v.Alive);
                 chunk.animalViews.Add(YardAnimal.Create(this, chunk, s, tile));

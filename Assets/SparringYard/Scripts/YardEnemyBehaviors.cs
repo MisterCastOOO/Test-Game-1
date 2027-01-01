@@ -28,6 +28,25 @@ public class YardActor : MonoBehaviour
     public bool Alive { get { return Health > 0; } }
     public Vector2 Home { get; private set; }
     public bool Hurt { get; private set; }
+    YardChunks areaWorld;
+    YardSave.AreaEnemyData areaSpawn;
+    public bool IsAreaEnemy { get { return areaSpawn != null; } }
+
+    public void AttachAreaSpawn(YardChunks world, YardSave.AreaEnemyData data)
+    {
+        areaWorld = world;
+        areaSpawn = data;
+        if (data.health > 0) Health = Mathf.Clamp(data.health, 1, maxHealth);
+        name = kind == YardActorKind.Chaser ? "Test chaser" : kind == YardActorKind.Fleer ? "Test fleer" : "Test guard";
+        TextMesh label = GetComponentInChildren<TextMesh>();
+        if (label != null) label.text = name;
+    }
+
+    bool CanStep(Vector2 from, Vector2 to)
+    {
+        if (areaSpawn == null) return true;
+        return areaWorld != null && areaWorld.AreaEnemyCanMove(from, to);
+    }
 
     SpriteRenderer body;
     Transform barBack;
@@ -148,6 +167,14 @@ public class YardActor : MonoBehaviour
         flash = 0.12f;
         if (!Alive)
         {
+            if (areaSpawn != null)
+            {
+                areaSpawn.dead = true;
+                areaSpawn.health = 0;
+                areaSpawn.diedAt = YardAnimal.Now;
+                areaSpawn.x = transform.position.x;
+                areaSpawn.y = transform.position.y;
+            }
             if (col != null) col.enabled = false;
             // Looting (card/loot-bodies): the dead enemy stays as a body the player can loot.
             foreach (YardBehavior b in GetComponentsInChildren<YardBehavior>()) b.enabled = false;
@@ -171,7 +198,7 @@ public class YardActor : MonoBehaviour
         if (dist <= stop || dist < 0.0001f) return;
         Vector2 step = to / dist * tilesPerSecond * tile * Time.deltaTime;
         if (step.magnitude > dist - stop) step = to / dist * (dist - stop);
-        transform.position = here + step;
+        if (CanStep(here, here + step)) transform.position = here + step;
     }
 
     public void MoveAway(Vector2 threat, float tilesPerSecond)
@@ -179,7 +206,8 @@ public class YardActor : MonoBehaviour
         Vector2 here = transform.position;
         Vector2 away = here - threat;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.right;
-        transform.position = here + away.normalized * tilesPerSecond * tile * Time.deltaTime;
+        Vector2 next = here + away.normalized * tilesPerSecond * tile * Time.deltaTime;
+        if (CanStep(here, next)) transform.position = next;
     }
 
     void Update()
@@ -246,6 +274,7 @@ public abstract class YardBehavior : MonoBehaviour
         attackCooldown -= Time.deltaTime;
         if (attackCooldown > 0f) return;
         if (DistanceToPlayerTiles() > T.attackReachTiles) return;
+        if (actor.IsAreaEnemy && YardChunks.Current != null && YardChunks.Current.SpawnAreaExcluded(player.Feet(), true)) return;
         attackCooldown = Mathf.Max(0.1f, T.attackCooldownSeconds);
         player.CombatHit(damage, transform.position);
     }
