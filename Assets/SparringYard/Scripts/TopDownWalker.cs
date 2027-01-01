@@ -319,8 +319,19 @@ public class TopDownWalker : MonoBehaviour
             cam.backgroundColor = YardEnter.GrassColor;
             Vector3 p = transform.position;
             cam.transform.position = new Vector3(p.x, p.y, -10f);
+            YardCozyArt.ApplyCamera(cam, tile);
         }
         SortFeet();
+        if (cozyBody != null && cozyBody.enabled && body != null)
+        {
+            cozyBody.sortingLayerID = body.sortingLayerID;
+            cozyBody.sortingOrder = body.sortingOrder;
+            if (cozyHelmet != null && cozyHelmet.enabled)
+            {
+                cozyHelmet.sortingLayerID = body.sortingLayerID;
+                cozyHelmet.sortingOrder = body.sortingOrder + 1;
+            }
+        }
     }
 
     // The 2D renderer was sorting by height on screen, so the post always covered the boots.
@@ -533,8 +544,84 @@ public class TopDownWalker : MonoBehaviour
         return new Vector2(x, y);
     }
 
+    SpriteRenderer cozyHelmet;
+    SpriteRenderer cozyBody;
+    bool cozyShown;
+
+    bool ShowCozy(bool moving, bool running)
+    {
+        if (!YardCozyArt.Enabled || body == null || attackT > 0f)
+        {
+            if (cozyShown)
+            {
+                cozyShown = false;
+                if (cozyHelmet != null) cozyHelmet.enabled = false;
+                if (cozyBody != null) cozyBody.enabled = false;
+                if (body != null) body.enabled = true;
+                if (visual != null) visual.localScale = Vector3.one;
+            }
+            return false;
+        }
+        string facing = PixelLibrary.Facing(aim);
+        string dir = facing == "north" || facing == "south" ? facing : (facing.Contains("west") ? "west" : "east");
+        bool walk = moving;
+        string anim = walk ? "walk" : "idle";
+        int count = walk ? 4 : 2;
+        YardTuning.MovementGroup movement = YardTuning.Current.movement;
+        float fps = walk ? Mathf.Max(0f, running ? movement.runAnimationFps : movement.walkAnimationFps) : Mathf.Max(0f, movement.idleAnimationFps);
+        int tick = Mathf.FloorToInt((walk ? walkT : Time.time) * fps);
+        int frame = ((tick % count) + count) % count;
+        string suffix = dir + "_" + anim + "_0" + (frame + 1);
+        Sprite sprite = YardCozyArt.Load("Character/peasant_" + suffix);
+        if (sprite == null)
+        {
+            if (cozyShown)
+            {
+                cozyShown = false;
+                if (cozyHelmet != null) cozyHelmet.enabled = false;
+                if (cozyBody != null) cozyBody.enabled = false;
+                body.enabled = true;
+            }
+            return false;
+        }
+        if (cozyBody == null)
+        {
+            var bodyGo = new GameObject("CozyBody");
+            bodyGo.transform.SetParent(body.transform, false);
+            cozyBody = bodyGo.AddComponent<SpriteRenderer>();
+        }
+        // Keep the original sprite on the player renderer so its bounds stay the same.
+        body.enabled = false;
+        cozyBody.enabled = true;
+        cozyBody.sprite = sprite;
+        bool flip = dir == "west";
+        cozyBody.flipX = flip;
+        cozyBody.sortingLayerID = body.sortingLayerID;
+        cozyBody.sortingOrder = body.sortingOrder;
+        if (visual != null) visual.localScale = Vector3.one;
+        Sprite helmet = YardCozyArt.Load("Character/helmet_" + suffix);
+        if (helmet != null)
+        {
+            if (cozyHelmet == null)
+            {
+                var go = new GameObject("CozyHelmet");
+                go.transform.SetParent(cozyBody.transform, false);
+                cozyHelmet = go.AddComponent<SpriteRenderer>();
+            }
+            cozyHelmet.enabled = true;
+            cozyHelmet.sprite = helmet;
+            cozyHelmet.flipX = flip;
+            cozyHelmet.sortingLayerID = cozyBody.sortingLayerID;
+            cozyHelmet.sortingOrder = cozyBody.sortingOrder + 1;
+        }
+        else if (cozyHelmet != null) cozyHelmet.enabled = false;
+        cozyShown = true;
+        return true;
+    }
+
     void ShowPixel(bool moving, bool running)
     {
+        if (ShowCozy(moving, running)) return;
         string dir = PixelLibrary.Facing(aim);
         string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
         Sprite[] set = PixelLibrary.Clip(anim, dir);

@@ -338,6 +338,7 @@ public static class YardScatter
         }
         else if (item.kind == "boulder") go.AddComponent<YardBoulder>();
         else go.AddComponent<YardTree>();
+        YardCozyArt.AttachProp(go, item.kind);
         return go;
     }
 
@@ -353,7 +354,9 @@ public static class YardScatter
         float world = stumpSprite.rect.height / Mathf.Max(1f, stumpSprite.pixelsPerUnit);
         float s = (tile * 0.82f) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
-        return go.AddComponent<YardStump>();
+        YardStump stump = go.AddComponent<YardStump>();
+        YardCozyArt.AttachProp(go, "stump");
+        return stump;
     }
 
     static Sprite SpriteForKind(string kind)

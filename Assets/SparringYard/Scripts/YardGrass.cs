@@ -45,12 +45,13 @@ public static class YardGrass
             for (int i = 0; i < tiles.Length; i++)
                 if (tiles[i] != null) Object.Destroy(tiles[i]);
 
+        Sprite[] cozy = YardCozyArt.GrassSprites();
         var loaded = new Sprite[8];
         int count = 0;
         for (int i = 0; i < 8; i++)
         {
             string path = "World/GrassV3/grass_base_0" + (i + 1);
-            Sprite sprite = Resources.Load<Sprite>(path);
+            Sprite sprite = cozy != null ? cozy[i % cozy.Length] : Resources.Load<Sprite>(path);
             if (sprite != null) loaded[count++] = sprite;
             else Debug.LogWarning("Missing grass sprite: Resources/" + path);
         }

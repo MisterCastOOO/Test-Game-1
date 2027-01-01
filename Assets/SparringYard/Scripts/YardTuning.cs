@@ -2328,6 +2328,12 @@ public class PickingGroup
         public bool worldPlacement = false;
     }
 
+    [Header("Cozy Forest Art")]
+    [Tooltip("Use Picasso's low-res cozy forest sprites, character and pixel-perfect camera. Off keeps the current art.")]
+    public bool cozyForestArt = true;
+    [Tooltip("Cozy forest camera zoom: 4 or 5. 4 is an exact 4x zoom at 1080p.")]
+    public int cozyForestZoom = 4;
+
     [Header("Forest Only")]
     public ForestOnlyGroup forestOnly = new ForestOnlyGroup();
 

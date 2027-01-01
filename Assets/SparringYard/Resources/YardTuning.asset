@@ -894,6 +894,8 @@ MonoBehaviour:
     enabled: 1
     key: 103
     rangeTiles: 3
+  cozyForestArt: 1
+  cozyForestZoom: 4
   forestOnly:
     npcs: 0
     generatedTowns: 0

@@ -511,6 +511,11 @@ public partial class YardChunks : MonoBehaviour
         // Grass ground spawns immediately so the player never sees bare background where a chunk is loading.
         chunk.ground = YardGrass.Build(chunk.root.transform, WorldSeed, coord.x, coord.y,
             Mathf.RoundToInt(cw / tile), tile);
+        if (chunk.ground != null)
+        {
+            YardCozyArt.BuildPaths(chunk.ground.transform, WorldSeed, coord.x, coord.y, Mathf.RoundToInt(cw / tile), tile);
+            YardCozyArt.BuildFlowers(chunk.ground.transform, WorldSeed, coord.x, coord.y, Mathf.RoundToInt(cw / tile), tile);
+        }
         chunk.biomePending = UsesBiomes;
 
         // Index saved state for this chunk (if any).
@@ -598,6 +603,7 @@ public partial class YardChunks : MonoBehaviour
         YardWorldGen.MakeGround(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile,
             out chunk.biomeTexture, out chunk.biomeSprite);
         YardWaterV2.BuildChunk(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile);
+        YardCozyArt.DecorateWater(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile);
         YardWorldGen.MakePlacementOverlay(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile,
             out chunk.placementTexture, out chunk.placementSprite);
     }

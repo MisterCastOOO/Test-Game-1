@@ -135,6 +135,7 @@ public class YardTree : MonoBehaviour
         float s = (tile * 0.82f) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
         YardStump stump = go.AddComponent<YardStump>();
+        YardCozyArt.AttachProp(go, "stump");
         YardChunks.RegisterStump(stump, planted);
     }
 
