@@ -225,9 +225,25 @@ public class TopDownWalker : MonoBehaviour
         }
     }
 
+    // The selected hotbar weapon or tool, or the equipped Main Hand item. Other items leave the hands empty.
+    string SwingItemId()
+    {
+        YardPack pack = carryPack != null ? carryPack : Object.FindObjectOfType<YardPack>();
+        if (pack == null) return null;
+        string id = pack.ActiveWeaponId();
+        if (string.IsNullOrEmpty(id)) return null;
+        string kind = pack.Kind(id);
+        return kind == "weapon" || kind == "tool" ? id : null;
+    }
+
+    public bool BareHandSwing { get; private set; }
+    string swingItemId;
+
     void BeginSwing()
     {
-        string id = YardWeapons.SelectedId();
+        swingItemId = SwingItemId();
+        BareHandSwing = string.IsNullOrEmpty(swingItemId);
+        string id = BareHandSwing ? null : YardWeapons.SelectedId();
         bool gathering = false;
         if (YardWeapons.IsAxe(id))
         {
@@ -336,6 +352,12 @@ public class TopDownWalker : MonoBehaviour
             {
                 cozyHelmet.sortingLayerID = body.sortingLayerID;
                 cozyHelmet.sortingOrder = body.sortingOrder + 1;
+            }
+            if (cozyTool != null && cozyTool.enabled)
+            {
+                cozyTool.sortingLayerID = body.sortingLayerID;
+                bool north = cozyTool.sprite != null && PixelLibrary.Facing(aim) == "north";
+                cozyTool.sortingOrder = body.sortingOrder + (north ? -1 : 2);
             }
         }
     }
@@ -473,7 +495,9 @@ public class TopDownWalker : MonoBehaviour
             SwordSwing swing = GetComponent<SwordSwing>();
             bool gathering = swing != null && swing.IsGatheringSwing();
             bool bow = YardBow.HoldingBow();
-            if ((!bow || YardBow.CanShoot()) && Stamina.TrySwing(gathering))
+            // Empty hands only act when facing a bush, which can still be broken by hand.
+            bool allowed = !string.IsNullOrEmpty(SwingItemId()) || (swing != null && swing.HasBushAhead());
+            if (allowed && (!bow || YardBow.CanShoot()) && Stamina.TrySwing(gathering))
             {
                 BeginSwing();
                 if (bow) YardBow.BeginShot(swingStats);
@@ -560,7 +584,49 @@ public class TopDownWalker : MonoBehaviour
 
     SpriteRenderer cozyHelmet;
     SpriteRenderer cozyBody;
+    SpriteRenderer cozyTool;
     bool cozyShown;
+    // {0} = item id, {1} = direction_animation_frame, for example Character/tool_axe_east_attack_01.
+    // Adjust this pattern when the tool overlay files are named.
+    const string CozyToolPattern = "Character/tool_{0}_{1}";
+    readonly System.Collections.Generic.Dictionary<string, bool> missingCozyTools = new System.Collections.Generic.Dictionary<string, bool>();
+
+    void ShowCozyTool(string suffix, bool flip)
+    {
+        string id = attackT > 0f ? swingItemId : SwingItemId();
+        Sprite sprite = null;
+        // Only equipped weapons and tools have an overlay; missing future art stays hidden.
+        if (!string.IsNullOrEmpty(id) && !(attackT > 0f && BareHandSwing))
+        {
+            string path = string.Format(CozyToolPattern, id, suffix);
+            if (!missingCozyTools.ContainsKey(path))
+            {
+                sprite = YardCozyArt.Load(path);
+                if (sprite == null) missingCozyTools[path] = true;
+            }
+        }
+        if (sprite == null)
+        {
+            if (cozyTool != null) cozyTool.enabled = false;
+            return;
+        }
+        if (cozyTool == null)
+        {
+            var go = new GameObject("CozyTool");
+            go.transform.SetParent(body.transform, false);
+            cozyTool = go.AddComponent<SpriteRenderer>();
+        }
+        cozyTool.enabled = true;
+        cozyTool.sprite = sprite;
+        cozyTool.flipX = flip;
+        cozyTool.transform.localPosition = cozyBody.transform.localPosition;
+        cozyTool.transform.localRotation = cozyBody.transform.localRotation;
+        cozyTool.transform.localScale = cozyBody.transform.localScale;
+        cozyTool.color = body.color;
+        cozyTool.sortingLayerID = cozyBody.sortingLayerID;
+        // Facing north, the tool is drawn behind the body.
+        cozyTool.sortingOrder = cozyBody.sortingOrder + (suffix.StartsWith("north_") ? -1 : 2);
+    }
 
     bool ShowCozy(bool moving, bool running)
     {
@@ -570,6 +636,7 @@ public class TopDownWalker : MonoBehaviour
             {
                 cozyShown = false;
                 if (cozyHelmet != null) cozyHelmet.enabled = false;
+                if (cozyTool != null) cozyTool.enabled = false;
                 if (cozyBody != null) cozyBody.enabled = false;
                 if (body != null) body.enabled = true;
                 if (visual != null) visual.localScale = Vector3.one;
@@ -579,7 +646,7 @@ public class TopDownWalker : MonoBehaviour
         string facing = PixelLibrary.Facing(aim);
         string dir = facing == "north" || facing == "south" ? facing : (facing.Contains("west") ? "west" : "east");
         bool walk = moving;
-        string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
+        string anim = attackT > 0f ? (BareHandSwing ? "idle" : "attack") : !moving ? "idle" : running ? "run" : "walk";
         int count = anim == "idle" ? 2 : 4;
         YardTuning.MovementGroup movement = YardTuning.Current.movement;
         float fps = anim == "run" ? Mathf.Max(0f, movement.runAnimationFps) : anim == "idle" ? Mathf.Max(0f, movement.idleAnimationFps) : Mathf.Max(0f, movement.walkAnimationFps);
@@ -598,6 +665,7 @@ public class TopDownWalker : MonoBehaviour
             {
                 cozyShown = false;
                 if (cozyHelmet != null) cozyHelmet.enabled = false;
+                if (cozyTool != null) cozyTool.enabled = false;
                 if (cozyBody != null) cozyBody.enabled = false;
                 body.enabled = true;
             }
@@ -641,6 +709,7 @@ public class TopDownWalker : MonoBehaviour
             cozyHelmet.sortingOrder = cozyBody.sortingOrder + 1;
         }
         else if (cozyHelmet != null) cozyHelmet.enabled = false;
+        ShowCozyTool(suffix, flip);
         cozyShown = true;
         return true;
     }
@@ -648,7 +717,7 @@ public class TopDownWalker : MonoBehaviour
     void ShowPixel(bool moving, bool running)
     {
         string dir = PixelLibrary.Facing(aim);
-        string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
+        string anim = attackT > 0f ? (BareHandSwing ? "idle" : "attack") : !moving ? "idle" : running ? "run" : "walk";
         Sprite[] set = PixelLibrary.Clip(anim, dir);
         if (set.Length == 0 && anim != "walk") set = PixelLibrary.Clip("walk", dir);
         if (set.Length == 0) return;

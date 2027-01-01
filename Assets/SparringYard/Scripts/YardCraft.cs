@@ -331,7 +331,7 @@ public partial class YardCraft : MonoBehaviour
             rootRt.anchoredPosition = under.anchoredPosition + new Vector2(contentT * scale, -cy * scale);
             rootRt.localScale = under.localScale;
             // Keep the crafting area inside the inventory frame and above the bottom hint.
-            float bottom = under.sizeDelta.y - gg.windowBorder;
+            float bottom = under.sizeDelta.y - (YardCozyArt.UiEnabled ? Mathf.Max(gg.windowBorder, YardPack.CozyCraftBottomInset) : gg.windowBorder);
             float margin = Mathf.Max(0f, YardTuning.Current.qaFixes.windowScreenMargin);
             float screenBottom = -rootRt.anchoredPosition.y;
             craftAreaHeight = Mathf.Max(0f, Mathf.Min(bottom - cy, (Screen.height - margin - screenBottom) / scale));

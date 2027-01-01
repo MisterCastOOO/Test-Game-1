@@ -62,6 +62,12 @@ public class SwordSwing : MonoBehaviour
         // A bow shot is fired by YardBow at the release time. No melee hit.
         if (stats.type == YardWeaponType.Bow) return;
         Vector2 aim = YardMind.ApplyAimDeviation(walker.AimDirection());
+        if (walker.BareHandSwing)
+        {
+            // Bare hands can still break bushes, but do not punch or strike combat targets.
+            HitBush(aim);
+            return;
+        }
         int hitDamage;
         if (stats.IsWeaponSkill)
         {
@@ -261,7 +267,21 @@ public class SwordSwing : MonoBehaviour
         best = tree;
     }
 
+    public bool HasBushAhead()
+    {
+        if (walker == null) return false;
+        if (tile <= 0f) tile = YardFit.TileWorld();
+        YardBush bush = FindBush(YardMind.ApplyAimDeviation(walker.AimDirection()));
+        return bush != null && !bush.IsBroken;
+    }
+
     void HitBush(Vector2 aim)
+    {
+        YardBush best = FindBush(aim);
+        if (best != null) best.Hit();
+    }
+
+    YardBush FindBush(Vector2 aim)
     {
         YardBush best = null;
         float bestD = tile * 1.35f;
@@ -281,7 +301,7 @@ public class SwordSwing : MonoBehaviour
             foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
                 ConsiderBush(bush, from, aim, ref best, ref bestD);
         }
-        if (best != null) best.Hit();
+        return best;
     }
 
     void ConsiderBush(YardBush bush, Vector2 from, Vector2 aim, ref YardBush best, ref float bestD)

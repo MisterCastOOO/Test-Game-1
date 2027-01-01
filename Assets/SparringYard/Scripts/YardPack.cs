@@ -86,6 +86,8 @@ public partial class YardPack : MonoBehaviour
     RectTransform panelRt;
     float builtWinH;
     public const float CraftAreaReserve = 190f;
+    // The cozy frame and footer need more room below the crafting list.
+    public const float CozyCraftBottomInset = 42f;
     int selectedHot;
     int rotatedFrame = -1;
     readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
@@ -1513,7 +1515,7 @@ public partial class YardPack : MonoBehaviour
             float cozyContentL = g.windowBorder + g.contentInset;
             float cozyEquipW = 3f * g.equipColumn + 2f * g.equipGap;
             float cozyRight = cozyContentL + cozyEquipW + g.equipToPackGap + cozyGrid.x + cozyContentL;
-            float cozyBottom = cozyContentL + 22f + cozyGrid.y + 18f + CraftAreaReserve + g.windowBorder;
+            float cozyBottom = cozyContentL + 22f + cozyGrid.y + 18f + CraftAreaReserve + Mathf.Max(g.windowBorder, CozyCraftBottomInset);
             winW = Mathf.Max(winW, cozyRight);
             winH = Mathf.Max(winH, cozyBottom);
         }

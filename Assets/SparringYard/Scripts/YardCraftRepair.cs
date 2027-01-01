@@ -101,7 +101,8 @@ public partial class YardCraft
         int visible = Mathf.Max(0, Mathf.FloorToInt((craftAreaHeight - start + 4f) / pitch));
         int total = (craftCount + columns - 1) / columns;
         int maxScroll = Mathf.Max(0, total - visible);
-        bool variableRows = craftCount > 0 && YardCozyArt.UiEnabled && cozyTallRows.Count > 0;
+        // Cozy UI positions rows and sets the scroll limit from the sum of each row's actual height.
+        bool variableRows = craftCount > 0 && YardCozyArt.UiEnabled;
         float available = craftAreaHeight - start + 4f;
         if (variableRows)
         {
