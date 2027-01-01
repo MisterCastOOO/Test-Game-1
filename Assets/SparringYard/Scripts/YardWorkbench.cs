@@ -7,6 +7,10 @@ public class YardWorkbench : MonoBehaviour
 {
     public bool isPlaced;
     static readonly List<YardWorkbench> benches = new List<YardWorkbench>();
+    static Sprite cachedPlaceholder;
+
+    // Starter workbench sits near spawn; crafted workbenches keep their placed position.
+    public bool isStarter = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -38,7 +42,7 @@ public class YardWorkbench : MonoBehaviour
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         // Always keep the starter workbench in the origin chunk (0, 0), like the starter chest.
-        if (!isPlaced)
+        if (isStarter && !isPlaced)
         {
             Vector2 offset = YardTuning.Current.durability.workbenchOffsetTiles;
             transform.position = new Vector3(offset.x * tile, offset.y * tile, 0f);
@@ -73,16 +77,79 @@ public class YardWorkbench : MonoBehaviour
 
     public static bool PlayerNear()
     {
+        return PlayerNear(YardTuning.Current.durability.workbenchRangeTiles);
+    }
+
+    public static bool PlayerNear(float rangeTiles)
+    {
         if (benches.Count == 0) return false;
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
         if (walker == null) return false;
-        float range = Mathf.Max(0f, YardFit.TileWorld() * YardTuning.Current.durability.workbenchRangeTiles);
+        float range = Mathf.Max(0f, YardFit.TileWorld() * Mathf.Max(0f, rangeTiles));
         foreach (YardWorkbench bench in benches)
         {
             if (bench != null && Vector2.Distance(walker.Feet(), bench.transform.position) <= range)
                 return true;
         }
         return false;
+    }
+
+    public static bool TryPlace(TopDownWalker walker)
+    {
+        if (walker == null) return false;
+        Vector2 at;
+        if (!YardCamp.CursorTile(out at)) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
+        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
+        foreach (YardWorkbench other in benches)
+        {
+            if (other != null && Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
+        }
+        SpawnPlaced(at);
+        return true;
+    }
+
+    public static YardWorkbench SpawnPlaced(Vector2 at)
+    {
+        var go = new GameObject("PlacedWorkbench");
+        go.transform.position = new Vector3(at.x, at.y, 0f);
+        var bench = go.AddComponent<YardWorkbench>();
+        bench.isStarter = false;
+        return bench;
+    }
+
+    public static List<YardSave.PlacedBenchData> CapturePlaced()
+    {
+        var list = new List<YardSave.PlacedBenchData>();
+        foreach (YardWorkbench bench in benches)
+        {
+            if (bench == null || bench.isStarter) continue;
+            list.Add(new YardSave.PlacedBenchData { x = bench.transform.position.x, y = bench.transform.position.y });
+        }
+        return list;
+    }
+
+    public static void RestorePlaced(List<YardSave.PlacedBenchData> items)
+    {
+        var existing = new List<YardWorkbench>(benches);
+        foreach (YardWorkbench bench in existing)
+        {
+            if (bench != null && !bench.isStarter) Destroy(bench.gameObject);
+        }
+        if (items == null) return;
+        for (int i = 0; i < items.Count; i++)
+        {
+            YardSave.PlacedBenchData d = items[i];
+            if (d == null) continue;
+            SpawnPlaced(new Vector2(d.x, d.y));
+        }
+    }
+
+    public static Sprite PlaceholderSprite()
+    {
+        if (cachedPlaceholder == null) cachedPlaceholder = Placeholder();
+        return cachedPlaceholder;
     }
 
     static Sprite Placeholder()

@@ -21,6 +21,7 @@ public partial class YardCraft : MonoBehaviour
         // Basic recipes are known from the start. Others must be learned from books or trainers.
         public bool knownByDefault = true;
         public bool needsLitCampfire;
+        public bool needsWorkbench;
     }
 
     static bool SkillLocked(Recipe r)
@@ -52,6 +53,8 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "stick", needs = new[] { "log" }, counts = new[] { 1 }, output = 2 },
         new Recipe { id = "dagger", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 1, 1, 1 } },
         new Recipe { id = "spear", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 3, 1, 1 } },
+        new Recipe { id = "workbench", needs = new[] { "log" }, counts = new[] { 10 } },
+        new Recipe { id = "chest", needs = new[] { "log" }, counts = new[] { 8 }, needsWorkbench = true },
         // Provisional ingredients until the final meals, leather, armor, and bows exist.
         new Recipe { id = "heartyMeal", needs = new[] { "bread" }, counts = new[] { 1 }, knownByDefault = false, needsLitCampfire = true },
         new Recipe { id = "leatherArmor", needs = new[] { "leather" }, counts = new[] { 3 }, knownByDefault = false },
@@ -108,6 +111,8 @@ public partial class YardCraft : MonoBehaviour
                 r.counts = new[] { crafting.sticksCraftingLogs };
                 r.output = Mathf.Max(1, crafting.sticksPerLogCraft);
             }
+            else if (r.id == "workbench") r.counts = new[] { Mathf.Max(1, crafting.workbenchLogs) };
+            else if (r.id == "chest") r.counts = new[] { Mathf.Max(1, crafting.chestLogs) };
         }
         YardTuning.WeaponsGroup weapons = YardTuning.Current.weapons;
         foreach (Recipe r in recipes)
@@ -265,6 +270,7 @@ public partial class YardCraft : MonoBehaviour
                 for (int i = 0; i < r.needs.Length; i++)
                     ingredients.Add(r.counts[i] + " " + pack.ItemName(r.needs[i]));
                 string line = string.Join(", ", ingredients);
+                if (r.needsWorkbench) line += "   (near a workbench)";
                 if (r.needsLitCampfire) line += "   (near a lit campfire)";
                 Text detail = Label(knownPanel.transform, line, 14, new Vector2(16f, y), new Vector2(388f, 22f), TextAnchor.MiddleLeft);
                 detail.color = new Color(0.75f, 0.74f, 0.66f, 1f);
@@ -419,6 +425,10 @@ public partial class YardCraft : MonoBehaviour
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
         cost.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+        if (r.needsWorkbench || r.needsLitCampfire)
+        {
+            AddStationBadge(go.transform, pack, r.needsWorkbench ? "workbench" : "camp", r.needsWorkbench ? "W" : "F");
+        }
         if (SkillLocked(r))
         {
             if (!YardInventoryArt.Apply(hit, "crafting/recipe_row_disabled_9slice", true))
@@ -464,10 +474,56 @@ public partial class YardCraft : MonoBehaviour
         return false;
     }
 
+    void AddStationBadge(Transform parent, YardPack pack, string stationItemId, string fallbackMark)
+    {
+        var badge = new GameObject("StationBadge");
+        badge.transform.SetParent(parent, false);
+        var brt = badge.AddComponent<RectTransform>();
+        brt.anchorMin = new Vector2(1f, 1f);
+        brt.anchorMax = new Vector2(1f, 1f);
+        brt.pivot = new Vector2(1f, 1f);
+        brt.anchoredPosition = new Vector2(-6f, -6f);
+        brt.sizeDelta = new Vector2(24f, 24f);
+        var bg = badge.AddComponent<Image>();
+        bg.color = new Color(0.12f, 0.13f, 0.11f, 0.92f);
+        bg.raycastTarget = false;
+
+        Sprite stSprite = pack != null ? pack.ItemSprite(stationItemId) : null;
+        if (stSprite != null)
+        {
+            var iconGo = new GameObject("StationIcon");
+            iconGo.transform.SetParent(badge.transform, false);
+            var img = iconGo.AddComponent<Image>();
+            img.sprite = stSprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            var irt = img.rectTransform;
+            irt.anchorMin = Vector2.zero;
+            irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(2f, 2f);
+            irt.offsetMax = new Vector2(-2f, -2f);
+        }
+        else
+        {
+            Text t = Label(badge.transform, fallbackMark, 13, Vector2.zero, new Vector2(24f, 24f), TextAnchor.MiddleCenter);
+            t.color = new Color(0.95f, 0.85f, 0.55f, 1f);
+        }
+    }
+
     bool Can(YardPack pack, Recipe r)
     {
         if (!IsKnown(r)) return false;
-        if (r.needsLitCampfire && !YardCamp.LitCampfireNearPlayer()) return false;
+        YardTuning.CraftingGroup crafting = YardTuning.Current.crafting;
+        if (r.needsWorkbench)
+        {
+            float range = crafting != null ? crafting.workbenchStationRangeTiles : 4f;
+            if (!YardWorkbench.PlayerNear(range)) return false;
+        }
+        if (r.needsLitCampfire)
+        {
+            float range = crafting != null ? crafting.campfireStationRangeTiles : 4f;
+            if (!YardCamp.LitCampfireNearPlayer(range)) return false;
+        }
         return !SkillLocked(r) && HasIngredients(pack, r);
     }
 

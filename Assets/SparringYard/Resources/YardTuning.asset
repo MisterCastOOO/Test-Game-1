@@ -105,6 +105,10 @@ MonoBehaviour:
     sticksCraftingLogs: 1
     sticksPerLogCraft: 2
     branchSticks: 1
+    workbenchLogs: 10
+    chestLogs: 8
+    workbenchStationRangeTiles: 4
+    campfireStationRangeTiles: 4
   time:
     realSecondsPerGameMinute: 4
     startHour: 6

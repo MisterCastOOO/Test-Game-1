@@ -122,6 +122,21 @@ public static class YardSave
     }
 
     [Serializable]
+    public class PlacedBenchData
+    {
+        public float x;
+        public float y;
+    }
+
+    [Serializable]
+    public class PlacedChestData
+    {
+        public float x;
+        public float y;
+        public List<SlotItem> items = new List<SlotItem>();
+    }
+
+    [Serializable]
     public class CampData
     {
         public float x;
@@ -290,6 +305,8 @@ public static class YardSave
 
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();
+        public List<PlacedBenchData> placedWorkbenches = new List<PlacedBenchData>();
+        public List<PlacedChestData> placedChests = new List<PlacedChestData>();
 
         // Legacy v2 single-yard world fields (kept for migrating old saves gracefully).
         public bool hasWorld;
@@ -527,6 +544,8 @@ public static class YardSave
 
 
         YardRoutineTown.CaptureTown(slot);
+        slot.placedWorkbenches = YardWorkbench.CapturePlaced();
+        slot.placedChests = YardChest.CapturePlaced();
 
         if (YardChunks.Current != null)
         {
@@ -622,6 +641,8 @@ public static class YardSave
             if (slot.hasSkills) YardSkills.Import(slot.skillLevels, slot.skillXps);
         }
 
+        YardWorkbench.RestorePlaced(slot.placedWorkbenches);
+        YardChest.RestorePlaced(slot.placedChests);
 
         if (YardChunks.Current != null)
         {
