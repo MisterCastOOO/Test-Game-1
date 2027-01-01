@@ -147,6 +147,9 @@ public class YardBow : MonoBehaviour
         foreach (YardArrowFlight f in current.flying)
         {
             if (f == null || f.Done) continue;
+            // Same recover chance as when the arrow lands, so saving mid-flight does not always keep it.
+            float chance = Mathf.Clamp(T.arrowRecoverChancePercent, 0f, 100f) / 100f;
+            if (Random.Range(0f, 1f) >= chance) continue;
             YardChunks.ChunkCoord c = YardChunks.Current.WorldToChunk(f.Position);
             YardSave.ChunkData data = null;
             foreach (YardSave.ChunkData cd in slot.chunks)
