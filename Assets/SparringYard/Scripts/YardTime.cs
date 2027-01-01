@@ -131,6 +131,7 @@ public class YardTime : MonoBehaviour
                 if (camp != null) camp.AfterRewind(afterClock);
         }
         GameMinutes = afterClock;
+        float beforeSkip = beforeClock;
         for (int i = 0; i < needs.Count; i++)
         {
             Need n = needs[i];
@@ -138,6 +139,13 @@ public class YardTime : MonoBehaviour
             n.value = Mathf.Clamp(n.value + n.perMinute * minutes, 0f, n.max);
             if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
                 n.changed(n.value, n.max);
+        }
+        float forwarded = GameMinutes - beforeSkip;
+        if (forwarded > 0f)
+        {
+            for (int i = 0; i < YardRoutine.ActiveNpcs.Count; i++)
+                if (YardRoutine.ActiveNpcs[i] != null)
+                    YardRoutine.ActiveNpcs[i].TimeSkipped(forwarded);
         }
     }
 

@@ -92,6 +92,23 @@ public static class YardSave
         public int durability;
     }
 
+    [System.Serializable]
+    public class NpcRoutineData
+    {
+        public string npcId;
+        public float x;
+        public float y;
+        public int activity;
+        public float staggerMinutes;
+        public bool hiddenAtHome;
+        public bool hasRoutineState;
+        public float routineMinutes;
+        public bool atDestination;
+        public float wanderX;
+        public float wanderY;
+        public float interruptLeft;
+    }
+
     [Serializable]
     public class SlotItem
     {
@@ -306,6 +323,11 @@ public static class YardSave
         public bool hasSkills;
         public int[] skillLevels;
         public int[] skillXps;
+
+        public List<NpcRoutineData> npcRoutines = new List<NpcRoutineData>();
+        public bool hasNpcTown;
+        public float npcTownX;
+        public float npcTownY;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
 
@@ -503,6 +525,9 @@ public static class YardSave
             slot.charTraits = YardCharacterData.Active.traits != null ? new List<string>(YardCharacterData.Active.traits) : new List<string>();
         }
 
+
+        YardRoutineTown.CaptureTown(slot);
+
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -614,6 +639,8 @@ public static class YardSave
             Debug.Log("Save v" + slot.version + ": migrated to v4 world map with no previously explored fog.");
         }
         YardWorldMap.RestoreSave(slot);
+
+        YardRoutineTown.RestoreTown(slot, minutes);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;
