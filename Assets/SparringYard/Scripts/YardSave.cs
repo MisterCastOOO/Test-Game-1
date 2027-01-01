@@ -67,6 +67,13 @@ public static class YardSave
     }
 
     [Serializable]
+    public class PlayerMarkerData
+    {
+        public float x;
+        public float y;
+        public string label;
+    }
+
     public class TrapData
     {
         public string kind;
@@ -397,6 +404,7 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public List<PlayerMarkerData> playerMapMarkers = new List<PlayerMarkerData>();
         public List<string> readCampNotes = new List<string>();
         public List<TrapData> traps = new List<TrapData>();
         public float wetness;
@@ -639,6 +647,7 @@ public static class YardSave
         slot.pinnedRecipe = YardCraft.PinnedRecipe;
         YardTraps.Capture(slot);
         YardAbandonedCamps.Capture(slot);
+        YardPlayerMapMarkers.Capture(slot);
         slot.wetness = YardWetClothing.Wetness;
         }
         slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
@@ -749,6 +758,7 @@ public static class YardSave
         YardCraft.SetPinned(slot.pinnedRecipe);
         YardTraps.Restore(slot);
         YardAbandonedCamps.Restore(slot);
+        YardPlayerMapMarkers.Restore(slot);
         YardWetClothing.SetWetness(slot.wetness);
         }
         YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);

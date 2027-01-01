@@ -884,3 +884,9 @@ MonoBehaviour:
     minSpacingTiles: 40
     edgeClearanceTiles: 4
     readRangeTiles: 1.6
+  playerMarkers:
+    enabled: 1
+    maxMarkers: 30
+    maxLabelLength: 24
+    selectRadiusTiles: 3
+    markerColor: {r: 0.95, g: 0.78, b: 0.25, a: 1}

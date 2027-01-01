@@ -1003,6 +1003,31 @@ public class YardWorldMap : MonoBehaviour
         mapRect.anchoredPosition = new Vector2(-w * 0.5f, -h * 0.5f);
     }
 
+    // Helpers for player map markers.
+    public RectTransform MarkerParent { get { return mapRect; } }
+
+    public bool ScreenToWorld(Vector2 screen, out Vector2 world)
+    {
+        world = Vector2.zero;
+        if (mapRect == null) return false;
+        Vector2 local;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapRect, screen, null, out local)) return false;
+        Vector2 size = mapRect.sizeDelta;
+        if (size.x <= 0f || size.y <= 0f) return false;
+        float u = local.x / size.x;
+        float v = local.y / size.y;
+        if (u < 0f || u > 1f || v < 0f || v > 1f) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        world = new Vector2(Mathf.Lerp(viewMinX, viewMaxX, u) * tile, Mathf.Lerp(viewMinY, viewMaxY, v) * tile);
+        return true;
+    }
+
+    public Vector2 WorldToMapLocal(Vector2 world)
+    {
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        return TileToMapLocal(world.x / tile, world.y / tile);
+    }
+
     Vector2 TileToMapLocal(float tx, float ty)
     {
         Vector2 size = mapRect.sizeDelta;

@@ -2290,6 +2290,18 @@ public class PickingGroup
 
     public AbandonedCampsGroup abandonedCamps = new AbandonedCampsGroup();
 
+    [System.Serializable]
+    public class PlayerMarkersGroup
+    {
+        public bool enabled = true;
+        public int maxMarkers = 30;
+        public int maxLabelLength = 24;
+        public float selectRadiusTiles = 3f;
+        public Color markerColor = new Color(0.95f, 0.78f, 0.25f, 1f);
+    }
+
+    public PlayerMarkersGroup playerMarkers = new PlayerMarkersGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
