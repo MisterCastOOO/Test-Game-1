@@ -187,6 +187,7 @@ public static class YardSave
         public bool hasWeaponSkills;
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
+        public List<string> learnedRecipes = new List<string>();
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -328,6 +329,7 @@ public static class YardSave
             slot.chest = chest.CaptureLoot();
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
+        slot.learnedRecipes = YardKnownRecipes.Capture();
         }
 
         if (YardChunks.Current != null)
@@ -377,6 +379,7 @@ public static class YardSave
             if (chest != null) chest.RestoreLoot(slot.chest);
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
+        YardKnownRecipes.Restore(slot.learnedRecipes);
         }
 
         if (YardChunks.Current != null)

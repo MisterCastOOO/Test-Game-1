@@ -161,7 +161,46 @@ public class YardChest : MonoBehaviour, IYardStore
         lootCount[12] = 2;
         lootId[13] = "thatch";
         lootCount[13] = 4;
+        AddSkillBookLoot();
         BuildUi();
+    }
+
+    bool skillBooksAdded;
+
+    // Filled once, when the chest is created. Opening the chest again never rerolls.
+    void AddSkillBookLoot()
+    {
+        if (skillBooksAdded) return;
+        skillBooksAdded = true;
+        YardTuning.SkillBooksGroup tuning = YardTuning.Current.skillBooks;
+        if (tuning == null) tuning = new YardTuning.SkillBooksGroup();
+        if (tuning.testSupply)
+        {
+            // TEST SUPPLY: towns, merchants, and generated loot chests do not exist yet.
+            // Turn off Skill Books > Test Supply in YardTuning to use the random roll instead.
+            for (int i = 0; i < YardSkillBooks.Count; i++)
+                AddStartingLoot(YardSkillBooks.Get(i).item, tuning.testBooksPerRecipe);
+            AddStartingLoot("leather", tuning.testLeather);
+            AddStartingLoot("bowstring", tuning.testBowstrings);
+            AddStartingLoot("log", tuning.testLogs);
+        }
+        else
+        {
+            string book = YardSkillBooks.RollLootBook();
+            if (book != null) AddStartingLoot(book, 1);
+        }
+    }
+
+    void AddStartingLoot(string id, int count)
+    {
+        if (count <= 0) return;
+        for (int i = 0; i < LootSlots; i++)
+        {
+            if (!string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0) continue;
+            lootId[i] = id;
+            lootCount[i] = count;
+            return;
+        }
     }
 
     void Update()

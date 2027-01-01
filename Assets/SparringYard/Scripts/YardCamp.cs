@@ -477,6 +477,22 @@ public class YardCamp : MonoBehaviour
         if (pack != null && pack.IsOpen) pack.SetOpen(false);
     }
 
+    // True when the player stands near at least one burning campfire.
+    public static bool LitCampfireNearPlayer()
+    {
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null) return false;
+        YardTuning.SkillBooksGroup books = YardTuning.Current.skillBooks;
+        float range = books != null ? books.campfireCookingRangeTiles : 2f;
+        float limit = Mathf.Max(0.0001f, YardFit.TileWorld()) * Mathf.Max(0f, range);
+        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        {
+            if (camp.stage != Stage.Lit) continue;
+            if (Vector2.Distance(camp.transform.position, walker.Feet()) <= limit) return true;
+        }
+        return false;
+    }
+
     bool Near()
     {
         if (player == null) return false;

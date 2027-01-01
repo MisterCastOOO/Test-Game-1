@@ -861,6 +861,49 @@ public class YardTuning : ScriptableObject
         public float droppedToolLengthTiles = 0.65f;
     }
 
+    [System.Serializable]
+    public class SkillBooksGroup
+    {
+        [Tooltip("TEST SUPPLY. On: the starting chest always holds every skill book and the materials for its recipes. Off: the starting chest rolls once for a random book. Turn off for normal play.")]
+        public bool testSupply = true;
+
+        [Tooltip("TEST SUPPLY. Copies of each skill book in the starting chest. The second copy is for testing that reading a duplicate keeps the book.")]
+        public int testBooksPerRecipe = 2;
+
+        [Tooltip("TEST SUPPLY. Leather placed in the starting chest.")]
+        public int testLeather = 3;
+
+        [Tooltip("TEST SUPPLY. Bowstrings placed in the starting chest.")]
+        public int testBowstrings = 1;
+
+        [Tooltip("TEST SUPPLY. Logs placed in the starting chest.")]
+        public int testLogs = 1;
+
+        [Tooltip("Chance, in percent, that a newly generated loot chest contains one random skill book.")]
+        public float lootChestChancePercent = 20f;
+
+        [Tooltip("Bread needed to craft a hearty campfire meal (provisional).")]
+        public int heartyMealBread = 1;
+
+        [Tooltip("Hunger restored by eating one hearty campfire meal. Should be more than other meals.")]
+        public int heartyMealHunger = 80;
+
+        [Tooltip("How close to a lit campfire the player must stand to craft a hearty campfire meal, in tiles.")]
+        public float campfireCookingRangeTiles = 2f;
+
+        [Tooltip("Leather needed to craft leather armor (provisional).")]
+        public int leatherArmorLeather = 3;
+
+        [Tooltip("Logs needed to craft a bow (provisional).")]
+        public int bowLogs = 1;
+
+        [Tooltip("Bowstrings needed to craft a bow (provisional).")]
+        public int bowStrings = 1;
+
+        [Tooltip("Real seconds a recipe message stays on screen.")]
+        public float messageSeconds = 3f;
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -880,6 +923,7 @@ public class YardTuning : ScriptableObject
     public CookingGroup cooking = new CookingGroup();
     public DurabilityGroup durability = new DurabilityGroup();
     public WeaponsGroup weapons = new WeaponsGroup();
+    public SkillBooksGroup skillBooks = new SkillBooksGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
