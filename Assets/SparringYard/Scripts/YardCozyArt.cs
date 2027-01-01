@@ -97,12 +97,23 @@ public static class YardCozyArt
         }
     }
 
-    // Small decorative flowers on a few grass tiles. No colliders.
+    // Ground foliage overlays. Visual only, no colliders.
+    // Old foliage names map to the cozy sprites listed for each.
+    static readonly string[][] foliageSets =
+    {
+        new[] { "Foliage/Ground/grass_clump_small_01", "Foliage/Ground/grass_clump_small_02", "Foliage/Ground/grass_tuft_short_01" },
+        new[] { "Foliage/Ground/grass_tuft_medium_01", "Foliage/Ground/grass_tuft_medium_02", "Foliage/Ground/grass_clump_wide_01", "Foliage/Ground/grass_clump_autumn_01" },
+        new[] { "Foliage/Ground/grass_tuft_tall_01", "Foliage/Ground/grass_tuft_tall_02", "Foliage/Ground/grass_tuft_tall_autumn_01" },
+        new[] { "Foliage/Ground/fern_01", "Foliage/Ground/fern_02", "Foliage/Ground/fern_autumn_01" },
+        new[] { "Foliage/Ground/weed_01", "Foliage/Ground/weed_02", "Foliage/Ground/weed_autumn_01" },
+        new[] { "Foliage/Ground/clover_patch_01", "Foliage/Ground/clover_patch_02" },
+        new[] { "Foliage/flowers_01", "Foliage/flowers_02", "Foliage/flowers_03" },
+        new[] { "Foliage/bush_green" }
+    };
+
     public static void BuildFlowers(Transform ground, int seed, int cx, int cy, int size, float tile)
     {
         if (!Enabled || ground == null) return;
-        Sprite[] flowers = { Load("Foliage/flowers_01"), Load("Foliage/flowers_02"), Load("Foliage/flowers_03") };
-        if (flowers[0] == null && flowers[1] == null && flowers[2] == null) return;
         int startX = cx * size;
         int startY = cy * size;
         for (int y = 0; y < size; y++)
@@ -110,18 +121,25 @@ public static class YardCozyArt
         {
             int gx = startX + x;
             int gy = startY + y;
-            if (YardGrass.Variant(seed ^ 0x5f3759df, gx, gy, 23) != 0) continue;
-            Sprite s = flowers[YardGrass.Variant(seed, gx, gy, 3)];
-            if (s == null) continue;
+            if (YardGrass.Variant(seed ^ 0x5f3759df, gx, gy, 7) != 0) continue;
             float wx = (cx * size - size * 0.5f + x + 0.5f) * tile;
             float wy = (cy * size - size * 0.5f + y + 0.5f) * tile;
             if (YardWorldGen.At(seed, wx / Mathf.Max(0.0001f, tile), wy / Mathf.Max(0.0001f, tile)).water >= 0.45f) continue;
-            var go = new GameObject("CozyFlower");
+            int setIndex = YardGrass.Variant(seed ^ 0x2545f491, gx, gy, foliageSets.Length);
+            // Flowers and leafy bushes are less common than grass tufts.
+            if (setIndex >= 6 && YardGrass.Variant(seed ^ 0x1234abcd, gx, gy, 2) == 0) setIndex = 1;
+            string[] set = foliageSets[setIndex];
+            string path = set[YardGrass.Variant(seed, gx, gy, set.Length)];
+            Sprite sprite = Load(path);
+            if (sprite == null) continue;
+            var go = new GameObject("CozyFoliage");
             go.transform.SetParent(ground, false);
             go.transform.position = new Vector3(wx, wy - 0.3f * tile, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = s;
-            sr.sortingOrder = -19;
+            sr.sprite = sprite;
+            sr.sortingOrder = YardFit.FootOrder(go.transform.position.y);
+            YardCozySway sway = go.AddComponent<YardCozySway>();
+            sway.Setup(path, sprite, YardGrass.Variant(seed ^ 0x6d2b79f5, gx, gy, 8) * 0.18f);
         }
     }
 
@@ -133,69 +151,125 @@ public static class YardCozyArt
         prop.kind = kind;
     }
 
-    // Pond art: one 64x48 sprite per small water body, with shimmer frames.
+    // Lake and ocean shores on the dual grid, offset half a tile.
+    // Bits: NW=8, NE=4, SW=2, SE=1. A set bit means that corner is water.
     public static void DecorateWater(Transform chunkRoot, int seed, Vector2 centerTiles, float sizeTiles, float tile)
     {
         if (!Enabled || chunkRoot == null) return;
-        Sprite pond = Load("Water/pond_base");
-        if (pond == null) return;
-        YardWaterV2 water = chunkRoot.GetComponentInChildren<YardWaterV2>();
-        if (water == null) return;
-
-        int n = Mathf.Max(2, Mathf.RoundToInt(sizeTiles));
-        float minX = centerTiles.x - sizeTiles * 0.5f;
-        float minY = centerTiles.y - sizeTiles * 0.5f;
-        bool[] wet = new bool[n * n];
-        for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-            wet[y * n + x] = YardWorldGen.At(seed, minX + x + 0.5f, minY + y + 0.5f).water >= 0.5f;
-
-        bool[] seen = new bool[n * n];
-        var stack = new Stack<int>();
-        for (int start = 0; start < wet.Length; start++)
+        var shore = new Tile[16];
+        bool any = false;
+        for (int i = 0; i < 16; i++)
         {
-            if (!wet[start] || seen[start]) continue;
-            int minBX = n, minBY = n, maxBX = -1, maxBY = -1, count = 0;
-            bool edge = false;
-            stack.Push(start);
-            seen[start] = true;
-            while (stack.Count > 0)
-            {
-                int c = stack.Pop();
-                int x = c % n, y = c / n;
-                count++;
-                minBX = Mathf.Min(minBX, x); maxBX = Mathf.Max(maxBX, x);
-                minBY = Mathf.Min(minBY, y); maxBY = Mathf.Max(maxBY, y);
-                if (x == 0 || y == 0 || x == n - 1 || y == n - 1) edge = true;
-                int[] nx = { x - 1, x + 1, x, x };
-                int[] ny = { y, y, y - 1, y + 1 };
-                for (int k = 0; k < 4; k++)
-                {
-                    if (nx[k] < 0 || ny[k] < 0 || nx[k] >= n || ny[k] >= n) continue;
-                    int id = ny[k] * n + nx[k];
-                    if (!wet[id] || seen[id]) continue;
-                    seen[id] = true;
-                    stack.Push(id);
-                }
-            }
-            int w = maxBX - minBX + 1;
-            int h = maxBY - minBY + 1;
-            // Only small ponds that sit fully inside this chunk, and are not the ocean border.
-            if (edge || count < 2 || w > 6 || h > 5) continue;
-            Vector2 mid = new Vector2(minX + (minBX + maxBX + 1) * 0.5f, minY + (minBY + maxBY + 1) * 0.5f);
-            if (YardWorldBounds.IsDeepOceanBorder(mid * tile)) continue;
-            var go = new GameObject("CozyPond");
-            go.transform.SetParent(water.transform, false);
-            go.transform.position = new Vector3(mid.x * tile, mid.y * tile, 0f);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = pond;
-            sr.sortingOrder = -16;
-            var shimmer = new GameObject("CozyPondShimmer");
-            shimmer.transform.SetParent(go.transform, false);
-            var sh = shimmer.AddComponent<SpriteRenderer>();
-            sh.sortingOrder = -15;
-            shimmer.AddComponent<YardCozyPondShimmer>();
+            Sprite sprite = Load("Water/shore_dg_" + (i < 10 ? "0" : "") + i);
+            if (sprite == null) continue;
+            shore[i] = MakeTile(sprite);
+            any = true;
         }
+        if (!any) return;
+        Sprite deep = Load("Water/water_deep");
+        Sprite ocean = Load("Water/water_deep_ocean");
+        Tile deepTile = deep != null ? MakeTile(deep) : null;
+        Tile oceanTile = ocean != null ? MakeTile(ocean) : null;
+
+        int size = Mathf.Max(1, Mathf.RoundToInt(sizeTiles));
+        float originX = centerTiles.x - sizeTiles * 0.5f;
+        float originY = centerTiles.y - sizeTiles * 0.5f;
+
+        var go = new GameObject("CozyWater");
+        go.transform.SetParent(chunkRoot, false);
+        go.transform.position = new Vector3((originX - 0.5f) * tile, (originY - 0.5f) * tile, 0f);
+        if (Mathf.Abs(tile - 1f) > 0.0001f) go.transform.localScale = new Vector3(tile, tile, 1f);
+        Grid grid = go.AddComponent<Grid>();
+        grid.cellSize = new Vector3(1f, 1f, 1f);
+        Tilemap map = go.AddComponent<Tilemap>();
+        TilemapRenderer renderer = go.AddComponent<TilemapRenderer>();
+        renderer.mode = TilemapRenderer.Mode.Chunk;
+        renderer.sortingOrder = -18;
+        map.tileAnchor = new Vector3(0.5f, 0.5f, 0f);
+
+        bool drew = false;
+        for (int j = 0; j <= size; j++)
+        for (int i = 0; i <= size; i++)
+        {
+            float x = originX + i;
+            float y = originY + j;
+            int mask = 0;
+            if (Wet(seed, x - 0.5f, y + 0.5f)) mask |= 8;
+            if (Wet(seed, x + 0.5f, y + 0.5f)) mask |= 4;
+            if (Wet(seed, x - 0.5f, y - 0.5f)) mask |= 2;
+            if (Wet(seed, x + 0.5f, y - 0.5f)) mask |= 1;
+            if (mask == 0) continue;
+            Tile chosen = shore[mask];
+            if (mask == 15)
+            {
+                bool deepHere = YardWorldGen.At(seed, x, y).water >= 0.75f;
+                if (deepHere && YardWorldBounds.IsDeepOceanBorder(new Vector2(x * tile, y * tile)) && oceanTile != null) chosen = oceanTile;
+                else if (deepHere && deepTile != null) chosen = deepTile;
+            }
+            if (chosen == null) chosen = shore[mask] != null ? shore[mask] : shore[15];
+            if (chosen == null) continue;
+            map.SetTile(new Vector3Int(i, j, 0), chosen);
+            drew = true;
+        }
+
+        // Hide the old water art only when the cozy shore set was drawn.
+        if (!drew) return;
+        foreach (YardWaterV2 water in chunkRoot.GetComponentsInChildren<YardWaterV2>(true))
+        {
+            foreach (SpriteRenderer sr in water.GetComponentsInChildren<SpriteRenderer>(true))
+                sr.enabled = false;
+        }
+    }
+
+    static bool Wet(int seed, float x, float y)
+    {
+        return YardWorldGen.At(seed, x, y).water >= 0.5f;
+    }
+
+    static Tile MakeTile(Sprite sprite)
+    {
+        Tile t = ScriptableObject.CreateInstance<Tile>();
+        t.sprite = sprite;
+        t.color = Color.white;
+        t.colliderType = Tile.ColliderType.None;
+        return t;
+    }
+
+    public static string DropSprite(string id, string spritePath)
+    {
+        if (id == "flint") return "Resources/flint_pickup";
+        if (id == "stone") return "Resources/stone_pickup";
+        if (id == "twig") return "Resources/twigs";
+        if (id == "stick") return spritePath != null && spritePath.Contains("FallenBranch") ? "Resources/fallen_branch" : "Resources/stick";
+        if (id == "log") return "Resources/log";
+        if (id == "firewood") return "Resources/firewood";
+        if (id == "thatch") return "Resources/thatch";
+        if (id == "berries") return "Resources/berries";
+        return null;
+    }
+
+    public static Sprite Icon(string id)
+    {
+        if (!Enabled || string.IsNullOrEmpty(id)) return null;
+        string name = null;
+        if (id == "stone") name = "stone";
+        else if (id == "flint") name = "flint";
+        else if (id == "twig") name = "twig";
+        else if (id == "stick") name = "stick";
+        else if (id == "branch") name = "branch";
+        else if (id == "log") name = "log";
+        else if (id == "firewood") name = "firewood";
+        else if (id == "thatch") name = "thatch";
+        else if (id == "berries") name = "berries";
+        else if (id == "driedberries" || id == "dried_berries") name = "dried_berries";
+        else if (id == "rawmeat" || id == "raw_meat") name = "raw_meat";
+        else if (id == "cookedmeat" || id == "cooked_meat") name = "cooked_meat";
+        else if (id == "crudeAxe") name = "crude_axe";
+        else if (id == "crudePick") name = "crude_pickaxe";
+        else if (id == "hide") name = "hide";
+        else if (id == "starter") name = "starter";
+        else if (id == "skin") name = "waterskin";
+        return name == null ? null : Load("Items/" + name + "_icon");
     }
 
     // Pixel-perfect camera: exact 4x (or 5x) at 1080p, integer scale at other heights.
@@ -215,6 +289,27 @@ public static class YardCozyArt
         cam.transform.position = p;
     }
 
+
+public static void SpawnBurst(Vector3 position, bool pine, int order)
+    {
+        if (!Enabled) return;
+        string prefix = pine ? "Trees/needle_burst_0" : "Trees/leaf_burst_0";
+        var frames = new Sprite[3];
+        int n = 0;
+        for (int i = 1; i <= 3; i++)
+        {
+            frames[i - 1] = Load(prefix + i);
+            if (frames[i - 1] != null) n++;
+        }
+        if (n == 0) return;
+        var go = new GameObject("CozyLeafBurst");
+        go.transform.position = position + new Vector3(0f, 1.2f, 0f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = frames[0];
+        sr.sortingOrder = order;
+        go.AddComponent<YardCozyBurst>().Setup(frames);
+    }
+
 }
 
 // Draws a cozy sprite on a child while the original renderer stays for bounds.
@@ -225,12 +320,20 @@ public class YardCozyProp : MonoBehaviour
     SpriteRenderer visual;
     YardTree tree;
     YardBush bush;
+    YardBoulder boulder;
+    YardTwig drop;
+    YardStone pickup;
+    string treeArt;
+    bool burstDone;
 
     void Awake()
     {
         source = GetComponent<SpriteRenderer>();
         tree = GetComponent<YardTree>();
         bush = GetComponent<YardBush>();
+        boulder = GetComponent<YardBoulder>();
+        drop = GetComponent<YardTwig>();
+        pickup = GetComponent<YardStone>();
     }
 
     void LateUpdate()
@@ -267,11 +370,27 @@ public class YardCozyProp : MonoBehaviour
         int variant = Mathf.Abs(Mathf.RoundToInt(transform.position.x * 7f + transform.position.y * 13f));
         if (kind == "tree")
         {
+            if (treeArt == null)
+            {
+                string[] trees = { "tree_pine_lg", "tree_pine_sm", "tree_decid_green", "tree_decid_orange", "tree_decid_red_gold" };
+                treeArt = trees[variant % trees.Length];
+            }
             if (tree != null && tree.IsCleared) return null;
-            if (tree != null && tree.Down) return YardCozyArt.Load("Trees/fallen_log");
-            if (tree != null && tree.IsFalling) return null;
-            string[] trees = { "Trees/tree_pine_lg", "Trees/tree_pine_sm", "Trees/tree_decid_green", "Trees/tree_decid_orange", "Trees/tree_decid_red_gold" };
-            return YardCozyArt.Load(trees[variant % trees.Length]);
+            if (tree != null && (tree.IsFalling || tree.Down))
+            {
+                if (!burstDone && tree.IsFalling)
+                {
+                    burstDone = true;
+                    YardCozyArt.SpawnBurst(transform.position, treeArt.Contains("pine"), source.sortingOrder + 1);
+                }
+                if (tree.Down) return YardCozyArt.Load("Trees/fallen_log");
+                int count = Mathf.Max(1, tree.FallFrameCount - 1);
+                int step = Mathf.Clamp(Mathf.RoundToInt(tree.FallFrame * 5f / count) + 1, 1, 6);
+                Sprite fall = YardCozyArt.Load("Trees/" + treeArt + "_fall_0" + step);
+                if (fall != null) return fall;
+                return null;
+            }
+            return YardCozyArt.Load("Trees/" + treeArt);
         }
         if (kind == "stump") return YardCozyArt.Load(variant % 2 == 0 ? "Trees/stump_pine" : "Trees/stump_decid");
         if (kind == "bush")
@@ -280,8 +399,24 @@ public class YardCozyProp : MonoBehaviour
                 return YardCozyArt.Load(source.sprite != null && source.sprite.name.Contains("Bare") ? "Foliage/bush_berry_picked" : "Foliage/bush_berry_full");
             return YardCozyArt.Load("Foliage/bush_green");
         }
-        if (kind == "boulder") return YardCozyArt.Load("Foliage/rock_lg");
-        if (kind == "stone") return YardCozyArt.Load(variant % 2 == 0 ? "Foliage/rock_md" : "Foliage/rock_sm");
+        if (kind == "boulder")
+        {
+            string size = variant % 3 == 0 ? "sm" : variant % 3 == 1 ? "md" : "lg";
+            string stage = "";
+            if (boulder != null && boulder.Dying) stage = "_depleted";
+            else if (boulder != null && boulder.HitsLeft < Mathf.Max(1, YardTuning.Current.gathering.boulderHits)) stage = "_cracked";
+            Sprite rock = YardCozyArt.Load("Resources/rock_node_" + size + stage);
+            if (rock == null) rock = YardCozyArt.Load("Resources/rock_node_" + size);
+            return rock;
+        }
+        if (kind == "stone") return YardCozyArt.Load("Resources/stone_pickup");
+        if (kind == "flint") return YardCozyArt.Load("Resources/flint_pickup") ?? YardCozyArt.Load("Items/flint_pickup");
+        if (kind == "stick") return YardCozyArt.Load("Resources/fallen_branch");
+        if (kind == "drop" && drop != null)
+        {
+            string path = YardCozyArt.DropSprite(drop.ItemId, drop.SpritePath);
+            return path == null ? null : YardCozyArt.Load(path);
+        }
         return null;
     }
 }
@@ -302,5 +437,62 @@ public class YardCozyPondShimmer : MonoBehaviour
         Sprite s = YardCozyArt.Enabled ? YardCozyArt.Load("Water/pond_shimmer_0" + (frame + 1)) : null;
         if (sr.sprite != s) sr.sprite = s;
         sr.enabled = s != null;
+    }
+}
+
+public class YardCozySway : MonoBehaviour
+{
+    SpriteRenderer sr;
+    Sprite rest;
+    Sprite lean;
+    float phase;
+
+    public void Setup(string path, Sprite sprite, float phaseOffset)
+    {
+        sr = GetComponent<SpriteRenderer>();
+        rest = sprite;
+        phase = phaseOffset;
+        Sprite a = YardCozyArt.Load(path + "_sway_01");
+        Sprite b = YardCozyArt.Load(path + "_sway_02");
+        if (a != null) rest = a;
+        lean = b;
+    }
+
+    void LateUpdate()
+    {
+        if (sr == null) return;
+        if (!YardCozyArt.Enabled)
+        {
+            sr.enabled = false;
+            return;
+        }
+        sr.enabled = true;
+        if (lean == null) return;
+        // Two frames: rest, then lean. 180 ms per frame.
+        bool leaning = Mathf.FloorToInt((Time.time + phase) / 0.18f) % 2 == 1;
+        Sprite next = leaning ? lean : rest;
+        if (sr.sprite != next) sr.sprite = next;
+    }
+}
+
+public class YardCozyBurst : MonoBehaviour
+{
+    SpriteRenderer sr;
+    Sprite[] frames;
+    float age;
+
+    public void Setup(Sprite[] set)
+    {
+        sr = GetComponent<SpriteRenderer>();
+        frames = set;
+    }
+
+    void Update()
+    {
+        if (sr == null || frames == null) return;
+        age += Time.deltaTime;
+        int i = Mathf.FloorToInt(age / 0.08f);
+        if (i >= frames.Length) { Destroy(gameObject); return; }
+        if (frames[i] != null) sr.sprite = frames[i];
     }
 }

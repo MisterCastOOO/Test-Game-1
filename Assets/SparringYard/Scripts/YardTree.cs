@@ -34,6 +34,8 @@ public class YardTree : MonoBehaviour
     public bool FallLeft { get { return fallLeft; } }
     public int LogsLeft { get { return logsLeft; } }
     public bool IsCleared { get { return down && logsLeft <= 0; } }
+    public int FallFrame { get { return frame; } }
+    public int FallFrameCount { get { return fall != null ? fall.Length : 0; } }
 
     public void RestoreFelled(bool leftSide, int remainingLogs)
     {

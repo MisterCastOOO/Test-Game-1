@@ -23,6 +23,9 @@ public partial class YardTwig : MonoBehaviour
     TopDownWalker cachedPlayer;
     YardPack cachedPack;
 
+    public string ItemId { get { return itemId; } }
+    public string SpritePath { get { return spritePath; } }
+
     public bool IsCollected { get { return collected; } }
     public Vector2 GroundPos { get { return ground; } }
 
@@ -95,6 +98,7 @@ public partial class YardTwig : MonoBehaviour
         twig.durability = data.hasDurability ? data.durability : -1;
         twig.BeginSettled(new Vector2(data.x, data.y), t, sr);
         twig.RestoreDroppedData(data);
+        YardCozyArt.AttachProp(go, "drop");
         return twig;
     }
 
@@ -150,6 +154,7 @@ public partial class YardTwig : MonoBehaviour
         twig.lengthTiles = lenTiles;
         twig.durability = durability;
         twig.Begin(origin, dir, tile, sr);
+        YardCozyArt.AttachProp(go, "drop");
     }
 
     static Sprite Fallback()

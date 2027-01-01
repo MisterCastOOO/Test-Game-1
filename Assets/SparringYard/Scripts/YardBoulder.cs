@@ -18,6 +18,8 @@ public class YardBoulder : MonoBehaviour
     bool dying;
     SpriteRenderer body;
     public bool IsBroken { get { return dying || left <= 0; } }
+    public int HitsLeft { get { return left; } }
+    public bool Dying { get { return dying; } }
     YardShake shake;
 
     void Awake()

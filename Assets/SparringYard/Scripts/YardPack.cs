@@ -2483,6 +2483,7 @@ public partial class YardPack : MonoBehaviour
             handIcon.rectTransform.sizeDelta = new Vector2(pxW, pxH);
             handIcon.rectTransform.localRotation = Quaternion.identity;
         }
+        FitCozyIcon(handIcon, CozyIconFor(def, hand.fill));
 
         handName.text = YardDurability.Describe(hand.id, def.name, hand.durability);
         if (handCount != null)
@@ -2555,6 +2556,7 @@ public partial class YardPack : MonoBehaviour
         if (mark == null) return false;
         ApplyIcon(icon, mark, def, fill);
         RectTransform rt = icon.rectTransform;
+        Sprite cozyPaint = CozyIconFor(def, fill);
         if (def.sprite != null || IsEmptySkin(def, fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
@@ -2567,6 +2569,7 @@ public partial class YardPack : MonoBehaviour
         }
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
+        FitCozyIcon(icon, cozyPaint);
         return true;
     }
 
@@ -2589,6 +2592,7 @@ public partial class YardPack : MonoBehaviour
         Def def = defs[stack.id];
         ApplyIcon(view.icon, view.mark, def, stack.fill);
         RectTransform rt = view.icon.rectTransform;
+        Sprite cozyHot = CozyIconFor(def, stack.fill);
         if (def.sprite != null || IsEmptySkin(def, stack.fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
@@ -2599,6 +2603,7 @@ public partial class YardPack : MonoBehaviour
             rt.anchorMin = new Vector2(0.18f, 0.18f);
             rt.anchorMax = new Vector2(0.82f, 0.82f);
         }
+        FitCozyIcon(view.icon, cozyHot);
         view.count.text = stack.count.ToString();
         Transform oldDigits = view.frame.transform.Find("Digits");
         if (oldDigits != null) Destroy(oldDigits.gameObject);
@@ -2617,11 +2622,46 @@ public partial class YardPack : MonoBehaviour
         return fill == 0 && def.emptySprite != null;
     }
 
+
+    static void FitCozyIcon(Image icon, Sprite cozyIcon)
+    {
+        if (icon == null || cozyIcon == null) return;
+        RectTransform rt = icon.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(48f, 48f);
+    }
+
+    Sprite CozyIconFor(Def def, int fill)
+    {
+        if (IsEmptySkin(def, fill)) return null;
+        foreach (var kv in defs)
+            if (kv.Value == def) return YardCozyArt.Icon(kv.Key);
+        return null;
+    }
+
     void ApplyIcon(Image icon, Text mark, Def def, int fill = -1)
     {
         Sprite sprite = IsEmptySkin(def, fill) ? def.emptySprite : def.sprite;
+        Sprite cozyIcon = null;
+        if (!IsEmptySkin(def, fill))
+        {
+            foreach (var kv in defs)
+                if (kv.Value == def) { cozyIcon = YardCozyArt.Icon(kv.Key); break; }
+        }
+        if (cozyIcon != null) sprite = cozyIcon;
         if (sprite != null)
         {
+            RectTransform iconRt = icon.rectTransform;
+            if (cozyIcon != null)
+            {
+                // 16x16 icons at an integer 3x scale, centred, so the item keeps its grid shape.
+                iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRt.pivot = new Vector2(0.5f, 0.5f);
+                iconRt.sizeDelta = new Vector2(48f, 48f);
+            }
             icon.sprite = sprite;
             icon.color = Color.white;
             icon.preserveAspect = true;

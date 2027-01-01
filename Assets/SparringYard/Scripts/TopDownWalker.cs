@@ -550,7 +550,7 @@ public class TopDownWalker : MonoBehaviour
 
     bool ShowCozy(bool moving, bool running)
     {
-        if (!YardCozyArt.Enabled || body == null || attackT > 0f)
+        if (!YardCozyArt.Enabled || body == null)
         {
             if (cozyShown)
             {
@@ -565,12 +565,14 @@ public class TopDownWalker : MonoBehaviour
         string facing = PixelLibrary.Facing(aim);
         string dir = facing == "north" || facing == "south" ? facing : (facing.Contains("west") ? "west" : "east");
         bool walk = moving;
-        string anim = walk ? "walk" : "idle";
-        int count = walk ? 4 : 2;
+        string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
+        int count = anim == "idle" ? 2 : 4;
         YardTuning.MovementGroup movement = YardTuning.Current.movement;
-        float fps = walk ? Mathf.Max(0f, running ? movement.runAnimationFps : movement.walkAnimationFps) : Mathf.Max(0f, movement.idleAnimationFps);
+        float fps = anim == "run" ? Mathf.Max(0f, movement.runAnimationFps) : anim == "idle" ? Mathf.Max(0f, movement.idleAnimationFps) : Mathf.Max(0f, movement.walkAnimationFps);
         int tick = Mathf.FloorToInt((walk ? walkT : Time.time) * fps);
         int frame = ((tick % count) + count) % count;
+        if (anim == "attack")
+            frame = Mathf.Clamp(Mathf.FloorToInt(attackT / Mathf.Max(0.0001f, SwingStats.attackSeconds) * count), 0, count - 1);
         string suffix = dir + "_" + anim + "_0" + (frame + 1);
         Sprite sprite = YardCozyArt.Load("Character/peasant_" + suffix);
         if (sprite == null)
