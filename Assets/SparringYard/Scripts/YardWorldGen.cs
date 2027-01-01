@@ -234,17 +234,7 @@ public static class YardWorldGen
         Add(deep, s.deep, ref r, ref g, ref b, ref a);
         Add(plains, s.plains, ref r, ref g, ref b, ref a);
         Add(hills, s.hills, ref r, ref g, ref b, ref a);
-        Add(water, s.water, ref r, ref g, ref b, ref a);
-
-        // Blend sandy shoreline over the land colors.
-        if (s.shore > 0f && s.water < 1f)
-        {
-            float k = Mathf.Clamp01(s.shore) * shore.a * (1f - s.water);
-            r = r * (1f - k) + shore.r * k;
-            g = g * (1f - k) + shore.g * k;
-            b = b * (1f - k) + shore.b * k;
-            a = a * (1f - k) + k;
-        }
+        // Water and muddy banks are rendered per-chunk by YardWaterV2 (sortingOrder -18).
         if (a <= 0.0001f) return Color.clear;
         return new Color(r / a, g / a, b / a, Mathf.Clamp01(a));
     }

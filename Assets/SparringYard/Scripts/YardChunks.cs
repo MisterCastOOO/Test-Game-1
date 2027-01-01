@@ -358,7 +358,7 @@ public partial class YardChunks : MonoBehaviour
     }
 
     // Same as the deep-water color in YardWorldGen.GroundColor.
-    static readonly Color OceanColor = new Color(0.12f, 0.32f, 0.52f, 1f);
+    static readonly Color OceanColor = new Color(0x2C / 255f, 0x4A / 255f, 0x55 / 255f, 1f);
 
     void LogWorldBounds()
     {
@@ -566,9 +566,10 @@ public partial class YardChunks : MonoBehaviour
         if (chunk == null || !chunk.biomePending) return;
         chunk.biomePending = false;
         float sizeTiles = ChunkWorld() / tile;
-        YardWorldGen.MakeGround(chunk.root.transform, WorldSeed,
-            new Vector2(chunk.coord.x * sizeTiles, chunk.coord.y * sizeTiles), sizeTiles, tile,
+        Vector2 chunkCenterTiles = new Vector2(chunk.coord.x * sizeTiles, chunk.coord.y * sizeTiles);
+        YardWorldGen.MakeGround(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile,
             out chunk.biomeTexture, out chunk.biomeSprite);
+        YardWaterV2.BuildChunk(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile);
     }
 
     void FinishSpawning(LoadedChunk chunk)
