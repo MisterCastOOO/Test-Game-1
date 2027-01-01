@@ -63,7 +63,7 @@ public partial class YardPack
         dropDragFrame = Time.frameCount;
     }
 
-    public bool DropGridRightClick(YardGrid grid, YardChest chest, int x, int y)
+    public bool DropGridRightClick(YardGrid grid, IYardGridOwner chest, int x, int y)
     {
         if (dropPending) return true;
         if (!open || hand != null || !DropModifier) return false;
@@ -178,7 +178,7 @@ public partial class YardPack
                 originGrid.Items.Add(bound);
             }
             if (bound == null) return false;
-            YardChest oc = originChest;
+            IYardGridOwner oc = originChest;
             dropGrid = originGrid;
             dropGridItem = bound;
             dropStack = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };

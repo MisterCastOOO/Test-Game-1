@@ -35,6 +35,7 @@ public class YardActor : MonoBehaviour
     static Sprite square;
     static Sprite barSprite;
     float flash;
+    bool dead;
     float tile = 1f;
     CircleCollider2D col;
 
@@ -148,7 +149,12 @@ public class YardActor : MonoBehaviour
         if (!Alive)
         {
             if (col != null) col.enabled = false;
-            Destroy(gameObject);
+            // Looting (card/loot-bodies): the dead enemy stays as a body the player can loot.
+            foreach (YardBehavior b in GetComponentsInChildren<YardBehavior>()) b.enabled = false;
+            if (body != null) body.color = new Color(0.35f, 0.30f, 0.28f, 1f);
+            string k = kind == YardActorKind.Chaser ? "chaser" : kind == YardActorKind.Fleer ? "fleer" : "guard";
+            YardLootBody.MakeBody(gameObject, k);
+            dead = true;
         }
     }
 
@@ -183,7 +189,7 @@ public class YardActor : MonoBehaviour
             flash -= Time.deltaTime;
             if (body != null) body.color = new Color(1f, 0.65f, 0.65f);
         }
-        else if (body != null) body.color = KindColor(kind);
+        else if (body != null) body.color = dead ? new Color(0.35f, 0.30f, 0.28f, 1f) : KindColor(kind);
     }
 
     void LateUpdate()
@@ -386,7 +392,8 @@ public class YardDebugBehaviorSpawn : MonoBehaviour
         spawned.RemoveAll(a => a == null);
         if (spawned.Count > 0)
         {
-            foreach (YardActor a in spawned) if (a != null) Destroy(a.gameObject);
+            // Dead test enemies are lootable bodies. Leave them so their loot is not lost.
+            foreach (YardActor a in spawned) if (a != null && a.Alive) Destroy(a.gameObject);
             spawned.Clear();
             return;
         }

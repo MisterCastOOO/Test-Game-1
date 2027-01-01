@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [DefaultExecutionOrder(100)]
-public class YardChest : MonoBehaviour, IYardStore
+public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
 {
     const float OpenTime = 0.9f;
 
@@ -400,7 +400,7 @@ public class YardChest : MonoBehaviour, IYardStore
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
         if (YardDeath.InDeath) return;
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardLootBody.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
         {
             if (phase == Phase.Idle && near && this == Relevant() && YardCamp.Opened() == null && YardDeathBag.Opened() == null)
                 BeginOpen();

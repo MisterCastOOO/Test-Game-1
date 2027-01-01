@@ -270,7 +270,17 @@ public static class YardSave
         public string icon;
     }
 
-    [System.Serializable]
+    // A lootable enemy body (card/loot-bodies).
+    [Serializable]
+    public class BodyData
+    {
+        public string kind;
+        public float x;
+        public float y;
+        public bool skeletonCorpse;
+        public List<GridItemData> items = new List<GridItemData>();
+    }
+
     public class Slot
     {
         public int version = CurrentVersion;
@@ -376,6 +386,9 @@ public static class YardSave
 
         // Sneaking (card/sneaking). Missing in older saves, which load as not sneaking.
         public bool sneaking;
+        // Lootable enemy bodies (card/loot-bodies). Missing in older saves, which load with no bodies.
+        public List<BodyData> bodies = new List<BodyData>();
+
     }
 
     public static bool InMenu()
@@ -592,6 +605,7 @@ public static class YardSave
 
         YardWorldMap.CaptureSave(slot);
         slot.sneaking = YardSneak.Capture();
+        slot.bodies = YardLootBody.CaptureAll();
 
         return WriteSlot(slot);
     }
@@ -727,6 +741,8 @@ public static class YardSave
         }
 
         YardSneak.Restore(slot.sneaking);
+
+        YardLootBody.RestoreAll(slot.bodies);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;
