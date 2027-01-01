@@ -59,6 +59,8 @@ public class SwordSwing : MonoBehaviour
         if (hitThis || Time.time - swingStart < stats.hitContactSeconds / walker.AttackSpeed) return;
 
         hitThis = true;
+        // A bow shot is fired by YardBow at the release time. No melee hit.
+        if (stats.type == YardWeaponType.Bow) return;
         Vector2 aim = YardMind.ApplyAimDeviation(walker.AimDirection());
         int hitDamage;
         if (stats.IsWeaponSkill)

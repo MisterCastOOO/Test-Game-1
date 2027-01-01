@@ -584,6 +584,8 @@ public static class YardSave
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
+            // Arrows still flying are saved as ground arrows where they are.
+            YardBow.AppendFlyingToSave(slot);
         }
 
         YardWorldMap.CaptureSave(slot);

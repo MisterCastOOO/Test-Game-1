@@ -61,7 +61,9 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "leatherArmor", needs = new[] { "leather" }, counts = new[] { 3 }, knownByDefault = false },
         new Recipe { id = "bow", needs = new[] { "log", "bowstring" }, counts = new[] { 1, 1 }, knownByDefault = false },
         new Recipe { id = "bandage", needs = new[] { "thatch" }, counts = new[] { 2 } },
-        new Recipe { id = "splint", needs = new[] { "twig", "thatch" }, counts = new[] { 2, 1 } }
+        new Recipe { id = "splint", needs = new[] { "twig", "thatch" }, counts = new[] { 2, 1 } },
+        // Arrows: known from the start. Costs and output come from YardTuning (Bow group).
+        new Recipe { id = "arrow", needs = new[] { "stick", "flint" }, counts = new[] { 1, 1 }, output = 4 }
     };
 
     Font font;
@@ -159,6 +161,12 @@ public partial class YardCraft : MonoBehaviour
             {
                 YardTuning.WarmthGroup w = YardTuning.Current.warmth ?? new YardTuning.WarmthGroup();
                 r.counts = new[] { Mathf.Max(1, w.hideCloakHides), Mathf.Max(1, w.hideCloakThatch) };
+            }
+            else if (r.id == "arrow")
+            {
+                YardTuning.BowGroup bowTune = YardTuning.Current.bow;
+                r.counts = new[] { Mathf.Max(1, bowTune.arrowRecipeSticks), Mathf.Max(1, bowTune.arrowRecipeFlint) };
+                r.output = Mathf.Max(1, bowTune.arrowsPerCraft);
             }
         }
     }

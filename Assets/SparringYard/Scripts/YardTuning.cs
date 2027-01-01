@@ -1671,6 +1671,55 @@ public class PickingGroup
 
     public MentalStateGroup mentalState = new MentalStateGroup();
 
+    public BowGroup bow = new BowGroup();
+
+    [System.Serializable]
+    public class BowGroup
+    {
+        // Bow and arrows (card/bow-arrows).
+        [Tooltip("Damage of one arrow before the Bow skill bonus.")]
+        public int bowDamage = 16;
+
+        [Tooltip("Real seconds one bow shot takes, from click to being able to shoot again.")]
+        public float bowShotSeconds = 0.7f;
+
+        [Tooltip("Real seconds after the click before the arrow is released.")]
+        public float bowReleaseSeconds = 0.3f;
+
+        [Tooltip("Arrow flight speed, in tiles per second.")]
+        public float arrowSpeedTilesPerSecond = 9f;
+
+        [Tooltip("How far an arrow flies before it falls, in tiles.")]
+        public float arrowRangeTiles = 8f;
+
+        [Tooltip("Hit radius of a flying arrow, in tiles.")]
+        public float arrowHitRadiusTiles = 0.3f;
+
+        [Tooltip("Chance, in percent, that a shot arrow can be picked up again where it stops. Otherwise it is lost.")]
+        public float arrowRecoverChancePercent = 60f;
+
+        [Tooltip("Length of a flying arrow, in tiles.")]
+        public float arrowLengthTiles = 0.6f;
+
+        [Tooltip("Length of an arrow lying on the ground, in tiles.")]
+        public float arrowGroundLengthTiles = 0.6f;
+
+        [Tooltip("Sticks needed to craft arrows.")]
+        public int arrowRecipeSticks = 1;
+
+        [Tooltip("Flint needed to craft arrows.")]
+        public int arrowRecipeFlint = 1;
+
+        [Tooltip("Arrows made by one craft.")]
+        public int arrowsPerCraft = 4;
+
+        [Tooltip("Real seconds the No arrows message stays on screen.")]
+        public float noArrowsMessageSeconds = 1.5f;
+
+        [Tooltip("TESTING ONLY. Arrows placed in the starting chest so the bow can be tested. Set to 0 for no test arrows.")]
+        public int debugTestArrowsInChest = 20;
+    }
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
