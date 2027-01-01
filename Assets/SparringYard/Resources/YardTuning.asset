@@ -833,3 +833,9 @@ MonoBehaviour:
     enabled: 1
     hudPosition: {x: 20, y: -230}
     hudSize: {x: 300, y: 150}
+  salvage:
+    enabled: 1
+    crudeToolMaterials: 1
+    axeMaterialId: stick
+    pickMaterialId: stone
+    metalToolMaterials: 2

@@ -947,6 +947,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
         if (eventData.button == PointerEventData.InputButton.Right)
         {
             if (p.DropGridRightClick(grid, chest, cx, cy)) return;
+            if (chest == null && p.SalvageGridRightClick(grid, cx, cy)) return;
             if (chest != null) p.RightClickGrid(grid, chest, cx, cy);
             else p.RightClickGrid(grid, null, cx, cy);
             return;

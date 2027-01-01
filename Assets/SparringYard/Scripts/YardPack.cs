@@ -2633,6 +2633,7 @@ public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler
     {
         if (pack == null || pack.DropPickerOpen) return;
         if (eventData.button == PointerEventData.InputButton.Right && pack.DropSlotRightClick(area, index)) return;
+        if (eventData.button == PointerEventData.InputButton.Right && pack.SalvageSlotRightClick(area, index)) return;
         if (eventData.button == PointerEventData.InputButton.Left)
         {
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);

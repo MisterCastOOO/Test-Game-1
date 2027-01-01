@@ -2202,6 +2202,20 @@ public class PickingGroup
 
     public PinnedRecipeGroup pinnedRecipe = new PinnedRecipeGroup();
 
+    [System.Serializable]
+    public class SalvageGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Materials returned by salvaging a worn crude axe or crude pickaxe.")]
+        public int crudeToolMaterials = 1;
+        public string axeMaterialId = "stick";
+        public string pickMaterialId = "stone";
+        [Tooltip("Materials returned by salvaging a worn axe or pickaxe.")]
+        public int metalToolMaterials = 2;
+    }
+
+    public SalvageGroup salvage = new SalvageGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
