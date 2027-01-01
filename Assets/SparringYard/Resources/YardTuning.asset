@@ -849,3 +849,16 @@ MonoBehaviour:
     maxExtraHeatLoss: 1
     showAbove: 0.05
     labelPosition: {x: 20, y: -390}
+  spoilage:
+    enabled: 1
+    perishableIds:
+    - rawmeat
+    - cookedmeat
+    - berries
+    - bread
+    - turnip
+    - heartyMeal
+    rawMeatDays: 1
+    berriesDays: 2
+    cookedFoodDays: 3
+    illnessChance: 0.7

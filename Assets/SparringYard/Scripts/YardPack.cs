@@ -607,6 +607,7 @@ public partial class YardPack : MonoBehaviour
                 TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
                 if (player != null && player.Eat(def.food))
                 {
+                    YardSpoilage.OnEat(item.id, item.durability);
                     item.count--;
                     if (item.count <= 0) grid.Remove(item);
                     Refresh();
@@ -1223,6 +1224,7 @@ public partial class YardPack : MonoBehaviour
         else if (def.kind == "food")
         {
             if (player == null || !player.Eat(def.food)) return false;
+            YardSpoilage.OnEat(slot.id, slot.durability);
             if (slot.id == "rawmeat") YardClean.OnEatRawMeat();
             if (slot.id == "cookedmeat" || slot.id == "driedberries" || slot.id == "heartyMeal")
                 YardMind.OnEatCookedFood();

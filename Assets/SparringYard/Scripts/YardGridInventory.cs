@@ -434,6 +434,7 @@ public class YardGrid
                 YardGridItem it = Items[i];
                 if (it == null || it.id != id || it.count >= maxStack) continue;
                 int add = Mathf.Min(left, maxStack - it.count);
+                if (YardSpoilage.Perishable(id)) it.durability = Mathf.Max(it.durability, durability);
                 it.count += add;
                 left -= add;
             }

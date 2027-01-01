@@ -2234,6 +2234,20 @@ public class PickingGroup
 
     public WetClothingGroup wetClothing = new WetClothingGroup();
 
+    [System.Serializable]
+    public class SpoilageGroup
+    {
+        public bool enabled = true;
+        public string[] perishableIds = new string[] { "rawmeat", "cookedmeat", "berries", "bread", "turnip", "heartyMeal" };
+        public float rawMeatDays = 1f;
+        public float berriesDays = 2f;
+        public float cookedFoodDays = 3f;
+        [Tooltip("Chance from 0 to 1 that eating spoiled food causes illness.")]
+        public float illnessChance = 0.7f;
+    }
+
+    public SpoilageGroup spoilage = new SpoilageGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
