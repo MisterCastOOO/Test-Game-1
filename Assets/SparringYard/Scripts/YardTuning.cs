@@ -469,6 +469,128 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class WeaponsGroup
+    {
+        // Each weapon type attacks differently. Distances are in tiles.
+        [Tooltip("Baseline hit circle radius, in tiles. Used by punches, the pickaxe, and an axe chopping a tree. The current swing uses 0.7.")]
+        public float baselineHitRadiusTiles = 0.7f;
+
+        [Tooltip("Baseline hit circle center, in tiles ahead of the player. Used by punches, the pickaxe, and an axe chopping a tree. The current swing uses 0.9.")]
+        public float baselineHitAheadTiles = 0.9f;
+
+        [Tooltip("Sword damage per hit. The proposal keeps the baseline 20.")]
+        public int swordDamage = 20;
+
+        [Tooltip("Real seconds one sword attack lasts. The proposal keeps the baseline 0.48.")]
+        public float swordAttackSeconds = 0.48f;
+
+        [Tooltip("Real seconds after a sword attack starts before the hit lands. The proposal keeps 0.28.")]
+        public float swordHitContactSeconds = 0.28f;
+
+        [Tooltip("Sword hit circle radius, in tiles.")]
+        public float swordHitRadiusTiles = 0.7f;
+
+        [Tooltip("Sword hit circle center, in tiles ahead of the player.")]
+        public float swordHitAheadTiles = 0.9f;
+
+        [Tooltip("Axe or mace damage per hit in combat. Slow but hard.")]
+        public int axeMaceDamage = 32;
+
+        [Tooltip("Real seconds one axe or mace combat attack lasts. An axe swing aimed at a tree it can chop keeps the baseline attack length instead.")]
+        public float axeMaceAttackSeconds = 0.8f;
+
+        [Tooltip("Real seconds after an axe or mace combat attack starts before the hit lands.")]
+        public float axeMaceHitContactSeconds = 0.48f;
+
+        [Tooltip("Axe or mace hit circle radius, in tiles.")]
+        public float axeMaceHitRadiusTiles = 0.7f;
+
+        [Tooltip("Axe or mace hit circle center, in tiles ahead of the player.")]
+        public float axeMaceHitAheadTiles = 0.9f;
+
+        [Tooltip("Dagger damage per hit. Fast and short.")]
+        public int daggerDamage = 10;
+
+        [Tooltip("Real seconds one dagger attack lasts.")]
+        public float daggerAttackSeconds = 0.28f;
+
+        [Tooltip("Real seconds after a dagger attack starts before the hit lands.")]
+        public float daggerHitContactSeconds = 0.15f;
+
+        [Tooltip("Dagger hit circle radius, in tiles.")]
+        public float daggerHitRadiusTiles = 0.6f;
+
+        [Tooltip("Dagger hit circle center, in tiles ahead of the player.")]
+        public float daggerHitAheadTiles = 0.8f;
+
+        [Tooltip("Spear damage per hit.")]
+        public int spearDamage = 18;
+
+        [Tooltip("Real seconds one spear thrust lasts.")]
+        public float spearAttackSeconds = 0.56f;
+
+        [Tooltip("Real seconds after a spear thrust starts before the hit lands.")]
+        public float spearHitContactSeconds = 0.32f;
+
+        [Tooltip("How far the spear thrust reaches ahead of the player, in tiles.")]
+        public float spearReachTiles = 2.6f;
+
+        [Tooltip("Half-width of the narrow spear thrust, in tiles. 0.3 means the thrust is 0.6 tiles wide.")]
+        public float spearHalfWidthTiles = 0.3f;
+
+        [Tooltip("Weapon skill XP for one swing that hits a living enemy or animal. The practice dummy, misses and gathering give none.")]
+        public int weaponSkillXpPerHit = 10;
+
+        [Tooltip("Level every weapon skill starts at.")]
+        public int weaponSkillStartLevel = 0;
+
+        [Tooltip("Highest weapon skill level.")]
+        public int weaponSkillMaxLevel = 10;
+
+        [Tooltip("XP to go from level 0 to level 1. The next level needs this times (current level + 1), matching the skill XP card.")]
+        public int weaponSkillXpForFirstLevel = 100;
+
+        [Tooltip("Percent more damage per weapon skill level, for that weapon type only.")]
+        public float weaponSkillDamagePercentPerLevel = 5f;
+
+        [Tooltip("Real seconds the weapon skill level-up message stays on screen.")]
+        public float weaponSkillMessageSeconds = 3f;
+
+        [Tooltip("Twigs needed to craft a dagger.")]
+        public int daggerTwigs = 1;
+
+        [Tooltip("Flint needed to craft a dagger.")]
+        public int daggerFlint = 1;
+
+        [Tooltip("Thatch needed to craft a dagger.")]
+        public int daggerThatch = 1;
+
+        [Tooltip("Twigs needed to craft a spear.")]
+        public int spearTwigs = 3;
+
+        [Tooltip("Flint needed to craft a spear.")]
+        public int spearFlint = 1;
+
+        [Tooltip("Thatch needed to craft a spear.")]
+        public int spearThatch = 1;
+
+        [Tooltip("NOT USED YET. Proposed dagger weight in kg, for when carry weight is combined with this branch.")]
+        public float daggerWeightKg = 0.5f;
+
+        [Tooltip("NOT USED YET. Proposed mace weight in kg, for when carry weight is combined with this branch.")]
+        public float maceWeightKg = 3f;
+
+        [Tooltip("NOT USED YET. Proposed spear weight in kg, for when carry weight is combined with this branch.")]
+        public float spearWeightKg = 2f;
+
+        [Tooltip("NOT USED YET. Proposed sword weight in kg, for when carry weight is combined with this branch.")]
+        public float swordWeightKg = 2f;
+
+        [Tooltip("NOT USED YET. Proposed axe weight in kg, for when carry weight is combined with this branch.")]
+        public float axeWeightKg = 2f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -624,8 +746,12 @@ public class YardTuning : ScriptableObject
                 case "log": kg = logKg; break;
                 case "stone": kg = stoneKg; break;
                 case "mail": kg = mailKg; break;
-                case "sword": kg = swordKg; break;
-                case "axe": kg = axeKg; break;
+                case "sword": kg = YardTuning.Current.weapons.swordWeightKg; break;
+                case "axe":
+                case "crudeAxe": kg = YardTuning.Current.weapons.axeWeightKg; break;
+                case "dagger": kg = YardTuning.Current.weapons.daggerWeightKg; break;
+                case "mace": kg = YardTuning.Current.weapons.maceWeightKg; break;
+                case "spear": kg = YardTuning.Current.weapons.spearWeightKg; break;
                 case "pick": kg = pickKg; break;
                 case "camp": kg = campKg; break;
                 case "skin": kg = skinKg; break;
@@ -753,6 +879,7 @@ public class YardTuning : ScriptableObject
     public DebugGroup debug = new DebugGroup();
     public CookingGroup cooking = new CookingGroup();
     public DurabilityGroup durability = new DurabilityGroup();
+    public WeaponsGroup weapons = new WeaponsGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

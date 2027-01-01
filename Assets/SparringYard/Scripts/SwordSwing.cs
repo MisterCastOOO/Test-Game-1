@@ -8,7 +8,7 @@ public class SwordSwing : MonoBehaviour
 
     // The punch lasts 0.48s. Damage lands when the fist is extended, not on the click.
     // Read from the tuning table (combat.hitContactSeconds).
-    static float ContactTime { get { return YardTuning.Current.combat.hitContactSeconds; } }
+    // Hit time now comes from the weapon snapshotted at the start of the swing (YardWeaponStats.hitContactSeconds).
 
     TopDownWalker walker;
     YardPack cachedPack;
@@ -52,33 +52,36 @@ public class SwordSwing : MonoBehaviour
             return;
         }
 
+        // The weapon was snapshotted when the swing started, so switching hotbar
+        // slots mid-swing cannot mix stats.
+        YardWeaponStats stats = walker.SwingStats;
         if (swingStart < 0f) swingStart = Time.time;
-        if (hitThis || Time.time - swingStart < ContactTime / walker.AttackSpeed) return;
+        if (hitThis || Time.time - swingStart < stats.hitContactSeconds / walker.AttackSpeed) return;
 
         hitThis = true;
         Vector2 aim = walker.AimDirection();
-        Vector2 origin = (Vector2)transform.position + aim * (tile * 0.9f);
-        Collider2D[] hits = Physics2D.OverlapCircleAll(origin, tile * 0.7f);
-        float combat = YardSkills.Multiplier(YardSkill.Combat);
-        int hitDamage = combat == 1f ? damage : Mathf.RoundToInt(damage * combat);
-        bool combatHit = false;
-        foreach (var hit in hits)
+        int hitDamage;
+        if (stats.IsWeaponSkill)
         {
-            var dummy = hit.GetComponent<PracticeDummy>();
-            if (dummy != null)
-            {
-                dummy.Hit(hitDamage);
-                combatHit = true;
-            }
-            var bone = hit.GetComponent<SkeletonEnemy>();
-            if (bone != null)
-            {
-                if (bone.Alive) combatHit = true;
-                bone.Hit(hitDamage);
-            }
+            hitDamage = YardWeaponSkills.DamageWithSkill(stats);
         }
-        // One award per swing that lands, even if several colliders are touched.
-        if (combatHit) YardSkills.Gain(YardSkill.Combat);
+        else
+        {
+            float combat = YardSkills.Multiplier(YardSkill.Combat);
+            hitDamage = combat == 1f ? stats.damage : Mathf.RoundToInt(stats.damage * combat);
+        }
+        bool anyCombatHit;
+        bool livingHit = Strike(aim, stats, hitDamage, out anyCombatHit);
+        if (stats.IsWeaponSkill)
+        {
+            // Weapon XP only for a hit on a living enemy or animal, once per swing.
+            if (livingHit) YardWeaponSkills.AwardHit(stats.type);
+        }
+        else if (anyCombatHit)
+        {
+            // Punches (and non-weapon-skill hits) keep the general Combat skill.
+            YardSkills.Gain(YardSkill.Combat);
+        }
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         YardPack pack = cachedPack;
         string used = pack != null ? pack.SelectedItemId() : null;
@@ -102,6 +105,73 @@ public class SwordSwing : MonoBehaviour
         YardTree best = FindTree(aim);
         return best != null && best.Chop();
     }
+
+    // Returns true if a living enemy or animal was hit.
+    bool Strike(Vector2 aim, YardWeaponStats stats, int hitDamage, out bool anyCombatHit)
+    {
+        bool living = false;
+        anyCombatHit = false;
+        Vector2 from = (Vector2)transform.position;
+        Collider2D[] hits;
+        if (stats.thrust)
+            hits = Physics2D.OverlapCircleAll(from, tile * (stats.spearReachTiles + 1f));
+        else
+            hits = Physics2D.OverlapCircleAll(from + aim * (tile * stats.hitAheadTiles), tile * stats.hitRadiusTiles);
+        var seenDummy = new System.Collections.Generic.List<PracticeDummy>();
+        var seenBone = new System.Collections.Generic.List<SkeletonEnemy>();
+        foreach (var hit in hits)
+        {
+            if (hit == null) continue;
+            if (stats.thrust && !InThrust(hit, from, aim, stats)) continue;
+            var dummy = hit.GetComponent<PracticeDummy>();
+            if (dummy != null && !seenDummy.Contains(dummy))
+            {
+                seenDummy.Add(dummy);
+                dummy.Hit(hitDamage);
+                anyCombatHit = true;
+            }
+            var bone = hit.GetComponent<SkeletonEnemy>();
+            if (bone != null && !seenBone.Contains(bone))
+            {
+                seenBone.Add(bone);
+                if (bone.Alive) { living = true; anyCombatHit = true; }
+                bone.Hit(hitDamage);
+            }
+        }
+        return living;
+    }
+
+    // Narrow thrust: from the player out to spearReachTiles ahead, spearHalfWidthTiles to each side.
+    // The target counts if its body circle comes within the thrust's half-width of that line.
+    bool InThrust(Collider2D col, Vector2 from, Vector2 aim, YardWeaponStats stats)
+    {
+        float reach = tile * stats.spearReachTiles;
+        float half = tile * stats.spearHalfWidthTiles;
+        Vector2 side = new Vector2(-aim.y, aim.x);
+        // Use the target's actual collider position, as the other weapons do.
+        // A point derived from the sprite lies below the collider and makes side thrusts miss.
+        Vector2 c = col.transform.position;
+        float body = tile * 0.35f;
+        CircleCollider2D circle = col as CircleCollider2D;
+        if (circle != null) body = circle.radius * Mathf.Abs(col.transform.lossyScale.x);
+        float along = Vector2.Dot(c - from, aim);
+        float off = Mathf.Abs(Vector2.Dot(c - from, side));
+        if (along < -body || along > reach + body) return false;
+        // Past the tip or behind the player, measure to that end of the thrust.
+        float over = along < 0f ? -along : along > reach ? along - reach : 0f;
+        float gapSide = Mathf.Max(0f, off - half);
+        return over * over + gapSide * gapSide <= body * body;
+    }
+
+    // True when the selected axe is aimed at a tree it can chop, using the same
+    // search as ChopTree. Such a swing keeps the baseline gathering timing.
+    public bool AxeTreeAhead()
+    {
+        if (walker == null) return false;
+        if (tile <= 0f) tile = YardFit.TileWorld();
+        return FindTree(walker.AimDirection()) != null;
+    }
+
 
     YardTree FindTree(Vector2 aim)
     {

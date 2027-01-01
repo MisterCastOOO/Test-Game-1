@@ -502,6 +502,9 @@ public partial class YardPack : MonoBehaviour
         defs["crudePick"] = new Def { name = "Crude pickaxe", kind = "weapon", color = new Color(0.55f, 0.45f, 0.30f), mark = "P" };
         defs["stick"] = new Def { name = "Stick", kind = "material", color = new Color(0.62f, 0.46f, 0.26f), mark = "/", stack = true };
         defs["skin"] = new Def { name = "Water skin", kind = "water", drink = YardTuning.Current.consumables.waterSkinThirst, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = false, usable = true };
+        defs["dagger"] = new Def { name = "Dagger", kind = "weapon", color = new Color(0.70f, 0.72f, 0.76f), mark = "D" };
+        defs["mace"] = new Def { name = "Mace", kind = "weapon", color = new Color(0.50f, 0.50f, 0.54f), mark = "m" };
+        defs["spear"] = new Def { name = "Spear", kind = "weapon", color = new Color(0.60f, 0.45f, 0.25f), mark = "/" };
         defs["bread"] = new Def { name = "Bread", kind = "food", food = YardTuning.Current.consumables.breadHunger, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
         defs["log"] = new Def { name = "Log", kind = "material", color = new Color(0.45f, 0.28f, 0.14f), mark = "L", stack = true };
@@ -518,6 +521,10 @@ public partial class YardPack : MonoBehaviour
         defs["crudeAxe"].sprite = Resources.Load<Sprite>("Items/CrudeAxe");
         defs["crudePick"].sprite = Resources.Load<Sprite>("Items/CrudePickaxe");
         defs["stick"].sprite = Resources.Load<Sprite>("Items/Stick");
+        defs["sword"].sprite = Resources.Load<Sprite>("Items/Sword");
+        defs["dagger"].sprite = Resources.Load<Sprite>("Items/Dagger");
+        defs["mace"].sprite = Resources.Load<Sprite>("Items/Mace");
+        defs["spear"].sprite = Resources.Load<Sprite>("Items/Spear");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
         defs["skin"].emptySprite = Resources.Load<Sprite>("Items/WaterSkinEmpty");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
@@ -867,6 +874,42 @@ public partial class YardPack : MonoBehaviour
         ShowName(def.name + ": " + FormatKg(UnitWeight(id)) + (def.stack ? " kg each" : " kg"), slot);
     }
 
+    // Hover text. A weapon with its own skill also shows that skill's level and XP.
+    string WeaponTip(string id)
+    {
+        string label = ItemName(id);
+        YardWeaponType type = YardWeapons.TypeOf(id);
+        YardWeaponStats stats = YardWeapons.StatsFor(id, false);
+        if (!stats.IsWeaponSkill) return label;
+        string skill = YardWeaponSkills.Name(type);
+        int lvl = YardWeaponSkills.GetLevel(type);
+        string xp = lvl >= YardWeaponSkills.MaxLevel ? "Max level" : YardWeaponSkills.GetXp(type) + "/" + YardWeaponSkills.XpToNext(type) + " XP";
+        return label + "\n" + skill + " skill: level " + lvl + " (" + xp + ")";
+    }
+
+    public void ShowItemFull(string id, int durability, RectTransform slot)
+    {
+        Def def;
+        if (string.IsNullOrEmpty(id) || !defs.TryGetValue(id, out def))
+        {
+            HideName();
+            return;
+        }
+        string text = def.name + ": " + FormatKg(UnitWeight(id)) + (def.stack ? " kg each" : " kg");
+        if (YardDurability.IsTool(id))
+            text += "\nDurability: " + YardDurability.Remaining(id, durability) + " / " + YardDurability.Max(id);
+        YardWeaponType type = YardWeapons.TypeOf(id);
+        YardWeaponStats stats = YardWeapons.StatsFor(id, false);
+        if (stats.IsWeaponSkill)
+        {
+            string skill = YardWeaponSkills.Name(type);
+            int lvl = YardWeaponSkills.GetLevel(type);
+            string xp = lvl >= YardWeaponSkills.MaxLevel ? "Max level" : YardWeaponSkills.GetXp(type) + "/" + YardWeaponSkills.XpToNext(type) + " XP";
+            text += "\n" + skill + " skill: level " + lvl + " (" + xp + ")";
+        }
+        ShowName(text, slot);
+    }
+
     public void HideName()
     {
         if (tip != null) tip.gameObject.SetActive(false);
@@ -888,7 +931,7 @@ public partial class YardPack : MonoBehaviour
         }
         Stack held = Get(area, index);
         if (held == null) ShowName(null, slot);
-        else ShowItemDurable(held.id, held.durability, slot);
+        else ShowItemFull(held.id, held.durability, slot);
     }
 
     void CancelDrag()

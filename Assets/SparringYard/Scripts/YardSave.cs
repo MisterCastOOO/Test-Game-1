@@ -184,6 +184,9 @@ public static class YardSave
         public bool hasWorldSeed;
         // 0 = original forest-only generator, used by saves from before seeded biomes.
         public int generatorVersion;
+        public bool hasWeaponSkills;
+        public int[] weaponSkillLevels;
+        public int[] weaponSkillXps;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -323,6 +326,8 @@ public static class YardSave
         {
             slot.hasChest = true;
             slot.chest = chest.CaptureLoot();
+        YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
+        slot.hasWeaponSkills = true;
         }
 
         if (YardChunks.Current != null)
@@ -370,6 +375,8 @@ public static class YardSave
         {
             YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
             if (chest != null) chest.RestoreLoot(slot.chest);
+        if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
+        else YardWeaponSkills.MigrateFromCombatOnce();
         }
 
         if (YardChunks.Current != null)

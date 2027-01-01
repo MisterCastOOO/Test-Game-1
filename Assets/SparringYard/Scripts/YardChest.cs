@@ -146,6 +146,21 @@ public class YardChest : MonoBehaviour, IYardStore
         lootCount[5] = 3;
         lootId[6] = "berries";
         lootCount[6] = 3;
+        // Test supply for the weapon types card: one of each weapon, plus materials to craft a dagger and a spear.
+        lootId[7] = "sword";
+        lootCount[7] = 1;
+        lootId[8] = "dagger";
+        lootCount[8] = 1;
+        lootId[9] = "mace";
+        lootCount[9] = 1;
+        lootId[10] = "spear";
+        lootCount[10] = 1;
+        lootId[11] = "twig";
+        lootCount[11] = 6;
+        lootId[12] = "flint";
+        lootCount[12] = 2;
+        lootId[13] = "thatch";
+        lootCount[13] = 4;
         BuildUi();
     }
 

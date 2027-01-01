@@ -209,6 +209,35 @@ public class TopDownWalker : MonoBehaviour
         if (swing != null) swing.Cancel();
     }
 
+    // Weapon chosen when the current swing started. Switching hotbar slots mid-swing keeps these stats.
+    YardWeaponStats swingStats;
+    bool swingSet;
+    public YardWeaponStats SwingStats
+    {
+        get
+        {
+            if (!swingSet)
+            {
+                swingStats = YardWeapons.StatsFor(YardWeapons.SelectedId(), false);
+                swingSet = true;
+            }
+            return swingStats;
+        }
+    }
+
+    void BeginSwing()
+    {
+        string id = YardWeapons.SelectedId();
+        bool gathering = false;
+        if (YardWeapons.IsAxe(id))
+        {
+            SwordSwing swing = GetComponent<SwordSwing>();
+            gathering = swing != null && swing.AxeTreeAhead();
+        }
+        swingStats = YardWeapons.StatsFor(id, gathering);
+        swingSet = true;
+    }
+
     void Awake()
     {
         visual = transform.Find("Visual");
@@ -400,6 +429,7 @@ public class TopDownWalker : MonoBehaviour
             bool gathering = swing != null && swing.IsGatheringSwing();
             if (Stamina.TrySwing(gathering))
             {
+                BeginSwing();
                 attackT = 0.001f;
                 attackSpeed = YardSkills.ToolSpeed();
                 staminaExerted = true;
@@ -449,7 +479,7 @@ public class TopDownWalker : MonoBehaviour
         }
 
         if (attackT > 0f) attackT += Time.deltaTime * attackSpeed;
-        if (attackT >= YardTuning.Current.combat.attackSeconds) attackT = 0f;
+        if (attackT >= SwingStats.attackSeconds) attackT = 0f;
 
         Stamina.Tick(Time.deltaTime, staminaExerted);
 
@@ -478,7 +508,8 @@ public class TopDownWalker : MonoBehaviour
         if (set.Length == 0) return;
         if (anim == "attack")
         {
-            int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / YardTuning.Current.combat.attackSeconds * set.Length), 0, set.Length - 1);
+            // All attack frames are spread evenly across this weapon's attack length.
+            int frame = Mathf.Clamp(Mathf.FloorToInt(attackT / SwingStats.attackSeconds * set.Length), 0, set.Length - 1);
             body.sprite = set[frame];
             return;
         }
