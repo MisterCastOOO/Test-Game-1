@@ -229,15 +229,21 @@ public class YardCamp : MonoBehaviour
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         Burn();
-        if (moving == this) DriveMove();
+        if (moving == this && !YardSkills.BlocksInput) DriveMove();
         if (prompt != null) prompt.gameObject.SetActive(!menu && moving != this && Near() && this == Nearest());
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
+        if (!YardSkills.BlocksInput && Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
             OpenMenu();
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
         if (!Input.GetKeyDown(KeyCode.E)) return;
+        if (YardSkills.BlocksInput)
+        {
+            claimed = true;
+            claimFrame = Time.frameCount;
+            return;
+        }
         YardChest chest = Object.FindObjectOfType<YardChest>();
         if (chest != null && chest.IsOpen) return;
         YardCamp open = Opened();

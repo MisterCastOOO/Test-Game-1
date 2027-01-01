@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class YardHud : MonoBehaviour
+public partial class YardHud : MonoBehaviour
 {
     Image fill;
     Texture2D fillTex;
@@ -43,6 +43,7 @@ public class YardHud : MonoBehaviour
 
     void Start()
     {
+        BuildSkills();
         Sprite[] bars = Resources.LoadAll<Sprite>("UI");
         if (bars == null || bars.Length == 0) return;
         Sprite bar = bars[0];
@@ -194,6 +195,7 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
+        UpdateSkills();
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         if (staminaTex != null && player != null && player.Stamina != null)
@@ -264,5 +266,165 @@ public class YardHud : MonoBehaviour
                 tex.SetPixel(x, texY, x <= right ? ink : grey);
         }
         tex.Apply();
+    }
+}
+
+// Skills panel and level-up message. Drawn with plain shapes until final UI art exists.
+public partial class YardHud
+{
+    GameObject skillsRoot;
+    GameObject levelRoot;
+    Text levelText;
+    Font skillsFont;
+    readonly Text[] skillLevels = new Text[4];
+    readonly Text[] skillXp = new Text[4];
+    readonly RectTransform[] skillFills = new RectTransform[4];
+    float levelTime;
+    const float SkillBarWidth = 604f;
+
+    void BuildSkills()
+    {
+        skillsFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (skillsFont == null) skillsFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        var canvasGo = new GameObject("SkillsCanvas");
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 300;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+
+        var backdrop = new GameObject("SkillsBackdrop");
+        backdrop.transform.SetParent(canvasGo.transform, false);
+        var shade = backdrop.AddComponent<Image>();
+        shade.color = new Color(0f, 0f, 0f, 0.35f);
+        shade.raycastTarget = true;
+        var full = shade.rectTransform;
+        full.anchorMin = Vector2.zero;
+        full.anchorMax = Vector2.one;
+        full.offsetMin = Vector2.zero;
+        full.offsetMax = Vector2.zero;
+        skillsRoot = backdrop;
+
+        GameObject panel = SkillBox(backdrop.transform, "SkillsPanel", new Vector2(0f, 0f), new Vector2(660f, 480f),
+            new Color(0.10f, 0.11f, 0.09f, 0.96f));
+        var prt = panel.GetComponent<RectTransform>();
+        prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0.5f);
+        prt.pivot = new Vector2(0.5f, 0.5f);
+        prt.anchoredPosition = Vector2.zero;
+        var rim = panel.AddComponent<Outline>();
+        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        rim.effectDistance = new Vector2(3f, -3f);
+
+        Text title = SkillText(panel.transform, "SKILLS", 30, new Vector2(28f, -18f), new Vector2(300f, 42f), TextAnchor.MiddleLeft);
+        title.fontStyle = FontStyle.Bold;
+        Text close = SkillText(panel.transform, "K: close", 18, new Vector2(430f, -18f), new Vector2(202f, 42f), TextAnchor.MiddleRight);
+        close.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+
+        for (int i = 0; i < YardSkills.All.Length; i++)
+        {
+            float y = -82f - i * 96f;
+            SkillText(panel.transform, YardSkills.Name(YardSkills.All[i]), 24,
+                new Vector2(28f, y), new Vector2(230f, 32f), TextAnchor.MiddleLeft);
+            skillLevels[i] = SkillText(panel.transform, "", 22,
+                new Vector2(260f, y), new Vector2(150f, 32f), TextAnchor.MiddleLeft);
+            skillXp[i] = SkillText(panel.transform, "", 20,
+                new Vector2(412f, y), new Vector2(220f, 32f), TextAnchor.MiddleRight);
+            GameObject track = SkillBox(panel.transform, "XpTrack", new Vector2(28f, y - 40f),
+                new Vector2(SkillBarWidth, 24f), new Color(58f / 255f, 58f / 255f, 58f / 255f, 1f));
+            GameObject fill = SkillBox(track.transform, "XpFill", Vector2.zero,
+                new Vector2(0f, 24f), new Color(0.55f, 0.68f, 0.32f, 1f));
+            skillFills[i] = fill.GetComponent<RectTransform>();
+        }
+        skillsRoot.SetActive(false);
+
+        levelRoot = SkillBox(canvasGo.transform, "LevelUp", new Vector2(0f, -36f), new Vector2(560f, 60f),
+            new Color(0.10f, 0.11f, 0.09f, 0.94f));
+        var lrt = levelRoot.GetComponent<RectTransform>();
+        lrt.anchorMin = lrt.anchorMax = new Vector2(0.5f, 1f);
+        lrt.pivot = new Vector2(0.5f, 1f);
+        lrt.anchoredPosition = new Vector2(0f, -36f);
+        var lrim = levelRoot.AddComponent<Outline>();
+        lrim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+        lrim.effectDistance = new Vector2(3f, -3f);
+        levelText = SkillText(levelRoot.transform, "", 28, Vector2.zero, new Vector2(560f, 60f), TextAnchor.MiddleCenter);
+        levelText.fontStyle = FontStyle.Bold;
+        levelRoot.SetActive(false);
+    }
+
+    void UpdateSkills()
+    {
+        if (skillsRoot == null) return;
+        bool show = YardSkills.IsOpen;
+        if (skillsRoot.activeSelf != show) skillsRoot.SetActive(show);
+        if (show)
+        {
+            for (int i = 0; i < YardSkills.All.Length; i++)
+            {
+                YardSkill skill = YardSkills.All[i];
+                int level = YardSkills.GetLevel(skill);
+                int xp = YardSkills.GetXp(skill);
+                int need = YardSkills.XpToNext(skill);
+                bool max = level >= YardSkills.MaxLevel;
+                skillLevels[i].text = "Level " + level;
+                skillXp[i].text = max ? "Max level" : xp + " / " + need + " XP";
+                float frac = max ? 1f : Mathf.Clamp01((float)xp / need);
+                skillFills[i].sizeDelta = new Vector2(SkillBarWidth * frac, 24f);
+            }
+        }
+
+        if (levelTime > 0f)
+        {
+            levelTime -= Time.unscaledDeltaTime;
+            if (levelTime > 0f) return;
+            levelRoot.SetActive(false);
+        }
+        string message;
+        if (YardSkills.TakeMessage(out message))
+        {
+            levelText.text = message;
+            levelTime = Mathf.Max(0.1f, YardTuning.Current.skills.levelUpMessageSeconds);
+            levelRoot.SetActive(true);
+        }
+    }
+
+    static GameObject SkillBox(Transform parent, string name, Vector2 pos, Vector2 size, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var image = go.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        var rt = image.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return go;
+    }
+
+    Text SkillText(Transform parent, string value, int size, Vector2 pos, Vector2 sizeDelta, TextAnchor align)
+    {
+        var go = new GameObject("Label");
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.font = skillsFont;
+        text.text = value;
+        text.fontSize = size;
+        text.alignment = align;
+        text.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        text.raycastTarget = false;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        var rt = text.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = sizeDelta;
+        return text;
     }
 }

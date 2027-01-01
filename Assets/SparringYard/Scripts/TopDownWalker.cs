@@ -174,6 +174,8 @@ public class TopDownWalker : MonoBehaviour
     SpriteRenderer body;
     float walkT;
     float attackT;
+    float attackSpeed = 1f;
+    public float AttackSpeed { get { return attackSpeed; } }
     Vector2 aim = Vector2.down;
     float tile;
     float stopGap;
@@ -265,6 +267,7 @@ public class TopDownWalker : MonoBehaviour
 
     bool MenusOpen()
     {
+        if (YardSkills.BlocksInput) return true;
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
         if (cachedChest != null && cachedChest.IsOpen) return true;
         return YardCamp.Opened() != null;
@@ -361,7 +364,7 @@ public class TopDownWalker : MonoBehaviour
         float wheel = Input.mouseScrollDelta.y;
         if (!overUi && Mathf.Abs(wheel) > 0.01f)
             zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
-        bool attackPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J);
+        bool attackPressed = !YardSkills.BlocksInput && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J));
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick)
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
@@ -388,6 +391,7 @@ public class TopDownWalker : MonoBehaviour
             if (Stamina.TrySwing(gathering))
             {
                 attackT = 0.001f;
+                attackSpeed = YardSkills.ToolSpeed();
                 staminaExerted = true;
             }
         }
@@ -434,7 +438,7 @@ public class TopDownWalker : MonoBehaviour
             staminaExerted = true;
         }
 
-        if (attackT > 0f) attackT += Time.deltaTime;
+        if (attackT > 0f) attackT += Time.deltaTime * attackSpeed;
         if (attackT >= YardTuning.Current.combat.attackSeconds) attackT = 0f;
 
         Stamina.Tick(Time.deltaTime, staminaExerted);

@@ -313,6 +313,34 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class SkillsGroup
+    {
+        // Level every skill starts at in a new game.
+        [Tooltip("Level every skill starts at in a new game.")]
+        public int startingLevel = 0;
+
+        // Highest level a skill can reach. At this level the bar stays full.
+        [Tooltip("Highest level a skill can reach. At this level the bar stays full.")]
+        public int maxLevel = 10;
+
+        // XP awarded for each successful chop, mining hit, combat swing that lands, or completed cooked item.
+        [Tooltip("XP awarded for each successful chop, mining hit, combat swing that lands, or completed cooked item.")]
+        public int xpPerAction = 10;
+
+        // XP needed to go from level 0 to level 1. Each later level needs this number multiplied by (current level + 1). Lower this to level up faster.
+        [Tooltip("XP needed to go from level 0 to level 1. Each later level needs this number multiplied by (current level + 1). Lower this to level up faster.")]
+        public int xpForFirstLevel = 100;
+
+        // Percent each level improves a skill: faster axe and pickaxe swings, more combat damage, and faster cooking. 5 means 5% per level.
+        [Tooltip("Percent each level improves a skill: faster axe and pickaxe swings, more combat damage, and faster cooking. 5 means 5% per level.")]
+        public float bonusPercentPerLevel = 5f;
+
+        // Real seconds a level-up message stays on screen.
+        [Tooltip("Real seconds a level-up message stays on screen.")]
+        public float levelUpMessageSeconds = 3f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -510,6 +538,7 @@ public class YardTuning : ScriptableObject
     public WorldGroup world = new WorldGroup();
     public BiomeGroup biomes = new BiomeGroup();
     public SleepGroup sleep = new SleepGroup();
+    public SkillsGroup skills = new SkillsGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 
