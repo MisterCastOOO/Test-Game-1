@@ -487,8 +487,8 @@ public class YardTuning : ScriptableObject
         [Tooltip("TESTING ONLY. Spawns one skeleton near the player when the yard starts, which walks over and attacks. Turn off before moving to main-test. Normal skeleton spawning stays disabled.")]
         public bool debugSpawnTestSkeleton = false;
 
-        // DEBUG ONLY. Lets F8 jump to the world edge and F9 jump back to spawn, for testing the world border.
-        [Tooltip("DEBUG ONLY. F8 jumps to the east, north, west or south edge of the world in turn; F9 jumps back to spawn. Turn off before release.")]
+        // DEBUG ONLY. Lets F6 jump to the world edge and F9 jump back to spawn, for testing the world border.
+        [Tooltip("DEBUG ONLY. F6 jumps to the east, north, west or south edge of the world in turn; F9 jumps back to spawn. Turn off before release.")]
         public bool debugWorldEdgeTeleport = true;
 
         // DEBUG ONLY. F10 reveals a test location on the world map, to test RevealLocation icons on top of the fog.

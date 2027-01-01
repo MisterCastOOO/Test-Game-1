@@ -462,6 +462,7 @@ public class TopDownWalker : MonoBehaviour
         KeepOffSolids();
         StayInside();
         KeepOffWater(beforeMove);
+        KeepOffOceanOutside();
 
         if (Defense.Blocking)
         {
@@ -668,6 +669,19 @@ public class TopDownWalker : MonoBehaviour
         for (int i = 1; i <= steps; i++)
             if (chunks.IsDeepWater(Vector2.Lerp(a, b, (float)i / steps) + offset)) return false;
         return true;
+    }
+
+    // If a position is already in deep ocean water, the normal water check allows movement.
+    // Never let that carry the player farther out through the world border.
+    void KeepOffOceanOutside()
+    {
+        if (!YardWorldBounds.IsDeepOceanBorder(Feet())) return;
+        float t = YardWorldBounds.TileWorld;
+        Vector2 feet = Feet();
+        float min = (YardWorldBounds.LandMinTile - 1.5f) * t;
+        float max = (YardWorldBounds.LandMaxTile + 1.5f) * t;
+        var safe = new Vector2(Mathf.Clamp(feet.x, min, max), Mathf.Clamp(feet.y, min, max));
+        transform.position += (Vector3)(safe - feet);
     }
 
     void StayInside()

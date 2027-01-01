@@ -139,7 +139,7 @@ public class YardTwig : MonoBehaviour
     {
         tile = tileSize;
         body = sr;
-        ground = origin;
+        ground = YardWorldBounds.KeepAtShore(origin);
         vel = dir.normalized * Random.Range(1.7f, 2.7f) * tile;
         spin = Random.Range(-320f, 320f);
         transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
@@ -179,6 +179,16 @@ public class YardTwig : MonoBehaviour
             vel = Vector2.Lerp(vel, Vector2.zero, Time.deltaTime * 7f);
             spin = Mathf.Lerp(spin, 0f, Time.deltaTime * 10f);
             transform.Rotate(0f, 0f, spin * Time.deltaTime);
+        }
+
+        if (!flying)
+        {
+            Vector2 shore = YardWorldBounds.KeepAtShore(ground);
+            if (shore.x != ground.x || shore.y != ground.y)
+            {
+                ground = shore;
+                vel = Vector2.zero;
+            }
         }
 
         if (cachedPlayer == null) cachedPlayer = Object.FindObjectOfType<TopDownWalker>();
