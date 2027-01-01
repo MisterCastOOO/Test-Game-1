@@ -134,6 +134,11 @@ public static class YardWorldGen
 
     public static Sample At(int seed, float x, float y)
     {
+        return YardWorldBounds.ApplyOcean(LandAt(seed, x, y), x, y);
+    }
+
+    static Sample LandAt(int seed, float x, float y)
+    {
         YardTuning.BiomeGroup t = Tuning;
         float scale = Mathf.Max(8f, t.biomeSizeTiles);
         float nx = x / scale;

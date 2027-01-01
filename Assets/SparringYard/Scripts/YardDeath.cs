@@ -211,6 +211,17 @@ public class YardDeath : MonoBehaviour
             float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
             spot = lastLit.transform.position + new Vector3(0f, tile * 0.1f, 0f);
         }
+        // Respawning south of a campfire near the southern coast can otherwise land in the ocean.
+        if (YardWorldBounds.Enabled)
+        {
+            float t = YardWorldBounds.TileWorld;
+            var feet = new Vector2(spot.x, spot.y - t);
+            if (YardWorldBounds.IsDeepOceanBorder(feet))
+            {
+                Vector2 dry = YardWorldBounds.FindDryLandInside(YardChunks.Current.WorldSeed, feet);
+                spot = new Vector3(dry.x, dry.y + t, spot.z);
+            }
+        }
         spot.z = player.transform.position.z;
         player.transform.position = spot;
         player.Revive(tune.respawnHealth, tune.respawnThirst, tune.respawnHunger);
