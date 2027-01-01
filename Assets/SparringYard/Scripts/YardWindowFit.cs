@@ -33,25 +33,63 @@ public static class YardWindowFit
             if (s != null && s.gameObject.activeSelf) { side = s; break; }
         }
 
+        float hotSize = Mathf.Max(24, g.hotbarSlotSize);
+        float hotGap = Mathf.Max(2, g.hotbarGap);
+        float hotWidth = pack.HotbarSlotCount * hotSize + (pack.HotbarSlotCount - 1) * hotGap;
+        float edge = Mathf.Max(0f, q.windowScreenMargin);
+        bool hotbarRight = false;
+
         if (pack.IsOpen || side != null)
         {
-            float margin = Mathf.Max(0f, q.windowScreenMargin);
+            float margin = edge;
             float above = Mathf.Max(q.windowAboveHeight, g.headerHeight);
-            float width = p.sizeDelta.x + (side != null ? q.windowGap + side.sizeDelta.x : 0f);
+            float width = Mathf.Max(1f, p.sizeDelta.x + (side != null ? q.windowGap + side.sizeDelta.x : 0f));
             float body = Mathf.Max(p.sizeDelta.y, side != null ? side.sizeDelta.y : 0f);
-            bool originalFits = left + width + margin <= sw && top + body + margin <= sh;
-            if (!originalFits)
+            for (int pass = 0; pass < 2; pass++)
             {
-                width = Mathf.Max(1f, width);
-                scale = Mathf.Min(1f, Mathf.Min(Mathf.Max(1f, sw - 2f * margin) / width,
-                    Mathf.Max(1f, sh - 2f * margin) / Mathf.Max(1f, above + body)));
-                left = Mathf.Clamp(left, margin, Mathf.Max(margin, sw - margin - width * scale));
-                top = Mathf.Clamp(top, margin + above * scale,
-                    Mathf.Max(margin + above * scale, sh - margin - body * scale));
+                scale = 1f;
+                left = g.windowLeft;
+                top = g.windowTop;
+                bool originalFits = left + width + margin <= sw && top + body + margin <= sh;
+                if (pass == 1 && top < margin + above) originalFits = false;
+                if (!originalFits)
+                {
+                    scale = Mathf.Min(1f, Mathf.Min(Mathf.Max(1f, sw - 2f * margin) / width,
+                        Mathf.Max(1f, sh - 2f * margin) / Mathf.Max(1f, above + body)));
+                    left = Mathf.Clamp(left, margin, Mathf.Max(margin, sw - margin - width * scale));
+                    top = Mathf.Clamp(top, margin + above * scale,
+                        Mathf.Max(margin + above * scale, sh - margin - body * scale));
+                }
+                if (pass == 1 || !pack.IsOpen) break;
+                hotbarRight = left + width * scale + Mathf.Max(0f, q.windowGap) + hotWidth * scale + margin <= sw;
+                if (hotbarRight) break;
+                // A side container can take the room on the right; leave enough space above instead.
+                above = Mathf.Max(above, hotSize + 8f);
             }
         }
 
         Set(p, new Vector2(left, -top), scale);
+        if (pack.IsOpen)
+        {
+            float hx;
+            float hy;
+            if (hotbarRight)
+            {
+                float windowsWidth = p.sizeDelta.x + (side != null ? q.windowGap + side.sizeDelta.x : 0f);
+                hx = left + windowsWidth * scale + Mathf.Max(0f, q.windowGap);
+                // Align with the bottom of the inventory, below the status panel.
+                hy = top + (p.sizeDelta.y - hotSize) * scale;
+            }
+            else
+            {
+                hx = left;
+                hy = top - (hotSize + 8f) * scale;
+            }
+            hx = Mathf.Clamp(hx, edge, Mathf.Max(edge, sw - edge - hotWidth * scale));
+            hy = Mathf.Clamp(hy, edge, Mathf.Max(edge, sh - edge - hotSize * scale));
+            pack.PlaceHotbar(true, new Vector2(hx, hy));
+        }
+        else pack.PlaceHotbar(false, Vector2.zero);
         for (int i = 0; i < sides.Count; i++)
         {
             RectTransform s = sides[i];

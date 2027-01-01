@@ -50,20 +50,75 @@ public partial class YardCraft
         if (pack.RepairTool(choice)) shown = "";
     }
 
+    int craftCount;
+    int craftScroll;
+    float craftAreaHeight = 190f;
+    float craftAreaWidth;
+    Text craftScrollLabel;
+
     void WrapCraftRows(int n)
     {
-        int columns = Mathf.Max(1, YardTuning.Current.gridInventory.craftColumns);
-        if (n <= columns) return;
-        int visibleRows = (n + columns - 1) / columns;
-        int index = 0;
-        foreach (GameObject row in rows)
+        craftCount = n;
+        LayoutCraftRows(false);
+    }
+
+    void LayoutCraftRows(bool input)
+    {
+        YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+        int columns = Mathf.Max(1, g.craftColumns);
+        float width = craftAreaWidth > 0f ? Mathf.Min(CraftAreaWidth(), craftAreaWidth) : CraftAreaWidth();
+        float columnWidth = Mathf.Max(0f, (width - (columns - 1) * 8f) / columns);
+        float rowHeight = Mathf.Max(1f, g.craftRowHeight);
+        float pitch = rowHeight + 4f;
+        const float start = 40f;
+        rootRt.sizeDelta = new Vector2(width, craftAreaHeight);
+
+        int visible = Mathf.Max(0, Mathf.FloorToInt((craftAreaHeight - start + 4f) / pitch));
+        int total = (craftCount + columns - 1) / columns;
+        int maxScroll = Mathf.Max(0, total - visible);
+        if (input && maxScroll > 0)
         {
-            if (index >= n) break;
-            var rt = row.GetComponent<RectTransform>();
-            rt.anchoredPosition = new Vector2((index % columns) * CraftColumnPitch(), -32f - (index / columns) * (YardTuning.Current.gridInventory.craftRowHeight + 4f));
-            index++;
+            float wheel = Input.mouseScrollDelta.y;
+            Vector2 local;
+            if (Mathf.Abs(wheel) > 0.01f &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(rootRt, Input.mousePosition, null, out local))
+            {
+                Rect bounds = rootRt.rect;
+                if (local.x >= bounds.x && local.x <= bounds.x + bounds.width &&
+                    local.y >= bounds.y && local.y <= bounds.y + bounds.height)
+                    craftScroll += wheel < 0f ? 1 : -1;
+            }
         }
-        rootRt.sizeDelta = new Vector2(CraftAreaWidth(), 36f + visibleRows * (YardTuning.Current.gridInventory.craftRowHeight + 4f));
+        craftScroll = Mathf.Clamp(craftScroll, 0, maxScroll);
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            GameObject row = rows[i];
+            if (craftCount == 0)
+            {
+                var empty = row.GetComponent<RectTransform>();
+                empty.sizeDelta = new Vector2(Mathf.Max(0f, Mathf.Min(360f, width - 16f)), 28f);
+                continue;
+            }
+            int line = i / columns - craftScroll;
+            bool visibleRow = line >= 0 && line < visible;
+            if (row.activeSelf != visibleRow) row.SetActive(visibleRow);
+            if (!visibleRow) continue;
+            var rt = row.GetComponent<RectTransform>();
+            rt.anchoredPosition = new Vector2((i % columns) * (columnWidth + 8f), -start - line * pitch);
+            rt.sizeDelta = new Vector2(columnWidth, rowHeight);
+        }
+
+        if (craftScrollLabel != null)
+        {
+            bool scrolling = maxScroll > 0;
+            if (craftScrollLabel.gameObject.activeSelf != scrolling) craftScrollLabel.gameObject.SetActive(scrolling);
+            if (scrolling)
+            {
+                string text = "Scroll: rows " + (craftScroll + 1) + "-" + Mathf.Min(total, craftScroll + visible) + " of " + total;
+                if (craftScrollLabel.text != text) craftScrollLabel.text = text;
+            }
+        }
     }
 }
 

@@ -195,7 +195,8 @@ public partial class YardCraft : MonoBehaviour
         rootRt.sizeDelta = new Vector2(520f, 150f);
         var bg = root.AddComponent<Image>();
         bg.color = new Color(0f, 0f, 0f, 0f);
-        bg.raycastTarget = false;
+        bg.raycastTarget = true;
+        root.AddComponent<RectMask2D>();
         Text title = Label(root.transform, "Crafting", 20, new Vector2(16f, -8f), new Vector2(200f, 28f), TextAnchor.MiddleLeft);
         title.rectTransform.anchorMin = new Vector2(0f, 1f);
         title.rectTransform.anchorMax = new Vector2(0f, 1f);
@@ -214,6 +215,9 @@ public partial class YardCraft : MonoBehaviour
         var toggleClick = toggle.AddComponent<YardKnownRecipesClick>();
         toggleClick.craft = this;
         Label(toggle.transform, "Known recipes", 16, Vector2.zero, new Vector2(150f, 28f), TextAnchor.MiddleCenter);
+
+        craftScrollLabel = Label(root.transform, "", 14, new Vector2(260f, -8f), new Vector2(Mathf.Max(0f, CraftAreaWidth() - 266f), 28f), TextAnchor.MiddleRight);
+        craftScrollLabel.gameObject.SetActive(false);
 
         knownPanel = new GameObject("KnownRecipes");
         knownPanel.transform.SetParent(canvasGo.transform, false);
@@ -312,10 +316,19 @@ public partial class YardCraft : MonoBehaviour
             float ey = contentT + 22f;
             Vector2 gridPx = YardGridWidget.GridPixelSize(gg.packCols, gg.packRows);
             float cy = ey + gridPx.y + 18f;
-            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(gg.windowBorder + gg.contentInset, -cy);
+            float scale = Mathf.Max(0.001f, under.localScale.x);
+            rootRt.anchoredPosition = under.anchoredPosition + new Vector2(contentT * scale, -cy * scale);
+            rootRt.localScale = under.localScale;
+            // Keep the crafting area inside the inventory frame and above the bottom hint.
+            float bottom = under.sizeDelta.y - gg.windowBorder;
+            float margin = Mathf.Max(0f, YardTuning.Current.qaFixes.windowScreenMargin);
+            float screenBottom = -rootRt.anchoredPosition.y;
+            craftAreaHeight = Mathf.Max(0f, Mathf.Min(bottom - cy, (Screen.height - margin - screenBottom) / scale));
+            craftAreaWidth = Mathf.Max(0f, under.sizeDelta.x - 2f * contentT);
         }
         string sig = Signature(pack);
         if (sig != shown) Rebuild(pack);
+        LayoutCraftRows(true);
     }
 
     string Signature(YardPack pack)
@@ -333,7 +346,11 @@ public partial class YardCraft : MonoBehaviour
     void Rebuild(YardPack pack)
     {
         shown = Signature(pack);
-        for (int i = 0; i < rows.Count; i++) Destroy(rows[i]);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            rows[i].SetActive(false);
+            Destroy(rows[i]);
+        }
         rows.Clear();
         int n = 0;
         for (int i = 0; i < recipes.Length; i++)
@@ -390,6 +407,7 @@ public partial class YardCraft : MonoBehaviour
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(slot * CraftColumnPitch(), -32f);
         rt.sizeDelta = new Vector2(CraftColumnWidth(), YardTuning.Current.gridInventory.craftRowHeight);
+        go.AddComponent<RectMask2D>();
         var hit = go.AddComponent<Image>();
         if (!YardInventoryArt.Apply(hit, "crafting/recipe_row_normal_9slice", true))
             hit.color = new Color(0.227f, 0.227f, 0.227f, 1f);
@@ -442,6 +460,7 @@ public partial class YardCraft : MonoBehaviour
         cost.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         if (r.needsWorkbench || r.needsLitCampfire)
         {
+            cost.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, CraftColumnWidth() - 180f), 24f);
             AddStationBadge(go.transform, pack, r.needsWorkbench ? "workbench" : "camp", r.needsWorkbench ? "W" : "F");
         }
         if (SkillLocked(r))

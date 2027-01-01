@@ -2242,6 +2242,37 @@ public partial class YardPack : MonoBehaviour
         return text;
     }
 
+    public int HotbarSlotCount { get { return HotCount; } }
+    bool hotbarMoved;
+
+    public void PlaceHotbar(bool moved, Vector2 screenTopLeft)
+    {
+        if (panelRt == null || (!moved && !hotbarMoved)) return;
+        YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+        float scale = Mathf.Max(0.001f, panelRt.localScale.x);
+        for (int i = 0; i < views.Count; i++)
+        {
+            SlotView v = views[i];
+            if (v == null || v.area != "hot" || v.frame == null) continue;
+            RectTransform rt = v.frame.rectTransform;
+            float size = rt.sizeDelta.x;
+            float gap = Mathf.Max(2, g.hotbarGap);
+            Vector2 pos;
+            if (moved)
+            {
+                float x = screenTopLeft.x + (v.index * (size + gap) + size * 0.5f) * scale;
+                float y = screenTopLeft.y + rt.sizeDelta.y * 0.5f * scale;
+                pos = new Vector2((x - panelRt.anchoredPosition.x) / scale,
+                    panelRt.sizeDelta.y - (y + panelRt.anchoredPosition.y) / scale);
+            }
+            else
+                pos = new Vector2(v.index * (size + gap) + size * 0.5f,
+                    panelRt.sizeDelta.y + 8f + rt.sizeDelta.y * 0.5f);
+            if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
+        }
+        hotbarMoved = moved;
+    }
+
     void LateUpdate()
     {
         YardWindowFit.Apply(this);
