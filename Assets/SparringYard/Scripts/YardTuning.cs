@@ -2102,6 +2102,25 @@ public class PickingGroup
 
     public GeneratedTownsGroup generatedTowns = new GeneratedTownsGroup();
 
+    [System.Serializable]
+    public class ContractsGroup
+    {
+        [Tooltip("How close the player must stand to a notice board to read it, in tiles.")]
+        public float interactRangeTiles = 1.8f;
+        [Tooltip("How far around a town the board looks for nearby areas, in chunks.")]
+        public float nearbyRadiusChunks = 6f;
+        public int maxActiveContracts = 3;
+        public int gatherCount = 4;
+        public int fetchCount = 2;
+        public int killAnimalCount = 2;
+        public int killEnemyCount = 2;
+        public int gatherRewardLogs = 2;
+        public int fetchRewardMeat = 2;
+        public int killRewardHides = 2;
+    }
+
+    public ContractsGroup contracts = new ContractsGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

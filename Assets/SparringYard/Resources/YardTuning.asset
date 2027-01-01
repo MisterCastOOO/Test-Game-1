@@ -779,3 +779,14 @@ MonoBehaviour:
     innkeeperColor: {r: 0.55, g: 0.36, b: 0.66, a: 1}
     farmerColor: {r: 0.36, g: 0.60, b: 0.30, a: 1}
     villagerColor: {r: 0.40, g: 0.50, b: 0.70, a: 1}
+  contracts:
+    interactRangeTiles: 1.8
+    nearbyRadiusChunks: 6
+    maxActiveContracts: 3
+    gatherCount: 4
+    fetchCount: 2
+    killAnimalCount: 2
+    killEnemyCount: 2
+    gatherRewardLogs: 2
+    fetchRewardMeat: 2
+    killRewardHides: 2

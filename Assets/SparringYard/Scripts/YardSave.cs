@@ -402,6 +402,8 @@ public static class YardSave
         public int[] skillXps;
 
         public List<NpcRoutineData> npcRoutines = new List<NpcRoutineData>();
+        public List<YardContracts.ContractData> contracts = new List<YardContracts.ContractData>();
+        public List<string> contractTowns = new List<string>();
         public bool hasCharacterStart;
         public Vector2 characterStart;
 
@@ -633,6 +635,7 @@ public static class YardSave
 
 
         YardRoutineTown.CaptureTown(slot);
+        YardContracts.Capture(slot);
         slot.placedWorkbenches = YardWorkbench.CapturePlaced();
         slot.placedChests = YardChest.CapturePlaced();
 
@@ -792,6 +795,7 @@ public static class YardSave
         YardWorldMap.RestoreSave(slot);
 
         YardRoutineTown.RestoreTown(slot, minutes);
+        YardContracts.Restore(slot);
         if (YardClean.Current != null)
         {
             if (slot.hasCleanliness) YardClean.Current.Restore(slot.cleanliness, slot.illnessMinutesLeft, slot.lastCleanCheckDay);

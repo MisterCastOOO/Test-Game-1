@@ -181,6 +181,7 @@ public class YardActor : MonoBehaviour
             if (body != null) body.color = new Color(0.35f, 0.30f, 0.28f, 1f);
             string k = kind == YardActorKind.Chaser ? "chaser" : kind == YardActorKind.Fleer ? "fleer" : "guard";
             YardLootBody.MakeBody(gameObject, k);
+            if (IsAreaEnemy) YardContracts.NotifyEnemyKill();
             dead = true;
         }
     }

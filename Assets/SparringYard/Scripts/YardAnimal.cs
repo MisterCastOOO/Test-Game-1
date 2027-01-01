@@ -126,6 +126,7 @@ public class YardAnimal : MonoBehaviour
         }
         body.enabled = false;
         Destroy(gameObject);
+        YardContracts.NotifyKill(IsDeer ? "deer" : "rabbit");
         return true;
     }
 

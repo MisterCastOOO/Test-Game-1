@@ -114,6 +114,25 @@ public class YardGeneratedTowns : MonoBehaviour
         return near.Count > 0;
     }
 
+    public void CopyActiveTowns(List<Town> list)
+    {
+        list.Clear();
+        foreach (Town town in active.Values) list.Add(town);
+    }
+
+    public bool TryGetNoticeBoard(Town town, out Vector2 position)
+    {
+        position = Vector2.zero;
+        if (town == null) return false;
+        foreach (Piece piece in town.pieces)
+        {
+            if (piece.kind != "notice_board") continue;
+            position = piece.centerTiles * Mathf.Max(0.0001f, YardFit.TileWorld());
+            return true;
+        }
+        return false;
+    }
+
     void Remove(Town town)
     {
         foreach (YardRoutine npc in town.npcs)
