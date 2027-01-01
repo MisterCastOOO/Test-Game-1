@@ -152,7 +152,7 @@ public partial class YardRoutine : MonoBehaviour
 
     public void TimeSkipped(float minutes)
     {
-        if (YardTime.Current == null || minutes <= 0f) return;
+        if (!YardTuning.ForestOnly.npcs || YardTime.Current == null || minutes <= 0f) return;
         float now = YardTime.Current.GameMinutes;
         if (now <= seenGameMinutes) return;
         float delta = seenGameMinutes < 0f ? now : now - seenGameMinutes;
@@ -190,6 +190,7 @@ public partial class YardRoutine : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.npcs) return;
         if (YardTime.Current == null) return;
 
         float now = YardTime.Current.GameMinutes;
@@ -578,6 +579,7 @@ public partial class YardRoutineTown : MonoBehaviour, IYardNpcNavigation
             return;
         }
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.npcs) return;
         if (Object.FindObjectOfType<YardRoutineTown>() != null) return;
         new GameObject("YardRoutineTown").AddComponent<YardRoutineTown>();
     }
@@ -592,6 +594,7 @@ public partial class YardRoutineTown : MonoBehaviour, IYardNpcNavigation
 
     void SpawnPlaceholderTown(bool hasOrigin, Vector2 savedOrigin)
     {
+        if (!YardTuning.ForestOnly.npcs) return;
         gridBlocked = null;
         gridReached = null;
         BuildNavigation(hasOrigin, savedOrigin);
@@ -716,6 +719,11 @@ public partial class YardRoutineTown : MonoBehaviour, IYardNpcNavigation
 
     public static void RestoreTown(YardSave.Slot slot, float minutes)
     {
+        if (!YardTuning.ForestOnly.npcs)
+        {
+            YardGeneratedTowns.LoadSavedNpcs(slot != null ? slot.npcRoutines : null);
+            return;
+        }
         YardRoutineTown town = Current;
         if (town == null)
         {

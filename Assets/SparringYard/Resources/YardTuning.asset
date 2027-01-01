@@ -894,3 +894,11 @@ MonoBehaviour:
     enabled: 1
     key: 103
     rangeTiles: 3
+  forestOnly:
+    npcs: 0
+    generatedTowns: 0
+    contracts: 0
+    townServices: 0
+    notoriety: 0
+    abandonedCamps: 0
+    worldPlacement: 0

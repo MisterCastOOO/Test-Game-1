@@ -253,7 +253,7 @@ public class YardStatusPanel : MonoBehaviour
                 Mathf.CeilToInt(clean.IllnessMinutesLeft / 60f) + " game hour(s).";
         }
 
-        bool notorious = YardNotoriety.Value > 0f;
+        bool notorious = YardTuning.ForestOnly.notoriety && YardNotoriety.Value > 0f;
         if (notoriety != null)
         {
             notoriety.root.SetActive(notorious);

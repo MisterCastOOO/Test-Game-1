@@ -856,13 +856,13 @@ public static partial class YardWorldGen
 
     public static void SpawnLocationPlaceholder(YardSave.LocationData loc, Transform chunkRoot, float tile)
     {
-        if (loc == null || chunkRoot == null) return;
+        if (!YardTuning.ForestOnly.worldPlacement || loc == null || chunkRoot == null) return;
         var root = new GameObject("Location_" + loc.id);
         root.transform.SetParent(chunkRoot, false);
         root.transform.position = new Vector3(loc.x * tile, loc.y * tile, 0f);
 
         // Generated towns draw their own pieces (YardGeneratedTowns).
-        if (loc.type == LocTown && YardGeneratedTowns.T.enabled && YardGeneratedTowns.T.replaceTownPlaceholders) return;
+        if (loc.type == LocTown && YardTuning.ForestOnly.generatedTowns && YardGeneratedTowns.T.enabled && YardGeneratedTowns.T.replaceTownPlaceholders) return;
 
         if (loc.type == LocTown)
         {
@@ -938,6 +938,7 @@ public static partial class YardWorldGen
     {
         texture = null;
         sprite = null;
+        if (!YardTuning.ForestOnly.worldPlacement) return;
         WorldPlan plan = GetPlan(seed);
         YardTuning.PlacementGroup p = Placement;
         float minX = centerTiles.x - sizeTiles * 0.5f;

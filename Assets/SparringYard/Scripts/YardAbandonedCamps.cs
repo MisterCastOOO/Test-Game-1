@@ -40,6 +40,7 @@ public class YardAbandonedCamps : MonoBehaviour
     {
         if (YardSave.InMenu()) return;
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.abandonedCamps) return;
         if (FindObjectOfType<YardAbandonedCamps>() != null) return;
         current = new GameObject("YardAbandonedCamps").AddComponent<YardAbandonedCamps>();
     }
@@ -48,6 +49,7 @@ public class YardAbandonedCamps : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.abandonedCamps) return;
         if (!T.enabled) return;
         refresh -= Time.unscaledDeltaTime;
         if (!planned && refresh <= 0f)
@@ -68,7 +70,7 @@ public class YardAbandonedCamps : MonoBehaviour
         int chunks = YardWorldBounds.WorldSizeChunks;
         float half = chunks * 32f * tile * 0.5f;
         float margin = (24f + Mathf.Max(0f, T.edgeClearanceTiles)) * tile;
-        var plan = YardWorldGen.GetPlan(world.WorldSeed);
+        var plan = YardTuning.ForestOnly.worldPlacement || YardTuning.ForestOnly.generatedTowns ? YardWorldGen.GetPlan(world.WorldSeed) : null;
         var rng = new System.Random(unchecked(world.WorldSeed * 486187739 + 9176));
         int count = Mathf.Max(0, T.campsPer32Chunks);
         if (chunks > 32) count *= 4;

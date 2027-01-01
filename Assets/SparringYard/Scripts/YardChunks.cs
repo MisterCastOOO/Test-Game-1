@@ -149,7 +149,7 @@ public partial class YardChunks : MonoBehaviour
     void LogSeed()
     {
         Debug.Log("World seed: " + WorldSeed + (UsesBiomes ? " (biomes)" : " (original forest)"));
-        if (UsesBiomes)
+        if (UsesBiomes && YardTuning.ForestOnly.worldPlacement)
         {
             YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
             var sb = new System.Text.StringBuilder("World placement: ");
@@ -575,7 +575,7 @@ public partial class YardChunks : MonoBehaviour
             }
         }
 
-        if (UsesBiomes && YardWorldBounds.IsLandChunk(coord.x, coord.y))
+        if (YardTuning.ForestOnly.worldPlacement && UsesBiomes && YardWorldBounds.IsLandChunk(coord.x, coord.y))
         {
             YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
             foreach (YardSave.LocationData loc in worldPlan.locations)
@@ -655,7 +655,8 @@ public partial class YardChunks : MonoBehaviour
         {
             YardTuning.PlacementGroup placement = YardTuning.Current.placement;
             float margin = placement != null ? placement.scatterClearanceTiles : 0.5f;
-            if (YardWorldGen.GetPlan(WorldSeed).BlocksScatter(item.worldPos.x / tile, item.worldPos.y / tile, margin))
+            if ((YardTuning.ForestOnly.worldPlacement || YardTuning.ForestOnly.generatedTowns)
+                && YardWorldGen.GetPlan(WorldSeed).BlocksScatter(item.worldPos.x / tile, item.worldPos.y / tile, margin))
                 return false;
         }
 
@@ -924,7 +925,7 @@ public partial class YardChunks : MonoBehaviour
         slot.hasWorldSeed = true;
         slot.generatorVersion = GeneratorVersion;
         slot.hasChunks = true;
-        if (UsesBiomes)
+        if (UsesBiomes && YardTuning.ForestOnly.worldPlacement)
         {
             YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
             slot.layoutSeed = worldPlan.effectiveSeed;

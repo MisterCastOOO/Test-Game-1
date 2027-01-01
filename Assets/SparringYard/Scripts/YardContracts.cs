@@ -68,6 +68,7 @@ public class YardContracts : MonoBehaviour
     {
         if (YardSave.InMenu()) return;
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.contracts) return;
         if (FindObjectOfType<YardContracts>() != null) return;
         new GameObject("YardContracts").AddComponent<YardContracts>();
     }
@@ -258,6 +259,7 @@ public class YardContracts : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.contracts) return;
         if (player == null) player = FindObjectOfType<TopDownWalker>();
         if (YardGeneratedTowns.Current != null)
         {

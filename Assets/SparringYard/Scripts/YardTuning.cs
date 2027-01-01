@@ -2312,6 +2312,35 @@ public class PickingGroup
 
     public QuickStoreGroup quickStore = new QuickStoreGroup();
 
+    [System.Serializable]
+    public class ForestOnlyGroup
+    {
+        [Tooltip("NPC routines and townsfolk, including the temporary settlement east of the starting point and residents of generated towns.")]
+        public bool npcs = false;
+        public bool generatedTowns = false;
+        public bool contracts = false;
+        [Tooltip("Trainers and tavern services.")]
+        public bool townServices = false;
+        [Tooltip("Stealing, town crates, notoriety and the status panel's N indicator.")]
+        public bool notoriety = false;
+        public bool abandonedCamps = false;
+        [Tooltip("Placed towns, landmarks, roads and bridges in the world and their markers on the map.")]
+        public bool worldPlacement = false;
+    }
+
+    [Header("Forest Only")]
+    public ForestOnlyGroup forestOnly = new ForestOnlyGroup();
+
+    static readonly ForestOnlyGroup defaultForestOnly = new ForestOnlyGroup();
+    public static ForestOnlyGroup ForestOnly
+    {
+        get
+        {
+            YardTuning t = Current;
+            return t != null && t.forestOnly != null ? t.forestOnly : defaultForestOnly;
+        }
+    }
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

@@ -42,8 +42,8 @@ public class YardNotoriety : MonoBehaviour
     }
 
     public static float Value { get { return value; } }
-    public static bool IsKnownCriminal { get { return T.enabled && value >= T.criminalThreshold; } }
-    public static bool RefusesService { get { return T.enabled && value >= T.refuseServiceThreshold; } }
+    public static bool IsKnownCriminal { get { return YardTuning.ForestOnly.notoriety && T.enabled && value >= T.criminalThreshold; } }
+    public static bool RefusesService { get { return YardTuning.ForestOnly.notoriety && T.enabled && value >= T.refuseServiceThreshold; } }
 
     public static int PriceFor(int baseCost)
     {
@@ -76,6 +76,7 @@ public class YardNotoriety : MonoBehaviour
             return;
         }
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.notoriety) return;
         if (FindObjectOfType<YardNotoriety>() != null) return;
         new GameObject("YardNotoriety").AddComponent<YardNotoriety>();
     }
@@ -87,6 +88,7 @@ public class YardNotoriety : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.notoriety) return;
         if (!T.enabled) return;
         if (player == null) player = FindObjectOfType<TopDownWalker>();
         Decay();

@@ -218,7 +218,7 @@ public static partial class YardWorldGen
         float tx = world.x / t, ty = world.y / t;
         if (At(seed, tx, ty).water < 0.75f) return false;
         // Only inland bridges are walkable. Never bridge the ocean border.
-        if (YardChunks.Current != null && YardChunks.Current.UsesBiomes &&
+        if (YardTuning.ForestOnly.worldPlacement && YardChunks.Current != null && YardChunks.Current.UsesBiomes &&
             YardChunks.Current.WorldSeed == seed &&
             PlacementInside(tx, ty, 0f) && GetPlan(seed).IsOnRoad(tx, ty, 0.15f))
             return false;

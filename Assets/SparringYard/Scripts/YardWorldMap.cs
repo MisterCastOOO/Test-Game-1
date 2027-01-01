@@ -539,9 +539,17 @@ public class YardWorldMap : MonoBehaviour
     }
 
     // Discovered locations use the same saved placeholder markers as other map locations.
+    static bool HiddenPlacementMarker(Marker m)
+    {
+        if (m == null || m.id == null) return false;
+        if (m.id.StartsWith("placement:", StringComparison.Ordinal)) return !YardTuning.ForestOnly.worldPlacement;
+        if (m.id.StartsWith("note-", StringComparison.Ordinal)) return !YardTuning.ForestOnly.worldPlacement || !YardTuning.ForestOnly.abandonedCamps;
+        return false;
+    }
+
     void SyncPlacementMarkers(Vector2 playerTiles)
     {
-        if (!BiomeWorld || YardTuning.Current.placement == null) return;
+        if (!YardTuning.ForestOnly.worldPlacement || !BiomeWorld || YardTuning.Current.placement == null) return;
         YardWorldGen.WorldPlan plan = YardWorldGen.GetPlan(TerrainSeed);
         bool showAll = YardTuning.Current.placement.showAllLocationsOnMap;
         const string prefix = "placement:";
@@ -723,6 +731,7 @@ public class YardWorldMap : MonoBehaviour
             float markerMargin = Mathf.Max(1, T.exploredMarginCells) * cell;
             for (int i = 0; i < markers.Count; i++)
             {
+                if (HiddenPlacementMarker(markers[i])) continue;
                 Vector2 m = YardWorldBounds.WorldToTile(markers[i].position);
                 minX = Mathf.Min(minX, m.x - markerMargin);
                 maxX = Mathf.Max(maxX, m.x + markerMargin);
@@ -1063,6 +1072,11 @@ public class YardWorldMap : MonoBehaviour
         for (int i = 0; i < markers.Count; i++)
         {
             Marker m = markers[i];
+            if (HiddenPlacementMarker(m))
+            {
+                if (m.rect != null && m.rect.gameObject.activeSelf) m.rect.gameObject.SetActive(false);
+                continue;
+            }
             if (m.rect == null)
             {
                 m.rect = MakeIcon("Marker " + m.id, m.icon != null ? m.icon : PlaceholderIcon(), markerSize, Color.white);

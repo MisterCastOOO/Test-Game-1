@@ -52,7 +52,7 @@ public partial class YardChunks
         if (NearStart(p, start)) return true;
         float margin = Mathf.Max(0f, t.townClearanceTiles) * tile;
 
-        if (UsesBiomes)
+        if (UsesBiomes && (YardTuning.ForestOnly.worldPlacement || YardTuning.ForestOnly.generatedTowns))
         {
             List<YardSave.LocationData> locations = YardWorldGen.GetPlan(WorldSeed).locations;
             for (int i = 0; i < locations.Count; i++)
@@ -91,13 +91,15 @@ public partial class YardChunks
         YardTuning.AreaSpawnsGroup t = SpawnTuning;
         if (!UsesBiomes) return true;
 
-        List<YardSave.LocationData> locations = YardWorldGen.GetPlan(WorldSeed).locations;
+        List<YardSave.LocationData> locations = YardTuning.ForestOnly.worldPlacement || YardTuning.ForestOnly.generatedTowns
+            ? YardWorldGen.GetPlan(WorldSeed).locations : null;
         YardWorldGen.Sample s = YardWorldGen.At(WorldSeed, p.x / tile, p.y / tile);
         if (s.water > t.maxWater || s.shore > t.maxShore || s.Dominant == YardWorldGen.Biome.Water) return false;
 
-        for (int i = 0; i < locations.Count; i++)
+        for (int i = 0; locations != null && i < locations.Count; i++)
         {
             YardSave.LocationData loc = locations[i];
+            if (!YardTuning.ForestOnly.worldPlacement && loc.type != YardWorldGen.LocTown) continue;
             float dx = p.x / tile - loc.x, dy = p.y / tile - loc.y;
             if (dx * dx + dy * dy > loc.radius * loc.radius) continue;
             if (loc.type == YardWorldGen.LocTown) return false;
@@ -106,7 +108,7 @@ public partial class YardChunks
             if (loc.type == YardWorldGen.LocWildArea) { area = YardSpawnArea.WildArea; return true; }
         }
 
-        if (YardWorldGen.GetPlan(WorldSeed).IsOnRoad(p.x / tile, p.y / tile))
+        if (YardTuning.ForestOnly.worldPlacement && YardWorldGen.GetPlan(WorldSeed).IsOnRoad(p.x / tile, p.y / tile))
         {
             area = YardSpawnArea.Road;
             return true;
@@ -197,7 +199,7 @@ public partial class YardChunks
         int enemyCap = Mathf.Clamp(t.maxEnemiesPerChunk, 0, 50);
 
         // Placed regions get their own rolls in the chunk containing their center.
-        if (UsesBiomes)
+        if (UsesBiomes && YardTuning.ForestOnly.worldPlacement)
         {
             foreach (YardSave.LocationData loc in YardWorldGen.GetPlan(WorldSeed).locations)
             {

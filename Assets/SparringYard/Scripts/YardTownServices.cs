@@ -52,6 +52,7 @@ public class YardTownServices : MonoBehaviour
     {
         if (YardSave.InMenu()) return;
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.townServices) return;
         if (FindObjectOfType<YardTownServices>() != null) return;
         new GameObject("YardTownServices").AddComponent<YardTownServices>();
     }
@@ -122,6 +123,7 @@ public class YardTownServices : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.townServices) return;
         if (!T.enabled) return;
         if (player == null) player = FindObjectOfType<TopDownWalker>();
 

@@ -59,6 +59,7 @@ public class YardGeneratedTowns : MonoBehaviour
     {
         if (YardSave.InMenu()) return;
         if (scene.name != YardSave.YardScene) return;
+        if (!YardTuning.ForestOnly.generatedTowns) return;
         if (FindObjectOfType<YardGeneratedTowns>() != null) return;
         new GameObject("YardGeneratedTowns").AddComponent<YardGeneratedTowns>();
     }
@@ -76,6 +77,7 @@ public class YardGeneratedTowns : MonoBehaviour
 
     void Update()
     {
+        if (!YardTuning.ForestOnly.generatedTowns) return;
         checkTimer -= Time.deltaTime;
         if (checkTimer > 0f) return;
         checkTimer = Mathf.Max(0.1f, T.checkSeconds);
@@ -173,7 +175,8 @@ public class YardGeneratedTowns : MonoBehaviour
 
         // Central square: well, and a notice board spot reserved for later.
         AddPiece(town, "well", c + new Vector2(-1.1f, 0.3f), new Vector2(t.wellSizeTiles, t.wellSizeTiles), true);
-        AddPiece(town, "notice_board", c + new Vector2(1.3f, 0.4f), new Vector2(t.noticeBoardWidthTiles, t.noticeBoardHeightTiles), true);
+        if (YardTuning.ForestOnly.contracts)
+            AddPiece(town, "notice_board", c + new Vector2(1.3f, 0.4f), new Vector2(t.noticeBoardWidthTiles, t.noticeBoardHeightTiles), true);
 
         // Buildings around the square. Roles are always present; extra houses vary by seed.
         var kinds = new List<string> { "inn", "blacksmith", "farm" };
@@ -218,7 +221,7 @@ public class YardGeneratedTowns : MonoBehaviour
         }
 
         town.nav = new YardTownNav(town, tile);
-        SpawnTownsfolk(town, c, doors, placedKinds, rng);
+        if (YardTuning.ForestOnly.npcs) SpawnTownsfolk(town, c, doors, placedKinds, rng);
     }
 
     bool DryFootprint(YardChunks chunks, Vector2 centerTiles, Vector2 sizeTiles)
@@ -293,6 +296,7 @@ public class YardGeneratedTowns : MonoBehaviour
 
     void SpawnNpc(Town town, string id, string role, Color color, float stagger, Vector2 home, Vector2 work, Vector2 meal, Vector2 plaza)
     {
+        if (!YardTuning.ForestOnly.npcs) return;
         var go = new GameObject("TownNpc_" + id);
         go.transform.SetParent(town.root.transform, false);
         go.transform.position = home;

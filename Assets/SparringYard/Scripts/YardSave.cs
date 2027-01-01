@@ -707,6 +707,7 @@ public static class YardSave
         slot.sneaking = YardSneak.Capture();
         slot.bodies = YardLootBody.CaptureAll();
 
+        KeepDisabledSystemData(slot);
         return WriteSlot(slot);
     }
 
@@ -867,6 +868,45 @@ public static class YardSave
         if (writeWarningLogged) return;
         writeWarningLogged = true;
         Debug.LogWarning("Could not write save to " + FilePath + ": " + reason);
+    }
+
+    // Disabled Forest Only systems keep their saved data so turning them back on restores it.
+    static void KeepDisabledSystemData(Slot slot)
+    {
+        YardTuning.ForestOnlyGroup f = YardTuning.ForestOnly;
+        if (f.npcs && f.generatedTowns && f.contracts && f.abandonedCamps && f.worldPlacement) return;
+        Slot previous;
+        if (!TryRead(out previous) || previous == null) return;
+        if (!f.npcs)
+        {
+            slot.npcRoutines = previous.npcRoutines ?? new List<NpcRoutineData>();
+            slot.hasNpcTown = previous.hasNpcTown;
+            slot.npcTownX = previous.npcTownX;
+            slot.npcTownY = previous.npcTownY;
+        }
+        else if (!f.generatedTowns && previous.npcRoutines != null)
+        {
+            if (slot.npcRoutines == null) slot.npcRoutines = new List<NpcRoutineData>();
+            foreach (NpcRoutineData old in previous.npcRoutines)
+            {
+                if (old == null || string.IsNullOrEmpty(old.npcId)) continue;
+                if (old.npcId == "npc_ada" || old.npcId == "npc_bram" || old.npcId == "npc_corin") continue;
+                if (!slot.npcRoutines.Exists(n => n != null && n.npcId == old.npcId)) slot.npcRoutines.Add(old);
+            }
+        }
+        if (!f.contracts)
+        {
+            slot.contracts = previous.contracts;
+            slot.contractTowns = previous.contractTowns;
+        }
+        if (!f.abandonedCamps) slot.readCampNotes = previous.readCampNotes;
+        if (!f.worldPlacement && previous.hasWorldIndex)
+        {
+            slot.layoutSeed = previous.layoutSeed;
+            slot.hasWorldIndex = previous.hasWorldIndex;
+            slot.placementWorldSizeChunks = previous.placementWorldSizeChunks;
+            slot.locations = previous.locations;
+        }
     }
 
     static bool TryRead(out Slot slot)
