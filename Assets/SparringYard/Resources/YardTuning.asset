@@ -267,3 +267,18 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  bow:
+    bowDamage: 16
+    bowShotSeconds: 0.7
+    bowReleaseSeconds: 0.3
+    arrowSpeedTilesPerSecond: 9
+    arrowRangeTiles: 8
+    arrowHitRadiusTiles: 0.3
+    arrowRecoverChancePercent: 60
+    arrowLengthTiles: 0.6
+    arrowGroundLengthTiles: 0.6
+    arrowRecipeSticks: 1
+    arrowRecipeFlint: 1
+    arrowsPerCraft: 4
+    noArrowsMessageSeconds: 1.5
+    debugTestArrowsInChest: 20

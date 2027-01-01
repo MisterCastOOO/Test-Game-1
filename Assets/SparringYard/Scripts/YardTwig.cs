@@ -55,6 +55,8 @@ public class YardTwig : MonoBehaviour
         string path = !string.IsNullOrEmpty(data.spritePath) ? data.spritePath : DefaultSpritePath(data.id);
         float len = data.lengthTiles > 0.05f ? data.lengthTiles : DefaultLengthTiles(data.id);
         Sprite sprite = Resources.Load<Sprite>(path);
+        // Placeholder arrow art is drawn in code until an arrow sprite exists.
+        if (sprite == null && data.id == "arrow") sprite = YardBow.ArrowSprite();
         if (sprite == null) sprite = Fallback();
         var go = new GameObject(data.id);
         if (parent != null) go.transform.SetParent(parent, false);
@@ -82,6 +84,7 @@ public class YardTwig : MonoBehaviour
         if (id == "stone") return "Items/Stone";
         if (id == "thatch") return "Items/Thatch";
         if (id == "flint") return "Items/Flint";
+        if (id == "arrow") return "Items/Arrow";
         return "Items/Twig";
     }
 
@@ -91,6 +94,7 @@ public class YardTwig : MonoBehaviour
         if (id == "stone") return 0.42f;
         if (id == "thatch") return 0.45f;
         if (id == "flint") return 0.36f;
+        if (id == "arrow") return 0.6f;
         return 0.55f;
     }
 
@@ -105,6 +109,7 @@ public class YardTwig : MonoBehaviour
     public static void Spawn(Vector2 origin, Vector2 dir, string id, string path, float lenTiles, int durability = -1)
     {
         Sprite sprite = Resources.Load<Sprite>(path);
+        if (sprite == null && id == "arrow") sprite = YardBow.ArrowSprite();
         if (sprite == null) sprite = Fallback();
         var go = new GameObject(id);
         var sr = go.AddComponent<SpriteRenderer>();

@@ -11,7 +11,8 @@ public enum YardWeaponType
     Sword,
     AxeMace,
     Dagger,
-    Spear
+    Spear,
+    Bow
 }
 
 public struct YardWeaponStats
@@ -33,7 +34,7 @@ public struct YardWeaponStats
 
     public bool IsWeaponSkill
     {
-        get { return type == YardWeaponType.Sword || type == YardWeaponType.AxeMace || type == YardWeaponType.Dagger || type == YardWeaponType.Spear; }
+        get { return type == YardWeaponType.Sword || type == YardWeaponType.AxeMace || type == YardWeaponType.Dagger || type == YardWeaponType.Spear || type == YardWeaponType.Bow; }
     }
 }
 
@@ -52,6 +53,7 @@ public static class YardWeapons
         if (IsAxe(id) || id == "mace") return YardWeaponType.AxeMace;
         if (id == "dagger") return YardWeaponType.Dagger;
         if (id == "spear") return YardWeaponType.Spear;
+        if (id == "bow") return YardWeaponType.Bow;
         if (id == "pick" || id == "crudePick") return YardWeaponType.Pickaxe;
         return YardWeaponType.Punch;
     }
@@ -119,6 +121,12 @@ public static class YardWeapons
                 s.spearHalfWidthTiles = w.spearHalfWidthTiles;
                 s.thrust = true;
                 break;
+            case YardWeaponType.Bow:
+                s = Baseline(type, id);
+                s.damage = YardTuning.Current.bow.bowDamage;
+                s.attackSeconds = Mathf.Max(0.05f, YardTuning.Current.bow.bowShotSeconds);
+                s.hitContactSeconds = YardTuning.Current.bow.bowReleaseSeconds;
+                break;
             default:
                 s = Baseline(type, id);
                 break;
@@ -134,7 +142,7 @@ public static class YardWeapons
     }
 }
 
-// Weapon skills: Dagger, Sword, Axe and mace, Spear. Kept apart from the general
+// Weapon skills: Dagger, Sword, Axe and mace, Spear, Bow. Kept apart from the general
 // Combat skill (card/skill-xp), which punches keep using.
 // Only a hit on a living enemy or animal gives XP, once per swing. The practice dummy,
 // misses and gathering give none. Levels raise that weapon type's damage.
@@ -142,12 +150,12 @@ public class YardWeaponSkills : MonoBehaviour
 {
     public static readonly YardWeaponType[] All =
     {
-        YardWeaponType.Dagger, YardWeaponType.Sword, YardWeaponType.AxeMace, YardWeaponType.Spear
+        YardWeaponType.Dagger, YardWeaponType.Sword, YardWeaponType.AxeMace, YardWeaponType.Spear, YardWeaponType.Bow
     };
 
     static YardWeaponSkills current;
-    readonly int[] level = new int[4];
-    readonly int[] xp = new int[4];
+    readonly int[] level = new int[All.Length];
+    readonly int[] xp = new int[All.Length];
     string message;
     float messageUntil;
 
@@ -198,6 +206,7 @@ public class YardWeaponSkills : MonoBehaviour
             case YardWeaponType.Sword: return "Sword";
             case YardWeaponType.AxeMace: return "Axe and mace";
             case YardWeaponType.Spear: return "Spear";
+            case YardWeaponType.Bow: return "Bow";
         }
         return "";
     }

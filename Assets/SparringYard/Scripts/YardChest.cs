@@ -183,6 +183,8 @@ public class YardChest : MonoBehaviour, IYardStore
             AddStartingLoot("leather", tuning.testLeather);
             AddStartingLoot("bowstring", tuning.testBowstrings);
             AddStartingLoot("log", tuning.testLogs);
+            // TESTING ONLY (card/bow-arrows): arrows for testing the bow. Set Bow > Debug Test Arrows In Chest to 0 to skip.
+            AddStartingLoot("arrow", YardTuning.Current.bow.debugTestArrowsInChest);
         }
         else
         {

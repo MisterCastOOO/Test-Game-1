@@ -542,6 +542,9 @@ public partial class YardPack : MonoBehaviour
         defs["heartyMeal"] = new Def { name = "Hearty campfire meal", kind = "food", food = bookTuning.heartyMealHunger, color = new Color(0.70f, 0.30f, 0.16f), mark = "Hm", stack = true, usable = true };
         defs["leatherArmor"] = new Def { name = "Leather armor", kind = "armor", color = new Color(0.52f, 0.32f, 0.18f), mark = "La" };
         defs["bow"] = new Def { name = "Bow", kind = "weapon", color = new Color(0.65f, 0.48f, 0.28f), mark = "Bw" };
+        // Placeholder icon (colored box with "Ar") until arrow art exists.
+        defs["arrow"] = new Def { name = "Arrow", kind = "ammo", color = new Color(0.62f, 0.46f, 0.26f), mark = "Ar", stack = true };
+        defs["arrow"].sprite = Resources.Load<Sprite>("Items/Arrow");
         Color[] bookColors =
         {
             new Color(0.62f, 0.24f, 0.18f),

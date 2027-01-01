@@ -204,6 +204,7 @@ public class TopDownWalker : MonoBehaviour
     public void CancelAttack()
     {
         attackT = 0f;
+        YardBow.CancelShot();
         SwordSwing swing = GetComponent<SwordSwing>();
         if (swing != null) swing.Cancel();
     }
@@ -426,9 +427,11 @@ public class TopDownWalker : MonoBehaviour
         {
             SwordSwing swing = GetComponent<SwordSwing>();
             bool gathering = swing != null && swing.IsGatheringSwing();
-            if (Stamina.TrySwing(gathering))
+            bool bow = YardBow.HoldingBow();
+            if ((!bow || YardBow.CanShoot()) && Stamina.TrySwing(gathering))
             {
                 BeginSwing();
+                if (bow) YardBow.BeginShot(swingStats);
                 attackT = 0.001f;
                 attackSpeed = YardSkills.ToolSpeed();
                 staminaExerted = true;
