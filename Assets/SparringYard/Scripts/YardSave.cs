@@ -161,7 +161,17 @@ public static class YardSave
         }
     }
 
+    // A lootable enemy body (card/loot-bodies).
     [Serializable]
+    public class BodyData
+    {
+        public string kind;
+        public float x;
+        public float y;
+        public bool skeletonCorpse;
+        public List<GridItemData> items = new List<GridItemData>();
+    }
+
     public class Slot
     {
         public int version = CurrentVersion;
@@ -223,6 +233,9 @@ public static class YardSave
         public bool heldRotated;
         public bool hasGridChest;
         public List<GridItemData> gridChest = new List<GridItemData>();
+
+        // Lootable enemy bodies (card/loot-bodies). Missing in older saves, which load with no bodies.
+        public List<BodyData> bodies = new List<BodyData>();
 
     }
 
@@ -372,6 +385,8 @@ public static class YardSave
             YardChunks.Current.CaptureAllChunks(slot);
         }
 
+        slot.bodies = YardLootBody.CaptureAll();
+
         return WriteSlot(slot);
     }
 
@@ -421,6 +436,8 @@ public static class YardSave
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
         }
+
+        YardLootBody.RestoreAll(slot.bodies);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;

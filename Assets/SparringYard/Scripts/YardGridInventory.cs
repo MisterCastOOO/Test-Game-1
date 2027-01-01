@@ -484,7 +484,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
 {
     YardGrid grid;
     YardPack pack;
-    YardChest chest;
+    IYardGridOwner chest;
     Font font;
     RectTransform rootRt;
     RectTransform itemsLayer;
@@ -518,7 +518,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
         return g != null ? g : new YardTuning.GridInventoryGroup();
     }
 
-    public void Init(YardGrid targetGrid, YardPack ownerPack, YardChest ownerChest, Font uiFont)
+    public void Init(YardGrid targetGrid, YardPack ownerPack, IYardGridOwner ownerChest, Font uiFont)
     {
         grid = targetGrid;
         pack = ownerPack;

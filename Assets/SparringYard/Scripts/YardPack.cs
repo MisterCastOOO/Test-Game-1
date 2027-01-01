@@ -72,7 +72,7 @@ public partial class YardPack : MonoBehaviour
     enum HandOrigin { None, Grid, Hot, Equip, LegacyStore }
     HandOrigin originKind;
     YardGrid originGrid;
-    YardChest originChest;
+    IYardGridOwner originChest;
     int originX;
     int originY;
     bool originRotated;
@@ -92,7 +92,7 @@ public partial class YardPack : MonoBehaviour
     public string HeldId { get { return hand == null ? null : hand.id; } }
     public int HeldCount { get { return hand == null ? 0 : hand.count; } }
     public bool HeldRotated { get { return handRotated; } }
-    public IYardStore HeldFrom { get { return hand == null ? null : (originKind == HandOrigin.LegacyStore ? loot : (originKind == HandOrigin.Grid ? (IYardStore)originChest : null)); } }
+    public IYardStore HeldFrom { get { return hand == null ? null : (originKind == HandOrigin.LegacyStore ? loot : (originKind == HandOrigin.Grid ? originChest as IYardStore : null)); } }
     public YardGrid Grid { get { return packGrid; } }
 
     public string MainHandId
@@ -408,7 +408,7 @@ public partial class YardPack : MonoBehaviour
 
     // ---- Grid interactions (called by YardGridWidget for both Pack and Chest grids) ----
 
-    public void LeftClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    public void LeftClickGrid(YardGrid grid, IYardGridOwner chest, int cx, int cy)
     {
         if (grid == null) return;
         if (hand == null)
@@ -496,7 +496,7 @@ public partial class YardPack : MonoBehaviour
         }
     }
 
-    public void RightClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    public void RightClickGrid(YardGrid grid, IYardGridOwner chest, int cx, int cy)
     {
         if (grid == null) return;
         if (hand != null)
@@ -602,7 +602,7 @@ public partial class YardPack : MonoBehaviour
         }
     }
 
-    void TryPlaceOneOnGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    void TryPlaceOneOnGrid(YardGrid grid, IYardGridOwner chest, int cx, int cy)
     {
         if (hand == null || hand.count <= 0) return;
         int w, h;
@@ -641,7 +641,7 @@ public partial class YardPack : MonoBehaviour
         }
     }
 
-    public void ShiftClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    public void ShiftClickGrid(YardGrid grid, IYardGridOwner chest, int cx, int cy)
     {
         if (hand != null || grid == null) return;
         YardGridItem item = grid.ItemAt(cx, cy);
@@ -664,6 +664,18 @@ public partial class YardPack : MonoBehaviour
         {
             grid.Remove(item);
             Refresh();
+            return;
+        }
+
+        // An open enemy body takes shift-clicked pack items, like an open chest (card/loot-bodies).
+        YardLootBody openBody = YardLootBody.Opened();
+        if (openBody != null && openBody.Grid != null)
+        {
+            if (openBody.Grid.TryAutoPlace(item.id, item.count, item.fill, item.durability, Stacks(item.id), StackLimit))
+            {
+                grid.Remove(item);
+                RefreshAll(openBody);
+            }
             return;
         }
 
@@ -732,7 +744,7 @@ public partial class YardPack : MonoBehaviour
         RefreshHandVisual();
     }
 
-    void RefreshAll(YardChest chest)
+    void RefreshAll(IYardGridOwner chest)
     {
         Refresh();
         if (chest != null) chest.RefreshGridUi();
@@ -757,6 +769,13 @@ public partial class YardPack : MonoBehaviour
                 return;
             }
             YardChest openChest = OpenChest();
+            YardLootBody openBody = YardLootBody.Opened();
+            if (openBody != null && openBody.Grid != null && openBody.Grid.TryAutoPlace(slot.id, slot.count, slot.fill, slot.durability, Stacks(slot.id), StackLimit))
+            {
+                SetSlot(area, index, null);
+                RefreshAll(openBody);
+                return;
+            }
             if (openChest != null && openChest.Grid != null && openChest.Grid.TryAutoPlace(slot.id, slot.count, slot.fill, slot.durability, Stacks(slot.id), StackLimit))
             {
                 SetSlot(area, index, null);
@@ -1288,6 +1307,12 @@ public partial class YardPack : MonoBehaviour
                 deathBag.CloseStore();
                 return;
             }
+            YardLootBody lootBody = YardLootBody.Opened();
+            if (lootBody != null)
+            {
+                lootBody.Close();
+                return;
+            }
             SetOpen(!open);
         }
 
@@ -1750,7 +1775,7 @@ public partial class YardPack : MonoBehaviour
             }
         }
 
-        YardChest oc = originChest;
+        IYardGridOwner oc = originChest;
         ClearHand();
         RefreshAll(oc);
     }

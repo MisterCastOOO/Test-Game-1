@@ -299,6 +299,8 @@ public class TopDownWalker : MonoBehaviour
         if (YardSkills.BlocksInput) return true;
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
         if (cachedChest != null && cachedChest.IsOpen) return true;
+        // An open enemy body works like an open chest (card/loot-bodies).
+        if (YardLootBody.Opened() != null) return true;
         return YardCamp.Opened() != null;
     }
 

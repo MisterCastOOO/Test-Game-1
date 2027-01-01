@@ -288,3 +288,15 @@ MonoBehaviour:
     debugSpawnDistanceTiles: 5
     debugActorHealth: 40
     debugActorSizeTiles: 0.7
+  lootBodies:
+    bodyCols: 5
+    bodyRows: 4
+    openRangeTiles: 1.4
+    skeletonLootIds: flint,stone
+    skeletonLootCounts: 1,2
+    chaserLootIds: flint
+    chaserLootCounts: 1
+    fleerLootIds: rawmeat
+    fleerLootCounts: 1
+    guardLootIds: stone,stick
+    guardLootCounts: 2,1

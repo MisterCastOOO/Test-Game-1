@@ -1006,6 +1006,8 @@ public class YardTuning : ScriptableObject
     public GridInventoryGroup gridInventory = new GridInventoryGroup();
     public EnemyBehaviorsGroup enemyBehaviors = new EnemyBehaviorsGroup();
 
+    public LootBodiesGroup lootBodies = new LootBodiesGroup();
+
     [System.Serializable]
     public class EnemyBehaviorsGroup
     {
@@ -1069,6 +1071,44 @@ public class YardTuning : ScriptableObject
 
         [Tooltip("DEBUG ONLY. Size of each test enemy placeholder square, in tiles.")]
         public float debugActorSizeTiles = 0.7f;
+    }
+
+    [System.Serializable]
+    public class LootBodiesGroup
+    {
+        // Looting enemy bodies (card/loot-bodies).
+        [Tooltip("Columns in a body loot grid.")]
+        public int bodyCols = 5;
+
+        [Tooltip("Rows in a body loot grid.")]
+        public int bodyRows = 4;
+
+        [Tooltip("How close the player must be to loot a body, in tiles.")]
+        public float openRangeTiles = 1.4f;
+
+        [Tooltip("Items on a skeleton body, comma separated item ids.")]
+        public string skeletonLootIds = "flint,stone";
+
+        [Tooltip("Counts for the skeleton body items, comma separated, in the same order.")]
+        public string skeletonLootCounts = "1,2";
+
+        [Tooltip("Items on a DEBUG chaser body, comma separated item ids.")]
+        public string chaserLootIds = "flint";
+
+        [Tooltip("Counts for the DEBUG chaser body items, comma separated.")]
+        public string chaserLootCounts = "1";
+
+        [Tooltip("Items on a DEBUG fleer body, comma separated item ids.")]
+        public string fleerLootIds = "rawmeat";
+
+        [Tooltip("Counts for the DEBUG fleer body items, comma separated.")]
+        public string fleerLootCounts = "1";
+
+        [Tooltip("Items on a DEBUG guard body, comma separated item ids.")]
+        public string guardLootIds = "stone,stick";
+
+        [Tooltip("Counts for the DEBUG guard body items, comma separated.")]
+        public string guardLootCounts = "2,1";
     }
 
     static YardTuning current;
