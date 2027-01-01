@@ -795,6 +795,7 @@ public class TopDownWalker : MonoBehaviour
         attackT = 0f;
         YardTime.Change("thirst", Mathf.Clamp(thirst, 0, maxThirst) - YardTime.Get("thirst"));
         YardTime.Change("hunger", Mathf.Clamp(hunger, 0, maxHunger) - YardTime.Get("hunger"));
+        if (YardWarmth.Current != null) YardWarmth.Current.ResetToStart();
         if (body != null) body.color = Color.white;
     }
 
@@ -834,6 +835,19 @@ public class TopDownWalker : MonoBehaviour
     void OnSleep(float value, float max)
     {
         Sleep = value;
+    }
+
+    // Non-combat health drain (such as freezing at 0 warmth). Ignores defense and combat hit effects.
+    public void DrainHealth(float amount)
+    {
+        if (!Alive || amount <= 0f) return;
+        hp = Mathf.Max(0f, hp - amount);
+        Health = hp <= 0f ? 0 : Mathf.CeilToInt(hp);
+        if (Health <= 0)
+        {
+            Health = 0;
+            hp = 0f;
+        }
     }
 
     // Health restored by sleeping. Uses the fractional health so small amounts are not lost.

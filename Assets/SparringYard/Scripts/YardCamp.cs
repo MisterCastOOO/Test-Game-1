@@ -489,14 +489,19 @@ public class YardCamp : MonoBehaviour
     // True when the player stands near at least one burning campfire.
     public static bool LitCampfireNearPlayer()
     {
-        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
-        if (walker == null) return false;
         YardTuning.SkillBooksGroup books = YardTuning.Current.skillBooks;
         float range = books != null ? books.campfireCookingRangeTiles : 2f;
-        float limit = Mathf.Max(0.0001f, YardFit.TileWorld()) * Mathf.Max(0f, range);
-        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        return LitCampfireNearPlayer(range);
+    }
+
+    public static bool LitCampfireNearPlayer(float rangeTiles)
+    {
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null) return false;
+        float limit = Mathf.Max(0.0001f, YardFit.TileWorld()) * Mathf.Max(0f, rangeTiles);
+        foreach (YardCamp camp in ActiveCamps)
         {
-            if (camp.stage != Stage.Lit) continue;
+            if (camp == null || camp.stage != Stage.Lit) continue;
             if (Vector2.Distance(camp.transform.position, walker.Feet()) <= limit) return true;
         }
         return false;

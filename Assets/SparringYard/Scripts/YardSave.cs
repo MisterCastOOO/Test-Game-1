@@ -147,6 +147,8 @@ public static class YardSave
         public float health = 100f;
         public float thirst = 50f;
         public float hunger = 100f;
+        public bool hasWarmth;
+        public float warmth = 100f;
 
         public bool hasPlayerPos;
         public float playerX;
@@ -339,6 +341,11 @@ public static class YardSave
             slot.hasWeather = true;
             slot.weatherKind = YardWeather.Current.CaptureKind();
         }
+        if (YardWarmth.Current != null)
+        {
+            slot.hasWarmth = true;
+            slot.warmth = YardWarmth.Current.Value;
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -397,6 +404,11 @@ public static class YardSave
         {
             if (slot.hasWeather) YardWeather.Current.RestoreKind(slot.weatherKind);
             else YardWeather.Current.RefreshFromClock();
+        }
+        if (YardWarmth.Current != null)
+        {
+            if (slot.hasWarmth) YardWarmth.Current.SetValue(slot.warmth);
+            else YardWarmth.Current.ResetToStart();
         }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");

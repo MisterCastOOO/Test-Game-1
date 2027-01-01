@@ -46,6 +46,7 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "stick", needs = new[] { "log" }, counts = new[] { 1 }, output = 2 },
         new Recipe { id = "dagger", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 1, 1, 1 } },
         new Recipe { id = "spear", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 3, 1, 1 } },
+        new Recipe { id = "hideCloak", needs = new[] { "hide", "thatch" }, counts = new[] { 2, 1 } },
         // Provisional ingredients until the final meals, leather, armor, and bows exist.
         new Recipe { id = "heartyMeal", needs = new[] { "bread" }, counts = new[] { 1 }, knownByDefault = false, needsLitCampfire = true },
         new Recipe { id = "leatherArmor", needs = new[] { "leather" }, counts = new[] { 3 }, knownByDefault = false },
@@ -109,6 +110,11 @@ public partial class YardCraft : MonoBehaviour
             else if (r.id == "heartyMeal") r.counts = new[] { Mathf.Max(1, books.heartyMealBread) };
             else if (r.id == "leatherArmor") r.counts = new[] { Mathf.Max(1, books.leatherArmorLeather) };
             else if (r.id == "bow") r.counts = new[] { Mathf.Max(1, books.bowLogs), Mathf.Max(1, books.bowStrings) };
+            else if (r.id == "hideCloak")
+            {
+                YardTuning.WarmthGroup w = YardTuning.Current.warmth ?? new YardTuning.WarmthGroup();
+                r.counts = new[] { Mathf.Max(1, w.hideCloakHides), Mathf.Max(1, w.hideCloakThatch) };
+            }
         }
     }
 

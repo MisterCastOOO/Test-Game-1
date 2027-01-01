@@ -280,3 +280,19 @@ MonoBehaviour:
     rainTintAlpha: 0.1
     stormTintAlpha: 0.18
     fogTintAlpha: 0.24
+  warmth:
+    maxWarmth: 100
+    startWarmth: 100
+    coldStartHour: 20
+    coldEndHour: 5
+    nightDrainPerHour: 10
+    rainDrainPerHour: 5
+    stormDrainPerHour: 10
+    campfireRangeTiles: 3
+    campfireRecoverPerHour: 30
+    mildDayRecoverPerHour: 5
+    cloakDrainMultiplier: 0.5
+    coldWarningThreshold: 25
+    freezingHealthDrainPerHour: 2
+    hideCloakHides: 2
+    hideCloakThatch: 1
