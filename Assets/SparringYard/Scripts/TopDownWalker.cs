@@ -771,6 +771,7 @@ public class TopDownWalker : MonoBehaviour
     {
         if (Health <= 0) return;
         Health = Mathf.Max(0, Health - amount);
+        if (amount > 0) YardClean.OnCombatHit();
         hp = Health;
         hurt = 0.15f;
     }
@@ -795,6 +796,7 @@ public class TopDownWalker : MonoBehaviour
         attackT = 0f;
         YardTime.Change("thirst", Mathf.Clamp(thirst, 0, maxThirst) - YardTime.Get("thirst"));
         YardTime.Change("hunger", Mathf.Clamp(hunger, 0, maxHunger) - YardTime.Get("hunger"));
+        if (YardClean.Current != null) YardClean.Current.ResetToStart();
         if (body != null) body.color = Color.white;
     }
 

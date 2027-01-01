@@ -85,9 +85,12 @@ public class SwordSwing : MonoBehaviour
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         YardPack pack = cachedPack;
         string used = pack != null ? pack.SelectedItemId() : null;
+        if (livingHit) YardClean.OnCombatHit();
         bool chopped = ChopTree(aim);
+        if (chopped) YardClean.OnChopTree();
         HitBush(aim);
         bool mined = HitBoulder(aim);
+        if (mined) YardClean.OnHitBoulder();
         if (pack != null && (chopped || mined)) pack.WearSelectedTool(used);
     }
 

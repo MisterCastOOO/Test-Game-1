@@ -70,13 +70,16 @@ public static class YardWater
             return;
         }
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
-        if (cachedPack == null || !cachedPack.HasRefillableWaterSkin())
+        var choices = new System.Collections.Generic.List<YardAct.Choice>();
+        if (cachedPack != null && cachedPack.HasRefillableWaterSkin())
+            choices.Add(new YardAct.Choice { label = "Fill water skin", act = Fill });
+        if (YardClean.Current != null && YardClean.Current.Value < YardClean.Current.Max - 0.01f)
+            choices.Add(new YardAct.Choice { label = "Wash", act = Wash });
+        if (choices.Count == 0)
         {
             YardAct.Hide();
             return;
         }
-        var choices = new System.Collections.Generic.List<YardAct.Choice>();
-        choices.Add(new YardAct.Choice { label = "Fill water skin", act = Fill });
         YardAct.Show(Input.mousePosition, choices);
     }
 
@@ -85,5 +88,11 @@ public static class YardWater
         if (!Near() || ChestOpen()) return;
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         if (cachedPack != null) cachedPack.RefillWaterSkins();
+    }
+
+    static void Wash()
+    {
+        if (!Near() || ChestOpen()) return;
+        if (YardClean.Current != null) YardClean.Current.Wash();
     }
 }

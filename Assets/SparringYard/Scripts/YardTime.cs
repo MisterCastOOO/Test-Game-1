@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public class YardTime : MonoBehaviour
 {
     public static YardTime Current;
+    public static event Action<float> OnForwardMinutes;
 
     // Four real seconds is one game minute. A full day is 1 hour 36 minutes.
     public float realSecondsPerGameMinute = 4f;
@@ -92,6 +93,7 @@ public class YardTime : MonoBehaviour
                 if (p.tick != null) p.tick();
             }
         }
+        if (step > 0f && OnForwardMinutes != null) OnForwardMinutes(step);
         if (clock != null)
             clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00");
     }
@@ -123,6 +125,7 @@ public class YardTime : MonoBehaviour
             if (n.changed != null && Mathf.Abs(n.value - before) > 0.0001f)
                 n.changed(n.value, n.max);
         }
+        if (minutes > 0f && OnForwardMinutes != null) OnForwardMinutes(minutes);
     }
 
     public static void Watch(string id, float start, float max, float perGameMinute, Action<float, float> changed)
