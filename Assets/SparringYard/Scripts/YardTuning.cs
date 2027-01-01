@@ -1273,22 +1273,37 @@ public class PickingGroup
         public Color validHighlightColor = new Color(0.22f, 0.58f, 0.26f, 0.65f);
         public Color invalidHighlightColor = new Color(0.68f, 0.20f, 0.18f, 0.65f);
 
+        public int EffectiveCellSize
+        {
+            get { return YardCozyArt.Enabled ? YardInventoryArt.EffectiveCozyCellSize() : Mathf.Max(8, cellSize); }
+        }
+
+        public int EffectiveHotbarSlotSize
+        {
+            get { return YardCozyArt.Enabled ? (EffectiveCellSize >= 60 ? 66 : 44) : Mathf.Max(24, hotbarSlotSize); }
+        }
+
+        public int EffectiveIconSize
+        {
+            get { return YardCozyArt.Enabled ? (EffectiveCellSize >= 60 ? 48 : 32) : Mathf.Max(16, cellSize - 8); }
+        }
+
         public int CellPitch
         {
-            get { return Mathf.Max(8, cellSize) + Mathf.Max(0, cellBorder) * 2 + Mathf.Max(0, cellGutter); }
+            get { return EffectiveCellSize + Mathf.Max(0, cellBorder) * 2 + Mathf.Max(0, cellGutter); }
         }
 
         public int ItemPixelWidth(int w)
         {
             int p = CellPitch;
-            int c = Mathf.Max(8, cellSize);
+            int c = EffectiveCellSize;
             return Mathf.Max(c, p * Mathf.Max(1, w) - (p - c));
         }
 
         public int ItemPixelHeight(int h)
         {
             int p = CellPitch;
-            int c = Mathf.Max(8, cellSize);
+            int c = EffectiveCellSize;
             return Mathf.Max(c, p * Mathf.Max(1, h) - (p - c));
         }
     }
@@ -2331,6 +2346,9 @@ public class PickingGroup
     [Header("Cozy Forest Art")]
     [Tooltip("Use Picasso's low-res cozy forest sprites, character and pixel-perfect camera. Off keeps the current art.")]
     public bool cozyForestArt = true;
+
+    [Tooltip("Cozy UI grid cell size in screen pixels: 60 (3x, 48px icons) or 40 (2x compact, 32px icons). Falls back to 40 when needed to fit on 1280x720.")]
+    public int cozyUICellSize = 60;
     [Tooltip("Cozy forest camera zoom: 4 or 5. 4 is an exact 4x zoom at 1080p.")]
     public int cozyForestZoom = 4;
     [Tooltip("Chance from 0 to 1 of animated shimmer on each pond or lake water tile.")]

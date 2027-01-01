@@ -228,10 +228,13 @@ public partial class YardCraft : MonoBehaviour
         krt.anchoredPosition = new Vector2(28f, -24f);
         krt.sizeDelta = new Vector2(420f, 150f);
         var kbg = knownPanel.AddComponent<Image>();
-        kbg.color = new Color(0.10f, 0.11f, 0.09f, 0.96f);
-        var krim = knownPanel.AddComponent<Outline>();
-        krim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        krim.effectDistance = new Vector2(3f, -3f);
+        if (!YardInventoryArt.Apply(kbg, "window/window_frame_9slice", true))
+        {
+            kbg.color = new Color(0.10f, 0.11f, 0.09f, 0.96f);
+            var krim = knownPanel.AddComponent<Outline>();
+            krim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+            krim.effectDistance = new Vector2(3f, -3f);
+        }
         knownPanel.SetActive(false);
         knownPanelVisible = false;
 

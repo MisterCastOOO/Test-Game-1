@@ -895,6 +895,7 @@ MonoBehaviour:
     key: 103
     rangeTiles: 3
   cozyForestArt: 1
+  cozyUICellSize: 60
   cozyForestZoom: 4
   cozyWaterShimmerDensity: 0.06
   cozyShoreDecorationDensity: 0.1

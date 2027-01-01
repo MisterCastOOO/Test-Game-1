@@ -33,7 +33,7 @@ public static class YardWindowFit
             if (s != null && s.gameObject.activeSelf) { side = s; break; }
         }
 
-        float hotSize = Mathf.Max(24, g.hotbarSlotSize);
+        float hotSize = g.EffectiveHotbarSlotSize;
         float hotGap = Mathf.Max(2, g.hotbarGap);
         float hotWidth = pack.HotbarSlotCount * hotSize + (pack.HotbarSlotCount - 1) * hotGap;
         float edge = Mathf.Max(0f, q.windowScreenMargin);

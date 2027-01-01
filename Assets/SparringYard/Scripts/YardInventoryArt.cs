@@ -7,6 +7,8 @@ using UnityEngine.UI;
 public static class YardInventoryArt
 {
     static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
+    static readonly Dictionary<string, Sprite> cozyCache = new Dictionary<string, Sprite>();
+    static readonly Dictionary<string, Sprite> statusCache = new Dictionary<string, Sprite>();
     static Sprite[] digits;
     static bool digitsChecked;
 
@@ -14,12 +16,60 @@ public static class YardInventoryArt
     static void Reset()
     {
         cache.Clear();
+        cozyCache.Clear();
+        statusCache.Clear();
         digits = null;
         digitsChecked = false;
     }
 
+    // Returns 60 (3x) or 40 (2x compact), falling back to 40 when 60 would not fit (e.g. 1280x720).
+    public static int EffectiveCozyCellSize()
+    {
+        int requested = YardTuning.Current != null ? YardTuning.Current.cozyUICellSize : 60;
+        int chosen = requested <= 40 ? 40 : 60;
+        if (chosen == 60)
+        {
+            int sw = Screen.width;
+            int sh = Screen.height;
+            if ((sh > 0 && sh < 840) || (sw > 0 && sw < 1120)) chosen = 40;
+        }
+        return chosen;
+    }
+
+    static string CozyName(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return path;
+        int slash = path.LastIndexOf('/');
+        return slash >= 0 ? path.Substring(slash + 1) : path;
+    }
+
+    public static Sprite GetCozy(string name)
+    {
+        if (!YardCozyArt.Enabled || string.IsNullOrEmpty(name)) return null;
+        Sprite s;
+        if (cozyCache.TryGetValue(name, out s)) return s;
+        s = Resources.Load<Sprite>("WorldCozy/InventoryUI/" + name);
+        cozyCache[name] = s;
+        return s;
+    }
+
+    public static Sprite GetStatus(string name)
+    {
+        if (!YardCozyArt.Enabled || string.IsNullOrEmpty(name)) return null;
+        Sprite s;
+        if (statusCache.TryGetValue(name, out s)) return s;
+        s = Resources.Load<Sprite>("WorldCozy/StatusUI/" + name);
+        statusCache[name] = s;
+        return s;
+    }
+
     public static Sprite Get(string path)
     {
+        if (YardCozyArt.Enabled)
+        {
+            Sprite cozy = GetCozy(CozyName(path));
+            if (cozy != null) return cozy;
+        }
         Sprite s;
         if (cache.TryGetValue(path, out s)) return s;
         s = Resources.Load<Sprite>("InventoryUI/" + path);

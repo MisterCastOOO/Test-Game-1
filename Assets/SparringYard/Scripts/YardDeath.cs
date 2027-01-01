@@ -772,9 +772,17 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 110;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        if (YardCozyArt.Enabled)
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            scaler.scaleFactor = 1f;
+        }
+        else
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+        }
         canvasGo.AddComponent<GraphicRaycaster>();
 
         prompt = MakeText("Prompt", canvasGo.transform, "E  Open bag", 22, TextAnchor.MiddleCenter);
@@ -788,21 +796,45 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         prompt.gameObject.SetActive(false);
 
         var root = NewImage("BagLoot", canvasGo.transform);
-        float slot = 70f;
-        float gap = 8f;
+        YardTuning.GridInventoryGroup bagGrid = YardTuning.Current.gridInventory;
+        float slot = YardCozyArt.Enabled ? bagGrid.EffectiveCellSize : 70f;
+        float gap = YardCozyArt.Enabled ? Mathf.Max(2f, bagGrid.cellGutter) : 8f;
+        float pad = YardCozyArt.Enabled ? 38f : 16f;
         float gridW = 5f * slot + 4f * gap;
         float gridH = 4f * slot + 3f * gap;
-        float height = gridH + 32f;
+        float height = gridH + pad * 2f;
         var rt = root.rectTransform;
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(28f, -480f);
-        rt.sizeDelta = new Vector2(gridW + 32f, height);
-        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = root.gameObject.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(3f, -3f);
+        rt.sizeDelta = new Vector2(gridW + pad * 2f, height);
+        if (!YardInventoryArt.Apply(root, "window/window_frame_9slice", true))
+        {
+            root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+            var rim = root.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+            rim.effectDistance = new Vector2(3f, -3f);
+        }
+        if (YardCozyArt.Enabled)
+        {
+            var header = NewImage("Header", root.transform);
+            var hrt = header.rectTransform;
+            hrt.anchorMin = new Vector2(0.5f, 1f);
+            hrt.anchorMax = new Vector2(0.5f, 1f);
+            hrt.pivot = new Vector2(0.5f, 1f);
+            hrt.anchoredPosition = new Vector2(0f, 6f);
+            hrt.sizeDelta = new Vector2(Mathf.Min(bagGrid.headerWidth, gridW + pad), bagGrid.headerHeight);
+            header.raycastTarget = false;
+            if (!YardInventoryArt.Apply(header, "window/header_plate_9slice", true))
+                header.color = new Color(0.16f, 0.14f, 0.11f, 0.96f);
+            Text bTitle = MakeText("Title", header.transform, "Death Bag", 18, TextAnchor.MiddleCenter);
+            bTitle.rectTransform.anchorMin = Vector2.zero;
+            bTitle.rectTransform.anchorMax = Vector2.one;
+            bTitle.rectTransform.offsetMin = Vector2.zero;
+            bTitle.rectTransform.offsetMax = Vector2.zero;
+            bTitle.raycastTarget = false;
+        }
         panel = root.gameObject;
         YardWindowFit.Register(root.rectTransform);
 
@@ -815,9 +847,10 @@ public class YardDeathBag : MonoBehaviour, IYardStore
             fr.anchorMin = new Vector2(0f, 0f);
             fr.anchorMax = new Vector2(0f, 0f);
             fr.pivot = new Vector2(0.5f, 0.5f);
-            fr.anchoredPosition = new Vector2(16f + col * (slot + gap) + slot * 0.5f, height - 16f - row * (slot + gap) - slot * 0.5f);
+            fr.anchoredPosition = new Vector2(pad + col * (slot + gap) + slot * 0.5f, height - pad - row * (slot + gap) - slot * 0.5f);
             fr.sizeDelta = new Vector2(slot, slot);
-            frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
+            if (!YardInventoryArt.Apply(frame, "grid/cell_normal", false))
+                frame.color = new Color(0.227f, 0.227f, 0.227f, 1f);
             var click = frame.gameObject.AddComponent<DeathBagSlot>();
             click.bag = this;
             click.index = i;

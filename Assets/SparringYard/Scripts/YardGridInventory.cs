@@ -545,7 +545,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
     void BuildCells()
     {
         YardTuning.GridInventoryGroup g = Tuning();
-        int cellSize = Mathf.Max(8, g.cellSize);
+        int cellSize = g.EffectiveCellSize;
         int border = Mathf.Max(0, g.cellBorder);
         int pitch = g.CellPitch;
         int outer = cellSize + border * 2;
@@ -677,6 +677,20 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             {
                 if (!YardInventoryArt.Apply(bg, "grid/occupied_block_backdrop_9slice", true))
                     bg.color = g.itemFillColor;
+                if (YardCozyArt.Enabled)
+                {
+                    var outlineGo = new GameObject("Outline");
+                    outlineGo.transform.SetParent(tileGo.transform, false);
+                    var outlineImg = outlineGo.AddComponent<Image>();
+                    outlineImg.raycastTarget = false;
+                    var ort = outlineImg.rectTransform;
+                    ort.anchorMin = Vector2.zero;
+                    ort.anchorMax = Vector2.one;
+                    ort.offsetMin = Vector2.zero;
+                    ort.offsetMax = Vector2.zero;
+                    if (!YardInventoryArt.Apply(outlineImg, "grid/occupied_block_outline_9slice", true))
+                        Object.Destroy(outlineGo);
+                }
             }
             else if (artCell)
             {
@@ -699,14 +713,17 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             irt.anchorMax = new Vector2(0.5f, 0.5f);
             irt.pivot = new Vector2(0.5f, 0.5f);
             irt.anchoredPosition = Vector2.zero;
+            float cozyIcon = YardCozyArt.Enabled ? g.EffectiveIconSize : 0f;
+            float iw = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxW - 8f) : pxW);
+            float ih = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxH - 8f) : pxH);
             if (item.rotated)
             {
-                irt.sizeDelta = new Vector2(pxH, pxW);
+                irt.sizeDelta = new Vector2(ih, iw);
                 irt.localRotation = Quaternion.Euler(0f, 0f, -90f);
             }
             else
             {
-                irt.sizeDelta = new Vector2(pxW, pxH);
+                irt.sizeDelta = new Vector2(iw, ih);
                 irt.localRotation = Quaternion.identity;
             }
 
