@@ -135,7 +135,7 @@ MonoBehaviour:
     unloadDistanceChunks: 2
     spawnsPerFrame: 24
     worldSeed: 41
-    worldSizeChunks: 32
+    worldSizeChunks: 64
     oceanBorderTiles: 24
   biomes:
     biomeSizeTiles: 36
