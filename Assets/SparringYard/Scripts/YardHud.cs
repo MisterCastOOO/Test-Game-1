@@ -13,6 +13,7 @@ public class YardHud : MonoBehaviour
     float thirstShown = -1f;
     float hungerShown = -1f;
     float sleepShown = -1f;
+    TopDownWalker player;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -173,7 +174,7 @@ public class YardHud : MonoBehaviour
     void Update()
     {
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
-        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
         float thirst = 0.5f;
         float hunger = 1f;
