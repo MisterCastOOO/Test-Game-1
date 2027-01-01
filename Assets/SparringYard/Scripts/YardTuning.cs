@@ -43,7 +43,7 @@ public class YardTuning : ScriptableObject
         public float hungerEmptyHours = 36f;
 
         // Starvation starts when thirst or hunger is at or below this value.
-        [Tooltip("Health starts draining when thirst or hunger is at or below this value.")]
+        [Tooltip("Health starts draining when thirst or hunger is at or below this percentage of its maximum.")]
         public int starvationThreshold = 10;
 
         // Game days for starvation to drain health from full to zero.
@@ -437,6 +437,9 @@ public class YardTuning : ScriptableObject
 
         [Tooltip("Sleep at or below this value: the player is exhausted and moves slower.")]
         public float exhaustedThreshold = 10f;
+
+        [Tooltip("Health lost per game hour while exhausted (sleep at or below the exhausted threshold). 0 disables it.")]
+        public float exhaustedHealthDrainPerHour = 1f;
 
         [Tooltip("How much slower an exhausted player moves. 0.15 means 15% slower.")]
         public float exhaustedSlowFraction = 0.15f;
@@ -1579,7 +1582,10 @@ public class PickingGroup
         [Tooltip("Warmth threshold at or below which the Cold warning appears.")]
         public float coldWarningThreshold = 25f;
 
-        [Tooltip("Health lost per game hour when warmth reaches 0.")]
+        [Tooltip("Warmth at or below this percentage of maximum is freezing and drains health.")]
+        public float freezingThresholdPercent = 10f;
+
+        [Tooltip("Health lost per game hour while freezing.")]
         public float freezingHealthDrainPerHour = 2f;
 
         [Tooltip("Hides needed to craft a hide cloak.")]
@@ -1992,6 +1998,14 @@ public class PickingGroup
         public float headMildIntensity = 1f;
         public float headSevereIntensity = 1f;
         [Tooltip("Multiplier for the head ghost mask's own alpha.")] public float ghostIntensity = 1f;
+        [Tooltip("Daze star height above the drawn character's feet, in units (16 pixels = 1 unit).")]
+        public float starsHeight = 1.5625f;
+        [Tooltip("Additional height while a helmet is equipped. All four directions can overlap the helmet without it.")]
+        public float starsHelmetExtraHeight = 0.0625f;
+        [Tooltip("Directional adjustment added to the daze star height.")] public float starsSouthOffset = 0f;
+        [Tooltip("Directional adjustment added to the daze star height.")] public float starsNorthOffset = 0f;
+        [Tooltip("Directional adjustment added to the daze star height.")] public float starsEastOffset = 0f;
+        [Tooltip("Directional adjustment added to the daze star height.")] public float starsWestOffset = 0f;
         [Tooltip("Seconds to fade in or out.")] public float fadeSeconds = 0.5f;
     }
 

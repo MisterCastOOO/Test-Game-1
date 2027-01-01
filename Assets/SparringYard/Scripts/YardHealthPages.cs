@@ -68,6 +68,10 @@ public class YardHealthPages : MonoBehaviour
     Text healthTooltipText;
 
     readonly StatRowUi[] statRows = new StatRowUi[9];
+    RectTransform statsViewport;
+    RectTransform statsContent;
+    float statsScroll;
+    float statsMaxScroll;
     RectTransform statsTooltip;
     Text statsTooltipText;
 
@@ -183,10 +187,13 @@ public class YardHealthPages : MonoBehaviour
         PlaceTopLeft(statsRootRt, left, top, width, height);
 
         Image panel = MakePanel(statsRoot.transform, "StatsPanel", 0f, 0f, width, height);
-        Color ink = cozyUi ? CozyInk : LightInk;
+        panel.sprite = null;
+        panel.color = new Color(0.12f, 0.09f, 0.06f, 1f);
+        Color ink = new Color(0.98f, 0.94f, 0.84f, 1f);
 
-        Text header = MakeText(panel.transform, "StatsTitle", "Survival Stats", 18, TextAnchor.MiddleLeft, ink);
-        PlaceTopLeft(header.rectTransform, 16f, 8f, width - 32f, 26f);
+        Text header = MakeText(panel.transform, "StatsTitle", "Survival Stats", 24, TextAnchor.MiddleLeft, ink);
+        header.fontStyle = FontStyle.Bold;
+        PlaceTopLeft(header.rectTransform, 12f, 6f, width - 24f, 32f);
 
         string[] keys = { "health", "stamina", "mana", "hunger", "thirst", "sleep", "warmth", "cleanliness", "mental" };
         string[] names = { "Health", "Stamina", "Mana", "Hunger", "Thirst", "Sleep", "Warmth", "Cleanliness", "Mental State" };
@@ -204,58 +211,91 @@ public class YardHealthPages : MonoBehaviour
             new Color(0.68f, 0.46f, 0.78f, 1f)
         };
 
-        float listTop = 40f;
-        float rowH = Mathf.Clamp((height - listTop - 14f) / 9f, 28f, 44f);
-        float padX = 16f;
-        float iconSize = Mathf.Min(28f, rowH - 6f);
-        float nameW = 136f;
-        float valueW = 130f;
-        float statusW = 110f;
-        float barX = padX + iconSize + 10f + nameW + 8f;
-        float barW = Mathf.Max(120f, width - barX - valueW - statusW - padX * 2f - 16f);
-        float barH = Mathf.Min(20f, rowH - 10f);
+        float listTop = 44f;
+        bool wide = width >= 940f;
+        float minRow = wide ? 34f : 46f;
+        float rowH = Mathf.Clamp((height - listTop - 8f) / 9f, minRow, wide ? 48f : 56f);
+        float padX = 8f;
+        float rowW = width - padX * 2f;
+        float total = 9f * rowH;
+        float viewH = Mathf.Max(1f, height - listTop - 8f);
+        statsMaxScroll = Mathf.Max(0f, total - viewH);
+        statsScroll = 0f;
+        statsViewport = panel.rectTransform;
 
+        Image viewport = MakeBox(panel.transform, "StatsViewport", 0f, listTop, width, viewH, new Color(0f, 0f, 0f, 0f));
+        viewport.gameObject.AddComponent<RectMask2D>();
+        statsViewport = viewport.rectTransform;
+        var contentGo = new GameObject("StatsContent", typeof(RectTransform));
+        contentGo.transform.SetParent(statsViewport, false);
+        statsContent = contentGo.GetComponent<RectTransform>();
+        PlaceTopLeft(statsContent, 0f, 0f, width, total);
+
+        float iconSize = 26f;
         Sprite frameSprite = YardInventoryArt.GetStatus("bar_frame_compact_9slice");
         if (frameSprite == null) frameSprite = YardInventoryArt.GetStatus("bar_frame_9slice");
         Sprite bgSprite = YardInventoryArt.GetStatus("bar_bg");
 
         for (int i = 0; i < 9; i++)
         {
-            float y = listTop + i * rowH;
-            var rowGo = new GameObject("StatRow_" + keys[i], typeof(RectTransform));
-            rowGo.transform.SetParent(panel.transform, false);
-            var rrt = rowGo.GetComponent<RectTransform>();
-            PlaceTopLeft(rrt, padX, y, width - padX * 2f, rowH);
+            float y = i * rowH;
+            Image rowBg = MakeBox(statsContent, "StatRow_" + keys[i], padX, y, rowW, rowH - 2f,
+                i % 2 == 0 ? new Color(0.20f, 0.14f, 0.09f, 1f) : new Color(0.16f, 0.11f, 0.07f, 1f));
+            var rrt = rowBg.rectTransform;
 
-            Image icon = MakeBox(rrt, "Icon", 0f, (rowH - iconSize) * 0.5f, iconSize, iconSize, fallbacks[i]);
+            Image icon = MakeBox(rrt, "Icon", 6f, (rowH - 2f - iconSize) * 0.5f, iconSize, iconSize, fallbacks[i]);
             Text letter = MakeText(icon.transform, "Letter", letters[i], 14, TextAnchor.MiddleCenter, Color.white);
             PlaceTopLeft(letter.rectTransform, 0f, 0f, iconSize, iconSize);
 
-            Text nameTxt = MakeText(rrt, "Name", names[i], 15, TextAnchor.MiddleLeft, ink);
-            PlaceTopLeft(nameTxt.rectTransform, iconSize + 10f, 0f, nameW, rowH);
+            Text nameTxt = MakeText(rrt, "Name", names[i], 20, TextAnchor.MiddleLeft, ink);
+            Text valTxt = MakeText(rrt, "Value", "", 19, TextAnchor.MiddleRight, ink);
+            Text stTxt = MakeText(rrt, "Status", "", 19, TextAnchor.MiddleRight, ink);
+            nameTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            valTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            stTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            float localBarX = iconSize + 10f + nameW + 8f;
-            float barY = (rowH - barH) * 0.5f;
+            float localBarX, barY, barW, barH;
+            float innerLeft = 6f + iconSize + 10f;
+            if (wide)
+            {
+                float nameW = 170f;
+                float valueW = 200f;
+                float statusW = 135f;
+                localBarX = innerLeft + nameW + 8f;
+                barW = rowW - localBarX - valueW - statusW - 28f;
+                barH = 20f;
+                barY = (rowH - 2f - barH) * 0.5f;
+                PlaceTopLeft(nameTxt.rectTransform, innerLeft, 0f, nameW, rowH - 2f);
+                PlaceTopLeft(valTxt.rectTransform, localBarX + barW + 10f, 0f, valueW, rowH - 2f);
+                PlaceTopLeft(stTxt.rectTransform, rowW - 8f - statusW, 0f, statusW, rowH - 2f);
+            }
+            else
+            {
+                // Two lines keep large text readable without widening the inventory.
+                float topH = 27f;
+                float statusW = 130f;
+                localBarX = innerLeft;
+                barH = Mathf.Min(14f, rowH - topH - 7f);
+                barY = topH + (rowH - 2f - topH - barH) * 0.5f;
+                float valueW = 190f;
+                barW = Mathf.Max(60f, rowW - 8f - innerLeft - valueW - 10f);
+                PlaceTopLeft(nameTxt.rectTransform, innerLeft, 0f, rowW - innerLeft - statusW - 12f, topH);
+                PlaceTopLeft(stTxt.rectTransform, rowW - 8f - statusW, 0f, statusW, topH);
+                PlaceTopLeft(valTxt.rectTransform, rowW - 8f - valueW, 24f, valueW, rowH - 25f);
+            }
+
             if (frameSprite != null)
             {
                 Image frame = MakeBox(rrt, "Frame", localBarX, barY, barW, barH, Color.white);
                 frame.sprite = frameSprite;
                 frame.type = Image.Type.Sliced;
             }
-            float inset = frameSprite != null ? 4f : 1f;
+            float inset = frameSprite != null ? (wide ? 4f : 2f) : 1f;
             float trackW = Mathf.Max(4f, barW - 2f * inset);
             float trackH = Mathf.Max(4f, barH - 2f * inset);
             Image track = MakeBox(rrt, "Track", localBarX + inset, barY + inset, trackW, trackH, new Color(0.20f, 0.18f, 0.16f, 1f));
             if (bgSprite != null) { track.sprite = bgSprite; track.color = Color.white; }
             Image fill = MakeBox(track.transform, "Fill", 0f, 0f, trackW, trackH, fallbacks[i]);
-
-            float valX = localBarX + barW + 10f;
-            Text valTxt = MakeText(rrt, "Value", "", 14, TextAnchor.MiddleRight, ink);
-            PlaceTopLeft(valTxt.rectTransform, valX, 0f, valueW, rowH);
-
-            float stX = valX + valueW + 10f;
-            Text stTxt = MakeText(rrt, "Status", "", 14, TextAnchor.MiddleLeft, ink);
-            PlaceTopLeft(stTxt.rectTransform, stX, 0f, statusW, rowH);
 
             statRows[i] = new StatRowUi
             {
@@ -405,11 +445,11 @@ public class YardHealthPages : MonoBehaviour
             "Drink water to restore. Health drains when dehydrated (<= 10%).");
 
         SetStatRow(5, player.Sleep, player.maxSleep, false, "Rested", "Tired", "Exhausted",
-            "Sleep at night beside a lit campfire or bed. Exhaustion slows movement.");
+            "Sleep at night beside a lit campfire or bed. Exhaustion slows movement and drains health (<= 10%).");
 
         if (warmth != null)
             SetStatRow(6, warmth.Value, warmth.Max, false, "Warm", "Cold", "Freezing",
-                "Stand near a lit campfire or wear a cloak. Freezing drains health.");
+                "Stand near a lit campfire or wear a cloak. Freezing drains health (<= 10%).");
 
         if (clean != null)
         {
@@ -424,6 +464,16 @@ public class YardHealthPages : MonoBehaviour
                 "Campfires, cooked food and sleep improve mental state.");
 
         // Hover tooltip over stat rows
+        bool inStatsView = false;
+        Vector2 viewPoint;
+        if (statsViewport != null &&
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(statsViewport, Input.mousePosition, null, out viewPoint))
+            inStatsView = InRect(statsViewport.rect, viewPoint);
+        if (inStatsView && statsMaxScroll > 0f)
+            statsScroll -= Input.mouseScrollDelta.y * 48f;
+        statsScroll = Mathf.Clamp(statsScroll, 0f, statsMaxScroll);
+        if (statsContent != null) statsContent.anchoredPosition = new Vector2(0f, statsScroll);
+
         string tip = null;
         for (int i = 0; i < statRows.Length; i++)
         {
@@ -431,7 +481,7 @@ public class YardHealthPages : MonoBehaviour
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(statRows[i].rowRt, Input.mousePosition, null, out local))
             {
                 Rect r = statRows[i].rowRt.rect;
-                if (InRect(r, local))
+                if (inStatsView && InRect(r, local))
                 {
                     tip = statRows[i].tip;
                     break;
@@ -483,9 +533,9 @@ public class YardHealthPages : MonoBehaviour
         row.valueText.text = Mathf.RoundToInt(value) + " / " + Mathf.RoundToInt(max) + " (" + pct + "%)";
         row.statusText.text = lvl == YardStatusPanel.WarningLevel.Red ? redLabel
             : lvl == YardStatusPanel.WarningLevel.Yellow ? yellowLabel : okLabel;
-        row.statusText.color = lvl == YardStatusPanel.WarningLevel.Red ? RedColor
-            : lvl == YardStatusPanel.WarningLevel.Yellow ? (cozyUi ? new Color(0.58f, 0.42f, 0.04f, 1f) : YellowColor)
-            : (cozyUi ? CozyInk : LightInk);
+        row.statusText.color = lvl == YardStatusPanel.WarningLevel.Red ? new Color(1f, 0.55f, 0.48f, 1f)
+            : lvl == YardStatusPanel.WarningLevel.Yellow ? YellowColor
+            : new Color(0.98f, 0.94f, 0.84f, 1f);
         row.tip = row.displayName + ": " + row.valueText.text + " — " + row.statusText.text + "\n" + desc;
     }
 
@@ -508,7 +558,7 @@ public class YardHealthPages : MonoBehaviour
         row.barFill.rectTransform.sizeDelta = new Vector2(0f, row.barTrack.sizeDelta.y);
         row.valueText.text = "Locked";
         row.statusText.text = "No spell yet";
-        row.statusText.color = cozyUi ? new Color(0.40f, 0.32f, 0.24f, 1f) : new Color(0.65f, 0.65f, 0.65f, 1f);
+        row.statusText.color = new Color(0.82f, 0.77f, 0.68f, 1f);
         row.tip = "Mana: Locked\nUnlocks when you learn your first spell.";
     }
 

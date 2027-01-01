@@ -35,6 +35,31 @@ public class YardStatusPanel : MonoBehaviour
 
     public static float CurrentHudWidth { get; private set; } = NativeWidth * NativeScale;
     public static float CurrentHudHeight { get; private set; } = NativeHeightNoMana * NativeScale;
+    static YardStatusPanel statusInstance;
+
+    // Bounds of the HUD, warning badges and clock, in screen pixels from the top-left.
+    public static Rect HudAndClockScreenRect()
+    {
+        Rect clock = YardTime.ClockScreenRect();
+        YardStatusPanel st = statusInstance;
+        if (st == null || st.hudRoot == null || !st.gameObject.activeInHierarchy) return clock;
+        float scale = st.hudCanvas != null && st.hudCanvas.scaleFactor > 0.0001f ? st.hudCanvas.scaleFactor : 1f;
+        float right = Screen.width + st.hudRoot.anchoredPosition.x * scale;
+        float top = -st.hudRoot.anchoredPosition.y * scale;
+        float left = right - st.panel.sizeDelta.x * scale;
+        float bottom = top + st.panel.sizeDelta.y * scale;
+        foreach (BadgeSlot badge in st.badges)
+        {
+            if (badge.img == null || !badge.img.gameObject.activeSelf) continue;
+            left = Mathf.Min(left, right + badge.hitRect.x * scale - 2f);
+            bottom = Mathf.Max(bottom, top - badge.hitRect.y * scale + 2f);
+        }
+        float x = Mathf.Min(left, clock.x);
+        float y = Mathf.Min(top, clock.y);
+        float r = Mathf.Max(right, clock.x + clock.width);
+        float b = Mathf.Max(bottom, clock.y + clock.height);
+        return new Rect(x, y, r - x, b - y);
+    }
 
     public static WarningLevel StatWarningLevel(float value, float max)
     {
@@ -85,6 +110,9 @@ public class YardStatusPanel : MonoBehaviour
     Image panelBg;
     RectTransform tooltip;
     Text tooltipText;
+    Image tooltipBg;
+    const float TipPadding = 18f;
+    Canvas hudCanvas;
     Font font;
     TopDownWalker player;
     bool cozyUi;
@@ -104,6 +132,8 @@ public class YardStatusPanel : MonoBehaviour
         var canvasGo = new GameObject("StatusPanelCanvas");
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.AddComponent<Canvas>();
+        hudCanvas = canvas;
+        statusInstance = this;
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = t.sortingOrder;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
@@ -146,22 +176,18 @@ public class YardStatusPanel : MonoBehaviour
         for (int i = 0; i < 8; i++)
             badges.Add(MakeBadgeSlot(i));
 
-        // Tooltip below/left of the HUD panel.
-        float tipW = Mathf.Max(220f, t.tooltipWidth);
-        float tipH = 110f;
-        Image tipBorder = Box(hudRoot, "Tooltip", 0f, 0f, tipW, tipH, t.borderColor);
+        // High-contrast tooltip, sized to its text.
+        float tipW = 380f;
+        float tipH = 130f;
+        Image tipBorder = Box(hudRoot, "Tooltip", 0f, 0f, tipW, tipH, new Color(0.86f, 0.76f, 0.58f, 1f));
         tooltip = tipBorder.rectTransform;
         tooltip.anchorMin = tooltip.anchorMax = new Vector2(1f, 1f);
         tooltip.pivot = new Vector2(1f, 1f);
         tooltip.anchoredPosition = new Vector2(0f, -(panelH + 8f));
-        if (!YardInventoryArt.Apply(tipBorder, "extras/tooltip_9slice", true))
-        {
-            Box(tooltip, "Background", t.borderWidth, t.borderWidth,
-                tipW - 2f * t.borderWidth, tipH - 2f * t.borderWidth, t.backgroundColor);
-        }
-        Color ink = cozyUi ? CozyInk : t.textColor;
-        tooltipText = Label(tooltip, "Text", 14f, 10f, tipW - 28f, tipH - 20f,
-            15, TextAnchor.UpperLeft, ink);
+        tooltipBg = Box(tooltip, "Background", 2f, 2f, tipW - 4f, tipH - 4f, new Color(0.07f, 0.05f, 0.04f, 0.98f));
+        tooltipText = Label(tooltip, "Text", TipPadding, TipPadding, tipW - 2f * TipPadding, tipH - 2f * TipPadding,
+            21, TextAnchor.UpperLeft, new Color(1f, 0.97f, 0.89f, 1f));
+        tooltipText.fontStyle = FontStyle.Bold;
         tooltip.gameObject.SetActive(false);
 
         Refresh();
@@ -225,10 +251,16 @@ public class YardStatusPanel : MonoBehaviour
         row.barTrack = track.rectTransform;
         row.bar = Box(track.transform, "Fill", 0f, 0f, trackW, trackH, fallbackColor);
 
-        float valX = barX + barW + 2f * NativeScale;
-        float valW = Mathf.Max(24f, panelW - valX - 4f * NativeScale);
-        Color ink = cozyUi ? CozyInk : t.textColor;
-        row.value = Label(row.root.transform, "Value", valX, 0f, valW, iconSize, 14, TextAnchor.MiddleRight, ink);
+        // Keep the number inside the bar's fill area, clear of the bar frame.
+        row.value = Label(row.root.transform, "Value", barX + inset + 4f, barY + inset, trackW - 8f, trackH,
+            13, TextAnchor.MiddleCenter, new Color(1f, 0.98f, 0.92f, 1f));
+        row.value.fontStyle = FontStyle.Bold;
+        row.value.horizontalOverflow = HorizontalWrapMode.Overflow;
+        AddOutline(row.value);
+        Shadow shadow = row.value.gameObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 1f);
+        shadow.effectDistance = new Vector2(0f, -1f);
+        row.value.GetComponent<Outline>().effectDistance = new Vector2(1f, -1f);
         return row;
     }
 
@@ -335,7 +367,7 @@ public class YardStatusPanel : MonoBehaviour
         AddStatWarning("thirst", "T", player.Thirst, player.maxThirst, "Thirsty", "Dehydrated", false,
             "Thirst", "Health drains while dehydrated. Drink water to recover.");
         AddStatWarning("sleep", "Z", player.Sleep, player.maxSleep, "Tired", "Exhausted", false,
-            "Sleep", "Movement slows when exhausted. Sleep beside a lit campfire or bed at night.");
+            "Sleep", "Exhaustion slows movement and drains health. Sleep beside a lit campfire or bed at night.");
 
         YardWarmth warmth = YardWarmth.Current;
         if (warmth != null)
@@ -514,8 +546,34 @@ public class YardStatusPanel : MonoBehaviour
         if (tooltip.gameObject.activeSelf != show) tooltip.gameObject.SetActive(show);
         if (show)
         {
+            tooltip.SetAsLastSibling();
+            float scale = hudCanvas != null && hudCanvas.scaleFactor > 0.0001f ? hudCanvas.scaleFactor : 1f;
+            const float margin = 8f;
+            float tipW = Mathf.Min(380f, Mathf.Max(1f, (Screen.width - 2f * margin) / scale));
+            tooltipText.rectTransform.sizeDelta = new Vector2(Mathf.Max(1f, tipW - 2f * TipPadding), tooltipText.rectTransform.sizeDelta.y);
             if (tooltipText.text != tip) tooltipText.text = tip;
-            tooltip.anchoredPosition = new Vector2(0f, -(panel.sizeDelta.y + 8f));
+            float textH = Mathf.Ceil(tooltipText.preferredHeight);
+            float tipH = Mathf.Min(textH + 2f * TipPadding, Mathf.Max(1f, (Screen.height - 2f * margin) / scale));
+            tooltip.sizeDelta = new Vector2(tipW, tipH);
+            tooltipBg.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, tipW - 4f), Mathf.Max(0f, tipH - 4f));
+            tooltipText.rectTransform.sizeDelta = new Vector2(Mathf.Max(1f, tipW - 2f * TipPadding), Mathf.Max(1f, tipH - 2f * TipPadding));
+
+            float hudRight = Screen.width + hudRoot.anchoredPosition.x * scale;
+            float hudTop = -hudRoot.anchoredPosition.y * scale;
+            float w = tipW * scale;
+            float h = tipH * scale;
+            float left = hudRight - w;
+            float top = hudTop + (panel.sizeDelta.y + 8f) * scale;
+            if (YardTime.Current != null)
+            {
+                Rect clock = YardTime.ClockScreenRect();
+                if (left < clock.x + clock.width && left + w > clock.x &&
+                    top < clock.y + clock.height + margin && top + h > clock.y)
+                    top = Mathf.Max(top, clock.y + clock.height + margin);
+            }
+            left = Mathf.Clamp(left, margin, Mathf.Max(margin, Screen.width - margin - w));
+            top = Mathf.Clamp(top, margin, Mathf.Max(margin, Screen.height - margin - h));
+            tooltip.anchoredPosition = new Vector2((left + w - hudRight) / scale, -(top - hudTop) / scale);
         }
     }
 

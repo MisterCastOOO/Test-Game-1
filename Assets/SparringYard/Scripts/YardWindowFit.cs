@@ -38,31 +38,33 @@ public static class YardWindowFit
         float hotWidth = pack.HotbarSlotCount * hotSize + (pack.HotbarSlotCount - 1) * hotGap;
         float edge = Mathf.Max(0f, q.windowScreenMargin);
         bool hotbarRight = false;
+        // Keep a fixed screen-pixel gap even when both windows are scaled down.
+        float sideGap = side != null ? Mathf.Max(16f, q.windowGap) : 0f;
 
         if (pack.IsOpen || side != null)
         {
             float margin = edge;
             float above = Mathf.Max(q.windowAboveHeight, g.headerHeight);
-            float width = Mathf.Max(1f, p.sizeDelta.x + (side != null ? q.windowGap + side.sizeDelta.x : 0f));
+            float width = Mathf.Max(1f, p.sizeDelta.x + (side != null ? side.sizeDelta.x : 0f));
             float body = Mathf.Max(p.sizeDelta.y, side != null ? side.sizeDelta.y : 0f);
             for (int pass = 0; pass < 2; pass++)
             {
                 scale = 1f;
                 left = g.windowLeft;
                 top = g.windowTop;
-                bool originalFits = left + width + margin <= sw && top + body + margin <= sh;
+                bool originalFits = left + width + sideGap + margin <= sw && top + body + margin <= sh;
                 if (pass == 1 && top < margin + above) originalFits = false;
                 if (!originalFits)
                 {
-                    scale = Mathf.Min(1f, Mathf.Min(Mathf.Max(1f, sw - 2f * margin) / width,
+                    scale = Mathf.Min(1f, Mathf.Min(Mathf.Max(1f, sw - 2f * margin - sideGap) / width,
                         Mathf.Max(1f, sh - 2f * margin) / Mathf.Max(1f, above + body)));
-                    left = Mathf.Clamp(left, margin, Mathf.Max(margin, sw - margin - width * scale));
+                    left = Mathf.Clamp(left, margin, Mathf.Max(margin, sw - margin - width * scale - sideGap));
                     top = Mathf.Clamp(top, margin + above * scale,
                         Mathf.Max(margin + above * scale, sh - margin - body * scale));
                 }
                 if (pass == 1 || !pack.IsOpen) break;
                 // Cozy UI keeps the hotbar above the inventory, even when the right side has room (720p).
-                hotbarRight = !YardCozyArt.UiEnabled && left + width * scale + Mathf.Max(0f, q.windowGap) + hotWidth * scale + margin <= sw;
+                hotbarRight = !YardCozyArt.UiEnabled && left + width * scale + sideGap + Mathf.Max(0f, q.windowGap) + hotWidth * scale + margin <= sw;
                 if (hotbarRight) break;
                 // A side container can take the room on the right; leave enough space above instead.
                 above = Mathf.Max(above, hotSize + 8f);
@@ -76,8 +78,8 @@ public static class YardWindowFit
             float hy;
             if (hotbarRight)
             {
-                float windowsWidth = p.sizeDelta.x + (side != null ? q.windowGap + side.sizeDelta.x : 0f);
-                hx = left + windowsWidth * scale + Mathf.Max(0f, q.windowGap);
+                float windowsWidth = p.sizeDelta.x + (side != null ? side.sizeDelta.x : 0f);
+                hx = left + windowsWidth * scale + sideGap + Mathf.Max(0f, q.windowGap);
                 // Align with the bottom of the inventory, below the status panel.
                 hy = top + (p.sizeDelta.y - hotSize) * scale;
             }
@@ -110,10 +112,10 @@ public static class YardWindowFit
                 // Keep container windows clear of the compact minimal status HUD and clock in the top-right corner.
                 float hudW = YardStatusPanel.CurrentHudWidth + 32f;
                 float hudH = YardStatusPanel.CurrentHudHeight + 68f;
-                float sideRight = left + (p.sizeDelta.x + q.windowGap) * scale + s.sizeDelta.x * scale;
+                float sideRight = left + p.sizeDelta.x * scale + sideGap + s.sizeDelta.x * scale;
                 if (sideRight > sw - hudW && sideTop < hudH) sideTop = hudH;
             }
-            Set(s, new Vector2(left + (p.sizeDelta.x + q.windowGap) * scale, -sideTop), scale);
+            Set(s, new Vector2(left + p.sizeDelta.x * scale + sideGap, -sideTop), scale);
         }
     }
 

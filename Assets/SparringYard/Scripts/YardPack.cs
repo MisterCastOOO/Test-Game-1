@@ -85,7 +85,7 @@ public partial class YardPack : MonoBehaviour
 
     RectTransform panelRt;
     float builtWinH;
-    public const float CraftAreaReserve = 190f;
+    public const float CraftAreaReserve = 184f;
     public const float TabBarHeight = 38f;
     int activeTab;
     GameObject inventoryPage;
@@ -97,7 +97,47 @@ public partial class YardPack : MonoBehaviour
     static readonly string[] TabNames = { "Inventory", "Health", "Stats" };
     public bool IsInventoryTab { get { return activeTab == 0; } }
     // The cozy frame and footer need more room below the crafting list.
-    public const float CozyCraftBottomInset = 42f;
+    public const float CozyCraftBottomInset = 30f;
+
+    // Compact spacing belongs only to the player's inventory; chest frames keep their own tuning.
+    public static float PackContentInset(YardTuning.GridInventoryGroup g)
+    {
+        return Mathf.Min(g.windowBorder + g.contentInset, 24f);
+    }
+
+    public static float PackContentTop(YardTuning.GridInventoryGroup g)
+    {
+        return Mathf.Max(PackContentInset(g) + TabBarHeight, g.windowBorder + 44f);
+    }
+
+    public static float PackBottomInset(YardTuning.GridInventoryGroup g)
+    {
+        return YardCozyArt.UiEnabled ? Mathf.Max(24f, CozyCraftBottomInset) : Mathf.Max(24f, Mathf.Min(g.windowBorder, 30f));
+    }
+
+    public static float PackEquipGap(YardTuning.GridInventoryGroup g)
+    {
+        return Mathf.Min(g.equipGap, 6f);
+    }
+
+    public static float PackEquipSize(YardTuning.GridInventoryGroup g)
+    {
+        return g.equipColumn;
+    }
+
+    public static float PackGridGap(YardTuning.GridInventoryGroup g)
+    {
+        return Mathf.Min(g.equipToPackGap, 12f);
+    }
+
+    public static float CraftTop(YardTuning.GridInventoryGroup g)
+    {
+        float ey = PackContentTop(g) + 22f;
+        Vector2 gridPx = YardGridWidget.GridPixelSize(g.packCols, g.packRows);
+        float weightY = ey + 2f * (PackEquipSize(g) + PackEquipGap(g)) + PackEquipSize(g) + 30f;
+        float weightBottom = weightY + 6f + g.weightBarHeight;
+        return Mathf.Max(ey + gridPx.y, weightBottom) + 12f;
+    }
     int selectedHot;
     int rotatedFrame = -1;
     readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
@@ -1519,30 +1559,20 @@ public partial class YardPack : MonoBehaviour
     void BuildPack(Transform canvas)
     {
         YardTuning.GridInventoryGroup g = GridTuning;
-        float winW = g.windowWidth;
-        float winH = g.windowHeight;
-        if (YardCozyArt.UiEnabled)
-        {
-            // Size the frame from the effective cell pitch so the grid and crafting area stay inside it.
-            Vector2 cozyGrid = YardGridWidget.GridPixelSize(g.packCols, g.packRows);
-            float cozyContentL = g.windowBorder + g.contentInset;
-            float cozyEquipW = 3f * g.equipColumn + 2f * g.equipGap;
-            float cozyRight = cozyContentL + cozyEquipW + g.equipToPackGap + cozyGrid.x + cozyContentL;
-            float cozyBottom = cozyContentL + TabBarHeight + 22f + cozyGrid.y + 18f + CraftAreaReserve + Mathf.Max(g.windowBorder, CozyCraftBottomInset);
-            winW = Mathf.Max(winW, cozyRight);
-            winH = Mathf.Max(winH, cozyBottom);
-        }
-        else
-        {
-            winH += TabBarHeight;
-        }
+        // Size both UI styles to their content without changing inventory cell sizes.
+        Vector2 packPixels = YardGridWidget.GridPixelSize(g.packCols, g.packRows);
+        float sideInset = PackContentInset(g);
+        float equipmentWidth = 3f * PackEquipSize(g) + 2f * PackEquipGap(g);
+        float winW = sideInset * 2f + equipmentWidth + PackGridGap(g) + packPixels.x;
+        // The Stats page and tabs share this window.
+        winW = Mathf.Max(winW, sideInset * 2f + 476f);
+        float winH = CraftTop(g) + CraftAreaReserve + PackBottomInset(g);
         builtWinH = winH;
         float border = g.windowBorder;
-        float inset = g.contentInset;
-        float contentL = border + inset;
-        float contentT = border + inset + TabBarHeight;
-        float equipCol = g.equipColumn;
-        float equipGap = g.equipGap;
+        float contentL = sideInset;
+        float contentT = PackContentTop(g);
+        float equipCol = PackEquipSize(g);
+        float equipGap = PackEquipGap(g);
         float equipW = 3f * equipCol + 2f * equipGap;
 
         float hotSize = g.EffectiveHotbarSlotSize;
@@ -1715,7 +1745,7 @@ public partial class YardPack : MonoBehaviour
             fill.color = new Color(0.72f, 0.62f, 0.38f, 1f);
 
         // Backpack on the right.
-        float gx = contentL + equipW + g.equipToPackGap;
+        float gx = contentL + equipW + PackGridGap(g);
         Vector2 gridPx = YardGridWidget.GridPixelSize(packGrid.Cols, packGrid.Rows);
         Text packTitle = MakeText("BackpackTitle", inventoryPage.transform, "Backpack", 20, TextAnchor.MiddleCenter);
         PlaceTopLeft(packTitle.rectTransform, gx, contentT, gridPx.x, 22f);
@@ -1732,14 +1762,14 @@ public partial class YardPack : MonoBehaviour
         packWidget.Init(packGrid, this, null, font);
 
         // Divider above the crafting area.
-        float cy = ey + gridPx.y + 18f;
+        float cy = CraftTop(g);
         var div = NewImage("CraftDivider", inventoryPage.transform, null);
-        PlaceTopLeft(div.rectTransform, contentL, cy - 10f, winW - 2f * border - 2f * inset, 5f);
+        PlaceTopLeft(div.rectTransform, contentL, cy - 8f, winW - 2f * contentL, 5f);
         div.raycastTarget = false;
         if (!YardInventoryArt.Apply(div, "extras/divider_horizontal_9slice", true))
             div.color = new Color(0.45f, 0.40f, 0.30f, 1f);
         var orn = NewImage("CraftOrnament", inventoryPage.transform, null);
-        PlaceTopLeft(orn.rectTransform, contentL + (winW - 2f * border - 2f * inset) * 0.5f - 4f, cy - 10f, 9f, 5f);
+        PlaceTopLeft(orn.rectTransform, contentL + (winW - 2f * contentL) * 0.5f - 4f, cy - 8f, 9f, 5f);
         orn.raycastTarget = false;
         if (!YardInventoryArt.Apply(orn, "extras/divider_ornament", false))
             orn.color = Color.clear;
@@ -1789,7 +1819,7 @@ public partial class YardPack : MonoBehaviour
             if (tabLabels[i] != null)
             {
                 tabLabels[i].color = YardCozyArt.UiEnabled
-                    ? (active ? new Color(0.16f, 0.09f, 0.04f, 1f) : new Color(0.30f, 0.20f, 0.12f, 1f))
+                    ? (active ? new Color(0.16f, 0.09f, 0.04f, 1f) : new Color(0.953f, 0.902f, 0.784f, 1f))
                     : (active ? Color.white : new Color(0.78f, 0.76f, 0.68f, 1f));
             }
         }
@@ -2329,7 +2359,7 @@ public partial class YardPack : MonoBehaviour
         float limit = Mathf.Max(0.01f, YardTuning.Current.carryWeight.carryLimitKg);
         float frac = Mathf.Clamp01(total / limit);
         RectTransform rt = weightBarFill.rectTransform;
-        float inner = Mathf.Max(0f, GridTuning.equipColumn * 3f + GridTuning.equipGap * 2f - 8f);
+        float inner = Mathf.Max(0f, PackEquipSize(GridTuning) * 3f + PackEquipGap(GridTuning) * 2f - 8f);
         rt.sizeDelta = new Vector2(inner * frac, -8f);
         string fill = level >= 2 ? "extras/weight_bar_fill_over" : level == 1 ? "extras/weight_bar_fill_heavy" : "extras/weight_bar_fill_normal";
         if (!YardInventoryArt.Apply(weightBarFill, fill, false))

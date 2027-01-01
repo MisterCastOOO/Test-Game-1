@@ -9,7 +9,15 @@ public class YardWarmth : MonoBehaviour
     public float Value { get; private set; }
     public float Max { get { return Mathf.Max(1f, Tuning().maxWarmth); } }
     public bool IsCold { get { return Value <= Tuning().coldWarningThreshold; } }
-    public bool IsFreezing { get { return Value <= 0.01f; } }
+    float FreezingLimit
+    {
+        get
+        {
+            float limit = Max * Mathf.Clamp(Tuning().freezingThresholdPercent, 0f, 100f) / 100f;
+            return limit <= 0f ? 0.01f : limit + 0.0001f;
+        }
+    }
+    public bool IsFreezing { get { return Value <= FreezingLimit; } }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -135,12 +143,13 @@ public class YardWarmth : MonoBehaviour
         float before = Value;
         Value = Mathf.Clamp(Value + deltaPerHour * hours, 0f, Max);
 
-        if (Value <= 0.01f && g.freezingHealthDrainPerHour > 0f)
+        float freezingLimit = FreezingLimit;
+        if (Value <= freezingLimit && g.freezingHealthDrainPerHour > 0f)
         {
-            // Only the part of this step spent at 0 warmth drains health.
+            // Only the part of this step spent at or below the freezing threshold drains health.
             float freezingHours = hours;
-            if (before > 0.01f && deltaPerHour < 0f)
-                freezingHours = Mathf.Clamp(hours - before / -deltaPerHour, 0f, hours);
+            if (before > freezingLimit && deltaPerHour < 0f)
+                freezingHours = Mathf.Clamp(hours - (before - freezingLimit) / -deltaPerHour, 0f, hours);
             if (freezingHours > 0f)
                 walker.DrainHealth(g.freezingHealthDrainPerHour * freezingHours);
         }

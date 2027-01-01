@@ -167,6 +167,17 @@ public class TopDownWalker : MonoBehaviour
     // At or below the exhausted threshold, the player moves slower.
     public bool Exhausted { get { return Sleep <= YardTuning.Current.sleep.exhaustedThreshold; } }
 
+    public bool WearingHelmet
+    {
+        get
+        {
+            YardPack pack = carryPack != null ? carryPack : GetComponent<YardPack>();
+            if (pack == null) pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null) carryPack = pack;
+            return pack != null && !string.IsNullOrEmpty(pack.EquippedId(YardEquipSlot.Head));
+        }
+    }
+
     float hp = 100f;
     float seenMinutes = -1f;
 
@@ -1201,9 +1212,21 @@ public class TopDownWalker : MonoBehaviour
         seenMinutes = now;
         if (delta <= 0f) return;
         YardTuning.SurvivalGroup survival = YardTuning.Current.survival;
-        if (Hunger > survival.starvationThreshold && Thirst > survival.starvationThreshold) return;
-        float rate = maxHealth / (survival.starvationDays * 1440f);
-        if (Hunger <= 0 && Thirst <= 0) rate *= survival.bothEmptyMultiplier;
+        // Use exact values so damage starts at the same point as the red HUD warning.
+        float hunger = YardTime.Get("hunger");
+        float thirst = YardTime.Get("thirst");
+        float fraction = survival.starvationThreshold / 100f;
+        bool starving = hunger <= maxHunger * fraction + 0.0001f;
+        bool dehydrated = thirst <= maxThirst * fraction + 0.0001f;
+        float rate = 0f;
+        if (starving || dehydrated)
+        {
+            rate = maxHealth / (survival.starvationDays * 1440f);
+            if (Hunger <= 0 && Thirst <= 0) rate *= survival.bothEmptyMultiplier;
+        }
+        if (Exhausted && !YardSleep.IsSleeping)
+            rate += Mathf.Max(0f, YardTuning.Current.sleep.exhaustedHealthDrainPerHour) / 60f;
+        if (rate <= 0f) return;
         hp -= delta * rate;
         if (hp < 0f) hp = 0f;
         Health = Mathf.CeilToInt(hp);
