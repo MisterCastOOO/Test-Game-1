@@ -242,6 +242,13 @@ public class YardWeaponSkills : MonoBehaviour
         Ensure().AddXp(i, Mathf.Max(0, T.weaponSkillXpPerHit));
     }
 
+    public static void AwardKill(YardWeaponType type, int amount)
+    {
+        int i = Index(type);
+        if (i < 0 || amount <= 0) return;
+        Ensure().AddXp(i, amount);
+    }
+
     void AddXp(int i, int amount)
     {
         if (level[i] >= MaxLevel) return;

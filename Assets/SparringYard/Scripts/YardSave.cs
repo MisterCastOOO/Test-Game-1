@@ -113,6 +113,20 @@ public static class YardSave
     }
 
     [Serializable]
+    public class AnimalData
+    {
+        public int id;
+        public int kind; // 0 = rabbit, 1 = deer
+        public float x;
+        public float y;
+        public float homeX;
+        public float homeY;
+        public int health;
+        public bool dead;
+        public float diedAt;
+    }
+
+    [Serializable]
     public class ChunkData
     {
         public int cx;
@@ -123,6 +137,7 @@ public static class YardSave
         public List<int> takenPickups = new List<int>();
         public List<CampData> campfires = new List<CampData>();
         public List<DropData> drops = new List<DropData>();
+        public List<AnimalData> animals = new List<AnimalData>();
 
         public bool HasChanges()
         {
@@ -131,7 +146,8 @@ public static class YardSave
                 || (brokenBoulders != null && brokenBoulders.Count > 0)
                 || (takenPickups != null && takenPickups.Count > 0)
                 || (campfires != null && campfires.Count > 0)
-                || (drops != null && drops.Count > 0);
+                || (drops != null && drops.Count > 0)
+                || (animals != null && animals.Count > 0);
         }
     }
 

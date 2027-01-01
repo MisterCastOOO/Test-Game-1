@@ -119,6 +119,7 @@ public class SwordSwing : MonoBehaviour
             hits = Physics2D.OverlapCircleAll(from + aim * (tile * stats.hitAheadTiles), tile * stats.hitRadiusTiles);
         var seenDummy = new System.Collections.Generic.List<PracticeDummy>();
         var seenBone = new System.Collections.Generic.List<SkeletonEnemy>();
+        var seenAnimals = new System.Collections.Generic.List<YardAnimal>();
         foreach (var hit in hits)
         {
             if (hit == null) continue;
@@ -136,6 +137,20 @@ public class SwordSwing : MonoBehaviour
                 seenBone.Add(bone);
                 if (bone.Alive) { living = true; anyCombatHit = true; }
                 bone.Hit(hitDamage);
+            }
+            var animal = hit.GetComponent<YardAnimal>();
+            if (animal != null && animal.Alive && !seenAnimals.Contains(animal))
+            {
+                seenAnimals.Add(animal);
+                living = true;
+                anyCombatHit = true;
+                int killXp = animal.KillXp;
+                if (animal.Hit(hitDamage))
+                {
+                    // Credit the weapon that started this swing.
+                    if (stats.IsWeaponSkill) YardWeaponSkills.AwardKill(stats.type, killXp);
+                    else YardSkills.AddXp(YardSkill.Combat, killXp);
+                }
             }
         }
         return living;

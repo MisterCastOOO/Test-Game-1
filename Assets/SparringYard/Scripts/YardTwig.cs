@@ -55,6 +55,7 @@ public class YardTwig : MonoBehaviour
         string path = !string.IsNullOrEmpty(data.spritePath) ? data.spritePath : DefaultSpritePath(data.id);
         float len = data.lengthTiles > 0.05f ? data.lengthTiles : DefaultLengthTiles(data.id);
         Sprite sprite = Resources.Load<Sprite>(path);
+        if (sprite == null && data.id == "hide") sprite = YardAnimal.HideSprite();
         if (sprite == null) sprite = Fallback();
         var go = new GameObject(data.id);
         if (parent != null) go.transform.SetParent(parent, false);
@@ -82,6 +83,8 @@ public class YardTwig : MonoBehaviour
         if (id == "stone") return "Items/Stone";
         if (id == "thatch") return "Items/Thatch";
         if (id == "flint") return "Items/Flint";
+        if (id == "rawmeat") return "Items/RawMeat";
+        if (id == "hide") return "Items/Hide";
         return "Items/Twig";
     }
 
@@ -105,6 +108,7 @@ public class YardTwig : MonoBehaviour
     public static void Spawn(Vector2 origin, Vector2 dir, string id, string path, float lenTiles, int durability = -1)
     {
         Sprite sprite = Resources.Load<Sprite>(path);
+        if (sprite == null && id == "hide") sprite = YardAnimal.HideSprite();
         if (sprite == null) sprite = Fallback();
         var go = new GameObject(id);
         var sr = go.AddComponent<SpriteRenderer>();

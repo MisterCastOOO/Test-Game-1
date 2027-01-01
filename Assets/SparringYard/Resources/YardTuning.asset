@@ -267,3 +267,33 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  hunting:
+    forest:
+      rabbits: 3
+      deer: 2
+    deepWoods:
+      rabbits: 2
+      deer: 3
+    plains:
+      rabbits: 4
+      deer: 1
+    hills:
+      rabbits: 1
+      deer: 1
+    animalsNearStart: 1
+    respawnGameDays: 1
+    rabbitHealth: 20
+    deerHealth: 40
+    wanderSpeed: 0.4
+    rabbitFleeDistance: 2.5
+    deerFleeDistance: 3.5
+    calmDistance: 7
+    rabbitFleeSpeed: 1.9
+    deerFleeSpeed: 1.85
+    hurtDeerSpeedMultiplier: 1.35
+    rabbitMeat: 1
+    deerMeat: 2
+    rabbitHides: 1
+    deerHides: 2
+    rabbitKillXp: 20
+    deerKillXp: 40

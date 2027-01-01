@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 // Streams the open world in square chunks around the player.
 // Each chunk is generated deterministically from (WorldSeed, cx, cy) using YardScatter
 // and saves/restores its own changes both on unload/reload and across Continue.
-public class YardChunks : MonoBehaviour
+public partial class YardChunks : MonoBehaviour
 {
     public readonly struct ChunkCoord : IEquatable<ChunkCoord>
     {
@@ -58,6 +58,9 @@ public class YardChunks : MonoBehaviour
         public readonly List<YardBoulder> boulders = new List<YardBoulder>();
         public readonly List<YardStump> stumps = new List<YardStump>();
         public readonly List<YardStone> pickups = new List<YardStone>();
+
+        public readonly List<YardSave.AnimalData> animals = new List<YardSave.AnimalData>();
+        public List<YardAnimal> animalViews = new List<YardAnimal>();
 
         public bool FullySpawned { get { return plan == null || nextPlanIndex >= plan.Count; } }
     }
@@ -228,6 +231,7 @@ public class YardChunks : MonoBehaviour
         if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
         if (player == null) return;
         StreamAround(player.Feet());
+        CheckAnimalRespawns();
     }
 
     void StreamAround(Vector2 playerFeet)
@@ -352,6 +356,7 @@ public class YardChunks : MonoBehaviour
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
         chunk.nextPlanIndex = 0;
         loadedChunks[coord] = chunk;
+        LoadAnimals(chunk, saved);
         return chunk;
     }
 
@@ -484,6 +489,7 @@ public class YardChunks : MonoBehaviour
     void UnloadChunk(LoadedChunk chunk)
     {
         CaptureChunkIntoMemory(chunk);
+        RetireAnimals(chunk);
 
         // Destroy any runtime-placed campfires and dropped items belonging to this chunk.
         for (int i = YardCamp.ActiveCamps.Count - 1; i >= 0; i--)
@@ -580,6 +586,10 @@ public class YardChunks : MonoBehaviour
                 data.drops.Add(drop.Capture());
         }
 
+        // 7. Animals, alive and dead
+        foreach (YardSave.AnimalData animal in chunk.animals)
+            data.animals.Add(YardAnimal.Copy(animal));
+
         if (data.HasChanges()) savedChunks[chunk.coord] = data;
         else savedChunks.Remove(chunk.coord);
     }
@@ -609,6 +619,7 @@ public class YardChunks : MonoBehaviour
         foreach (var kvp in loadedChunks)
         {
             ReleaseBiomeGround(kvp.Value);
+            RetireAnimals(kvp.Value);
             if (kvp.Value.root != null) Destroy(kvp.Value.root);
         }
         loadedChunks.Clear();
