@@ -87,6 +87,15 @@ MonoBehaviour:
     campfireThatch: 2
     starterFlint: 1
     starterStones: 1
+    crudeAxeSticks: 2
+    crudeAxeStones: 2
+    crudeAxeThatch: 1
+    crudePickaxeSticks: 2
+    crudePickaxeStones: 3
+    crudePickaxeThatch: 1
+    sticksCraftingLogs: 1
+    sticksPerLogCraft: 2
+    branchSticks: 1
   time:
     realSecondsPerGameMinute: 4
     startHour: 6

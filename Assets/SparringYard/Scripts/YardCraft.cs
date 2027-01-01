@@ -16,6 +16,7 @@ public class YardCraft : MonoBehaviour
         // Optional skill requirement. A required level of 0 means anyone can craft it.
         public YardSkill requiredSkill;
         public int requiredLevel;
+        public int output = 1;
     }
 
     static bool SkillLocked(Recipe r)
@@ -35,7 +36,10 @@ public class YardCraft : MonoBehaviour
     {
         new Recipe { id = "camp", needs = new[] { "twig", "thatch" }, counts = new[] { 6, 2 } },
         new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } },
-        new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } }
+        new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } },
+        new Recipe { id = "crudeAxe", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 2, 1 } },
+        new Recipe { id = "crudePick", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 3, 1 } },
+        new Recipe { id = "stick", needs = new[] { "log" }, counts = new[] { 1 }, output = 2 }
     };
 
     Font font;
@@ -72,6 +76,13 @@ public class YardCraft : MonoBehaviour
             {
                 YardTuning.DefenseGroup defense = YardTuning.Current.defense;
                 r.counts = new[] { defense.shieldLogs, defense.shieldTwigs, defense.shieldThatch };
+            }
+            else if (r.id == "crudeAxe") r.counts = new[] { crafting.crudeAxeSticks, crafting.crudeAxeStones, crafting.crudeAxeThatch };
+            else if (r.id == "crudePick") r.counts = new[] { crafting.crudePickaxeSticks, crafting.crudePickaxeStones, crafting.crudePickaxeThatch };
+            else if (r.id == "stick")
+            {
+                r.counts = new[] { crafting.sticksCraftingLogs };
+                r.output = Mathf.Max(1, crafting.sticksPerLogCraft);
             }
         }
     }
@@ -200,11 +211,13 @@ public class YardCraft : MonoBehaviour
         irt.anchoredPosition = new Vector2(8f, 6f);
         irt.sizeDelta = new Vector2(52f, 52f);
 
-        Text name = Label(go.transform, pack.ItemName(r.id), 18, new Vector2(68f, -8f), new Vector2(150f, 24f), TextAnchor.MiddleLeft);
+        string title = pack.ItemName(r.id);
+        if (r.output > 1) title = r.output + " x " + title;
+        Text name = Label(go.transform, title, 18, new Vector2(68f, -8f), new Vector2(150f, 24f), TextAnchor.MiddleLeft);
         name.rectTransform.anchorMin = new Vector2(0f, 1f);
         name.rectTransform.anchorMax = new Vector2(0f, 1f);
         name.rectTransform.pivot = new Vector2(0f, 1f);
-        Text cost = Label(go.transform, Cost(pack, r), 14, new Vector2(68f, -34f), new Vector2(154f, 48f), TextAnchor.UpperLeft);
+        Text cost = Label(go.transform, Cost(pack, r), 14, new Vector2(68f, r.needs.Length > 2 ? -30f : -34f), new Vector2(154f, r.needs.Length > 2 ? 64f : 48f), TextAnchor.UpperLeft);
         cost.rectTransform.anchorMin = new Vector2(0f, 1f);
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
@@ -251,7 +264,7 @@ public class YardCraft : MonoBehaviour
             spent.Add(r.needs[i]);
             spentN.Add(r.counts[i]);
         }
-        if (!pack.Give(r.id, 1))
+        if (!pack.Give(r.id, r.output))
         {
             for (int k = 0; k < spent.Count; k++) pack.Give(spent[k], spentN[k]);
             return;

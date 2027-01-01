@@ -437,7 +437,7 @@ public class YardChunks : MonoBehaviour
             return true;
         }
 
-        if (item.kind == "stone" || item.kind == "flint")
+        if (item.kind == "stone" || item.kind == "flint" || item.kind == "stick")
         {
             if (chunk.savedTakenPickups.Contains(item.spawnId)) return false;
             SpriteRenderer sr;

@@ -20,6 +20,8 @@ public static class YardScatter
     static Sprite boulderSprite;
     static Sprite flintSprite;
     static Sprite stumpSprite;
+    static Sprite branchSprite;
+    static bool branchNativeScale;
     static bool spritesLoaded;
 
     public static void EnsureSprites()
@@ -44,6 +46,10 @@ public static class YardScatter
         if (flintSprite == null) flintSprite = stoneSprite;
 
         stumpSprite = Resources.Load<Sprite>("World/PineStump");
+
+        branchSprite = Resources.Load<Sprite>("World/FallenBranch");
+        branchNativeScale = branchSprite != null;
+        if (branchSprite == null) branchSprite = Resources.Load<Sprite>("Items/Stick");
     }
 
     // Deterministic 32-bit seed from world seed and integer chunk coordinates (including negatives).
@@ -85,6 +91,7 @@ public static class YardScatter
         Fill(items, rng, taken, minX, maxX, minY, maxY, tile, clearOrigin, "Bush", "bush", tile * 1.05f, 3.8f, 0.9f, 0.7f, 0.8f, ref bushId);
         Fill(items, rng, taken, minX, maxX, minY, maxY, tile, clearOrigin, "Stone", "stone", tile * 0.42f, 3.1f, 0.8f, 0.45f, 0.72f, ref pickupId);
         Fill(items, rng, taken, minX, maxX, minY, maxY, tile, clearOrigin, "Flint", "flint", tile * 0.36f, 4.6f, 1f, 0.4f, 0.55f, ref pickupId);
+        Fill(items, rng, taken, minX, maxX, minY, maxY, tile, clearOrigin, "Branch", "stick", tile * 0.65f, 4.2f, 1f, 0.4f, 0.7f, ref pickupId);
 
         return items;
     }
@@ -111,6 +118,8 @@ public static class YardScatter
             1f, 0.6f, 0.5f, hillRocks);
         BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Flint", "flint", 0.36f, 4.6f, 0.4f, 0.55f,
             1f, 0.6f, 0.65f, hillRocks);
+        BiomeFill(items, taken, worldSeed, cx, cy, chunkWorld, tile, "Branch", "stick", 0.65f, 4.2f, 0.4f, 0.7f,
+            1f, 1.3f, 0.25f, 0.35f);
         return items;
     }
 
@@ -149,11 +158,11 @@ public static class YardScatter
         for (int i = 0; i < items.Count; i++)
         {
             string k = items[i].kind;
-            bool pickup = (kind == "stone" || kind == "flint") && (k == "stone" || k == "flint");
+            bool pickup = (kind == "stone" || kind == "flint" || kind == "stick") && (k == "stone" || k == "flint" || k == "stick");
             if (k == kind || pickup) id = Mathf.Max(id, items[i].spawnId + 1);
         }
 
-        int salt = kind == "tree" ? 101 : kind == "boulder" ? 102 : kind == "bush" ? 103 : kind == "stone" ? 104 : 105;
+        int salt = kind == "tree" ? 101 : kind == "boulder" ? 102 : kind == "bush" ? 103 : kind == "stone" ? 104 : kind == "flint" ? 105 : 106;
         var rng = new System.Random(ChunkSeed(unchecked(seed + salt * 7919), cx, cy));
         float most = Mathf.Max(0.01f, Mathf.Max(Mathf.Max(forest, deep), Mathf.Max(plains, hills)));
         // A uniform candidate grid avoids seams; biome weights change the chance at each position.
@@ -281,13 +290,13 @@ public static class YardScatter
         {
             float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
             float s = item.height / Mathf.Max(0.0001f, world);
-            go.transform.localScale = new Vector3(s, s, 1f);
+            go.transform.localScale = (item.kind == "stick" && branchNativeScale) ? Vector3.one : new Vector3(s, s, 1f);
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
         }
-        if (item.kind == "stone" || item.kind == "flint")
+        if (item.kind == "stone" || item.kind == "flint" || item.kind == "stick")
         {
             var pickup = go.AddComponent<YardStone>();
-            pickup.itemId = item.kind == "flint" ? "flint" : "stone";
+            pickup.itemId = item.kind;
         }
         else if (item.kind == "bush") go.AddComponent<YardBush>();
         else if (item.kind == "boulder") go.AddComponent<YardBoulder>();
@@ -316,6 +325,7 @@ public static class YardScatter
         if (kind == "boulder") return boulderSprite;
         if (kind == "bush") return bushSprite;
         if (kind == "flint") return flintSprite;
+        if (kind == "stick") return branchSprite;
         return stoneSprite;
     }
 

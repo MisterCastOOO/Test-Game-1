@@ -103,7 +103,9 @@ public class SwordSwing : MonoBehaviour
     {
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
-        if (cachedPack == null || cachedPack.SelectedItemId() != "axe") return null;
+        if (cachedPack == null) return null;
+        string held = cachedPack.SelectedItemId();
+        if (held != "axe" && held != "crudeAxe") return null;
         YardTree best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -202,7 +204,9 @@ public class SwordSwing : MonoBehaviour
     YardBoulder FindBoulder(Vector2 aim)
     {
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
-        if (cachedPack == null || cachedPack.SelectedItemId() != "pick") return null;
+        if (cachedPack == null) return null;
+        string held = cachedPack.SelectedItemId();
+        if (held != "pick" && held != "crudePick") return null;
         YardBoulder best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
