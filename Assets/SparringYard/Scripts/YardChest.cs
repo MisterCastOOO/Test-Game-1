@@ -320,7 +320,7 @@ public class YardChest : MonoBehaviour, IYardStore
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         Vector2 gridPx = YardGridWidget.GridPixelSize(chestGrid.Cols, chestGrid.Rows);
-        rt.sizeDelta = new Vector2(gridPx.x + 32f, gridPx.y + 52f);
+        rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
         // Sit right beside the Pack panel so Pack + Chest are side-by-side and Crafting stays under Pack.
         rt.anchoredPosition = pr.anchoredPosition + new Vector2(pr.sizeDelta.x + 12f, 0f);
     }
@@ -402,11 +402,15 @@ public class YardChest : MonoBehaviour, IYardStore
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(820f, -24f);
-        rt.sizeDelta = new Vector2(gridPx.x + 32f, gridPx.y + 52f);
-        root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
-        var rim = root.gameObject.AddComponent<Outline>();
-        rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(2f, -2f);
+        rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
+        if (!YardInventoryArt.Apply(root, "window/window_frame_9slice", true))
+            root.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
+        if (root.sprite == null)
+        {
+            var rim = root.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
+            rim.effectDistance = new Vector2(2f, -2f);
+        }
         panel = root.gameObject;
         panel.SetActive(false);
 
@@ -424,7 +428,7 @@ public class YardChest : MonoBehaviour, IYardStore
         grt.anchorMin = new Vector2(0f, 1f);
         grt.anchorMax = new Vector2(0f, 1f);
         grt.pivot = new Vector2(0f, 1f);
-        grt.anchoredPosition = new Vector2(16f, -38f);
+        grt.anchoredPosition = new Vector2(38f, -38f);
         chestWidget = gridGo.AddComponent<YardGridWidget>();
         chestWidget.Init(chestGrid, Object.FindObjectOfType<YardPack>(), this, font);
         RefreshGridUi();
