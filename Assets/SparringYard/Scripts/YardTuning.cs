@@ -2191,6 +2191,17 @@ public class PickingGroup
 
     public HitFeedbackGroup hitFeedback = new HitFeedbackGroup();
 
+    [System.Serializable]
+    public class PinnedRecipeGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Position of the pinned recipe box from the top-left corner, in reference pixels.")]
+        public Vector2 hudPosition = new Vector2(20f, -230f);
+        public Vector2 hudSize = new Vector2(300f, 150f);
+    }
+
+    public PinnedRecipeGroup pinnedRecipe = new PinnedRecipeGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

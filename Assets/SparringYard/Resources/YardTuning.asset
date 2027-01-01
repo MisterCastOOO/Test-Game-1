@@ -829,3 +829,7 @@ MonoBehaviour:
     enemyColor: {r: 0.85, g: 0.18, b: 0.16, a: 1}
     treeColor: {r: 0.62, g: 0.42, b: 0.22, a: 1}
     rockColor: {r: 0.62, g: 0.62, b: 0.64, a: 1}
+  pinnedRecipe:
+    enabled: 1
+    hudPosition: {x: 20, y: -230}
+    hudSize: {x: 300, y: 150}

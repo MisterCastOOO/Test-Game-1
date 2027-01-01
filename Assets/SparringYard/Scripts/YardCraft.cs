@@ -622,8 +622,14 @@ public class YardCraftClick : MonoBehaviour, IPointerClickHandler
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (eventData.button != PointerEventData.InputButton.Left) return;
         YardCraft craft = Object.FindObjectOfType<YardCraft>();
-        if (craft != null) craft.Make(index);
+        if (craft == null) return;
+        if (eventData.button == PointerEventData.InputButton.Right)
+        {
+            craft.TogglePin(index);
+            return;
+        }
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        craft.Make(index);
     }
 }
