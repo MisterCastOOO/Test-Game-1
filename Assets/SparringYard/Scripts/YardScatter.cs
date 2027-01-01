@@ -170,13 +170,13 @@ public class YardScatter : MonoBehaviour
         sr.sprite = sprite;
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
-        go.transform.localScale = kind == "bush" ? Vector3.one : new Vector3(s, s, 1f);
+        go.transform.localScale = new Vector3(s, s, 1f);
         if (kind == "stone" || kind == "flint")
         {
             var pickup = go.AddComponent<YardStone>();
             pickup.itemId = kind == "flint" ? "flint" : "stone";
         }
-        else if (kind == "bush") go.AddComponent<YardBush>();
+        else if (kind == "bush") { go.transform.localScale = Vector3.one; go.AddComponent<YardBush>(); }
         else if (kind == "boulder") go.AddComponent<YardBoulder>();
         else go.AddComponent<YardTree>();
         return sr;
