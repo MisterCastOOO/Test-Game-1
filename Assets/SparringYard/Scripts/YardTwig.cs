@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class YardTwig : MonoBehaviour
+public partial class YardTwig : MonoBehaviour
 {
     const float FirstHop = 0.42f;
     const float SecondHop = 0.68f;
@@ -38,6 +38,24 @@ public class YardTwig : MonoBehaviour
 
     public YardSave.DropData Capture()
     {
+        if (droppedByPlayer)
+        {
+            return new YardSave.DropData
+            {
+                id = itemId,
+                spritePath = spritePath,
+                lengthTiles = lengthTiles,
+                x = droppedLanding.x,
+                y = droppedLanding.y,
+                count = droppedCount,
+                hasDurability = true,
+                durability = durability,
+                droppedByPlayer = true,
+                hasDropFill = true,
+                dropFill = droppedFill,
+                waitForPlayerLeave = waitForPlayerLeave
+            };
+        }
         return new YardSave.DropData
         {
             id = itemId,
@@ -73,6 +91,7 @@ public class YardTwig : MonoBehaviour
         twig.lengthTiles = len;
         twig.durability = data.hasDurability ? data.durability : -1;
         twig.BeginSettled(new Vector2(data.x, data.y), t, sr);
+        twig.RestoreDroppedData(data);
         return twig;
     }
 
@@ -184,7 +203,13 @@ public class YardTwig : MonoBehaviour
         if (cachedPlayer == null) cachedPlayer = Object.FindObjectOfType<TopDownWalker>();
         if (!flying && retry <= 0f && age >= SecondHop && cachedPlayer != null)
         {
-            if (Vector2.Distance(ground, cachedPlayer.Feet()) <= tile * 1.5f)
+            float distance = Vector2.Distance(ground, cachedPlayer.Feet());
+            if (droppedByPlayer)
+            {
+                if (!DroppedPickupBlocked(distance) && distance <= tile * DropPickupRadius)
+                    flying = true;
+            }
+            else if (distance <= tile * 1.5f)
                 flying = true;
         }
 
@@ -196,7 +221,15 @@ public class YardTwig : MonoBehaviour
             if (Vector2.Distance(ground, target) <= tile * 0.18f)
             {
                 if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
-                if (cachedPack != null && (YardDurability.IsTool(itemId) ? cachedPack.GiveDurable(itemId, 1, durability) : cachedPack.Give(itemId, 1)))
+                bool received = false;
+                if (cachedPack != null)
+                {
+                    if (droppedByPlayer)
+                        received = cachedPack.GiveDurable(itemId, droppedCount, durability, droppedFill);
+                    else
+                        received = YardDurability.IsTool(itemId) ? cachedPack.GiveDurable(itemId, 1, durability) : cachedPack.Give(itemId, 1);
+                }
+                if (received)
                 {
                     collected = true;
                     Destroy(gameObject);
@@ -205,6 +238,7 @@ public class YardTwig : MonoBehaviour
                 flying = false;
                 retry = 0.45f;
                 hop = 0f;
+                if (droppedByPlayer) ground = droppedLanding;
             }
         }
 

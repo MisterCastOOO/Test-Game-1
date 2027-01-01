@@ -136,6 +136,12 @@ public static class YardSave
         public int count = 1;
         public bool hasDurability;
         public int durability;
+
+        // Additive fields for items the player drops. Old saves default to the original pickup behavior.
+        public bool droppedByPlayer;
+        public bool hasDropFill;
+        public int dropFill = -1;
+        public bool waitForPlayerLeave;
     }
 
     [Serializable]

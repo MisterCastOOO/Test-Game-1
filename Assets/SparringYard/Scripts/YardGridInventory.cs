@@ -897,13 +897,14 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
     public void OnPointerDown(PointerEventData eventData)
     {
         YardPack p = pack != null ? pack : Object.FindObjectOfType<YardPack>();
-        if (p == null || grid == null) return;
+        if (p == null || grid == null || p.DropPickerOpen) return;
         int cx, cy;
         if (!ScreenToCell(Input.mousePosition, out cx, out cy)) return;
 
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         if (eventData.button == PointerEventData.InputButton.Right)
         {
+            if (p.DropGridRightClick(grid, chest, cx, cy)) return;
             if (chest != null) p.RightClickGrid(grid, chest, cx, cy);
             else p.RightClickGrid(grid, null, cx, cy);
             return;
@@ -917,7 +918,9 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             return;
         }
 
+        bool wasEmpty = !p.Holding;
         if (chest != null) p.LeftClickGrid(grid, chest, cx, cy);
         else p.LeftClickGrid(grid, null, cx, cy);
+        p.BeginDropGesture(wasEmpty);
     }
 }

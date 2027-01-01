@@ -344,7 +344,7 @@ public class YardChunks : MonoBehaviour
                 for (int i = 0; i < saved.drops.Count; i++)
                 {
                     YardSave.DropData dd = saved.drops[i];
-                    if (dd != null) YardTwig.Restore(dd, chunk.root.transform);
+                    if (dd != null) YardTwig.Restore(dd, dd.droppedByPlayer ? null : chunk.root.transform);
                 }
             }
         }
