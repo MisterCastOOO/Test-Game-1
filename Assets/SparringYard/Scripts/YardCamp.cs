@@ -30,6 +30,7 @@ public class YardCamp : MonoBehaviour
     TopDownWalker player;
     float burnLeft;
     float seen = -1f;
+    bool seenBeforeZero;
     bool fed;
     float fuelBarFull;
     string inId;
@@ -78,6 +79,7 @@ public class YardCamp : MonoBehaviour
             hasFuelState = true,
             fuelBarFull = fuelBarFull,
             fuelSavedAt = seen,
+            fuelSavedBeforeZero = seenBeforeZero,
             x = transform.position.x,
             y = transform.position.y,
             stage = (int)stage,
@@ -119,12 +121,16 @@ public class YardCamp : MonoBehaviour
         cookDone = Mathf.Max(0f, data.cookDone);
         cookId = !string.IsNullOrEmpty(data.cookId) ? data.cookId : inId;
         seen = gameMinutes;
+        seenBeforeZero = false;
         fuelBarFull = Mathf.Max(0f, data.fuelBarFull);
         if (data.hasFuelState)
         {
             // Catch up on time that passed while this campfire's chunk was unloaded.
-            if (data.fuelSavedAt >= 0f && data.fuelSavedAt < gameMinutes)
+            if ((data.fuelSavedAt >= 0f || data.fuelSavedBeforeZero) && data.fuelSavedAt < gameMinutes)
+            {
                 seen = data.fuelSavedAt;
+                seenBeforeZero = data.fuelSavedBeforeZero;
+            }
         }
         else if (stage == Stage.Fresh || (stage == Stage.Lit && !fed))
         {
@@ -388,11 +394,24 @@ public class YardCamp : MonoBehaviour
         claimFrame = Time.frameCount;
     }
 
+    // Apply time already elapsed, then follow a backward clock jump without changing fuel.
+    public void FinishBeforeRewind()
+    {
+        Burn();
+    }
+
+    public void AfterRewind(float now)
+    {
+        seen = now;
+        seenBeforeZero = false;
+    }
+
     void Burn()
     {
         YardTime time = YardTime.Current;
         if (time == null) return;
-        if (seen < 0f) seen = time.GameMinutes;
+        if (seen < 0f && !seenBeforeZero) seen = time.GameMinutes;
+        seenBeforeZero = false;
         float delta = time.GameMinutes - seen;
         seen = time.GameMinutes;
         if (delta < 0f) delta = 0f;
@@ -559,6 +578,7 @@ public class YardCamp : MonoBehaviour
 
     void Open()
     {
+        Burn();
         menu = true;
         if (ui == null) BuildUi();
         ui.SetActive(true);
@@ -711,6 +731,8 @@ public class YardCamp : MonoBehaviour
 
     public void ClickSlot(string which)
     {
+        // Settle earlier time before changing what the campfire contains.
+        Burn();
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack == null) return;
         string id;
@@ -750,6 +772,7 @@ public class YardCamp : MonoBehaviour
     public bool AcceptShift(string id, int count)
     {
         if (count <= 0 || string.IsNullOrEmpty(id)) return false;
+        Burn();
         string which = null;
         if (FuelValue(id) > 0.0001f) which = "fuel";
         else

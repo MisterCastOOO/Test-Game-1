@@ -114,7 +114,19 @@ public class YardTime : MonoBehaviour
 
     public void AddMinutes(float minutes)
     {
-        GameMinutes = Mathf.Max(0f, GameMinutes + minutes);
+        float beforeClock = GameMinutes;
+        float afterClock = Mathf.Max(0f, GameMinutes + minutes);
+        bool rewind = minutes < 0f && afterClock < beforeClock;
+        if (rewind)
+        {
+            foreach (YardCamp camp in YardCamp.ActiveCamps)
+                if (camp != null) camp.FinishBeforeRewind();
+            if (YardChunks.Current != null)
+                YardChunks.Current.RewindUnloadedCampfires(beforeClock - afterClock);
+            foreach (YardCamp camp in YardCamp.ActiveCamps)
+                if (camp != null) camp.AfterRewind(afterClock);
+        }
+        GameMinutes = afterClock;
         for (int i = 0; i < needs.Count; i++)
         {
             Need n = needs[i];

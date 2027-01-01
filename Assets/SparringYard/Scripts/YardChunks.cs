@@ -584,6 +584,22 @@ public class YardChunks : MonoBehaviour
         else savedChunks.Remove(chunk.coord);
     }
 
+    // Shift unloaded campfires with the clock, keeping any time they still need to catch up.
+    public void RewindUnloadedCampfires(float minutes)
+    {
+        foreach (var kvp in savedChunks)
+        {
+            if (loadedChunks.ContainsKey(kvp.Key) || kvp.Value == null || kvp.Value.campfires == null) continue;
+            foreach (YardSave.CampData camp in kvp.Value.campfires)
+            {
+                if (camp == null || !camp.hasFuelState) continue;
+                if (camp.fuelSavedAt < 0f && !camp.fuelSavedBeforeZero) continue;
+                camp.fuelSavedAt -= minutes;
+                camp.fuelSavedBeforeZero = camp.fuelSavedAt < 0f;
+            }
+        }
+    }
+
     public void CaptureAllChunks(YardSave.Slot slot)
     {
         // Refresh memory for every currently loaded chunk without unloading it.

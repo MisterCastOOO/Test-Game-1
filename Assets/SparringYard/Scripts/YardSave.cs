@@ -92,6 +92,8 @@ public static class YardSave
         public bool hasFuelState;
         public float fuelBarFull;
         public float fuelSavedAt;
+        // A rewound clock can leave the saved fuel time below zero.
+        public bool fuelSavedBeforeZero;
     }
 
     [Serializable]
