@@ -134,15 +134,18 @@ public class YardDefense : MonoBehaviour
         shield = false;
         YardPack p = Pack;
         if (p == null) return false;
-        string selected = p.SelectedItemId();
-        if (string.IsNullOrEmpty(selected)) return false;
-        if (selected == "shield")
+        string selected = p.ActiveWeaponId();
+        if (selected == "shield" || p.OffHandId == "shield")
         {
-            shield = true;
-            return true;
+            if (string.IsNullOrEmpty(selected) || selected == "shield")
+            {
+                shield = true;
+                return true;
+            }
         }
+        if (string.IsNullOrEmpty(selected)) return false;
         if (p.Kind(selected) != "weapon") return false;
-        shield = p.Count("shield") > 0;
+        shield = p.HasEquippedShield();
         return true;
     }
 

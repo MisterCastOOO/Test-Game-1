@@ -6,10 +6,7 @@ using UnityEngine.UI;
 
 public partial class YardPack : MonoBehaviour
 {
-    const int BagCount = 20;
     const int HotCount = 5;
-    const float Slot = 70f;
-    const float Gap = 8f;
 
     class Def
     {
@@ -32,10 +29,8 @@ public partial class YardPack : MonoBehaviour
         public string id;
         public int count;
         // Drinks left in this one water skin. -1 means "not set yet", which counts as full.
-        // Other items ignore it. Water skins do not stack, so each skin keeps its own amount.
         public int fill = -1;
-
-        // Remaining hits of this individual tool. -1 means full. Separate from water skin fill.
+        // Remaining hits of this individual tool. -1 means full.
         public int durability = -1;
     }
 
@@ -52,16 +47,19 @@ public partial class YardPack : MonoBehaviour
     }
 
     static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>();
-    readonly Stack[] bag = new Stack[BagCount];
     readonly Stack[] hot = new Stack[HotCount];
-    Stack weapon;
-    Stack armor;
+    readonly Dictionary<YardEquipSlot, Stack> equip = new Dictionary<YardEquipSlot, Stack>();
+    YardGrid packGrid;
+    YardGridWidget packWidget;
+
     Stack hand;
+    bool handRotated;
     Text tip;
 
     readonly List<SlotView> views = new List<SlotView>();
     GameObject sheet;
     RectTransform handRt;
+    Image handBg;
     Image handIcon;
     Text handMark;
     Text handName;
@@ -69,90 +67,172 @@ public partial class YardPack : MonoBehaviour
     Font font;
     bool open;
     bool dragging;
-    string originArea;
+
+    // Origin tracking so canceling or closing returns the held item cleanly.
+    enum HandOrigin { None, Grid, Hot, Equip, LegacyStore }
+    HandOrigin originKind;
+    YardGrid originGrid;
+    YardChest originChest;
+    int originX;
+    int originY;
+    bool originRotated;
     int originIndex;
-    bool fromChest;
-    int chestIndex;
-    // The chest or death bag the held stack came from, while fromChest is true.
+    YardEquipSlot originEquip;
     IYardStore loot;
+    int chestIndex;
+
     RectTransform panelRt;
+    int selectedHot;
+    int rotatedFrame = -1;
+    readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
 
     public bool IsOpen { get { return open; } }
-
     public RectTransform PanelRoot { get { return panelRt; } }
+    public bool Holding { get { return hand != null && hand.count > 0 && !string.IsNullOrEmpty(hand.id); } }
+    public string HeldId { get { return hand == null ? null : hand.id; } }
+    public int HeldCount { get { return hand == null ? 0 : hand.count; } }
+    public bool HeldRotated { get { return handRotated; } }
+    public IYardStore HeldFrom { get { return hand == null ? null : (originKind == HandOrigin.LegacyStore ? loot : (originKind == HandOrigin.Grid ? (IYardStore)originChest : null)); } }
+    public YardGrid Grid { get { return packGrid; } }
+
+    public string MainHandId
+    {
+        get
+        {
+            Stack s = GetEquip(YardEquipSlot.MainHand);
+            return s != null && s.count > 0 ? s.id : null;
+        }
+    }
+
+    public string OffHandId
+    {
+        get
+        {
+            Stack s = GetEquip(YardEquipSlot.OffHand);
+            return s != null && s.count > 0 ? s.id : null;
+        }
+    }
+
+    static YardTuning.GridInventoryGroup GridTuning
+    {
+        get
+        {
+            YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+            return g != null ? g : new YardTuning.GridInventoryGroup();
+        }
+    }
+
+    public static int StackLimit
+    {
+        get { return Mathf.Max(1, GridTuning.stackLimit); }
+    }
+
+    Stack GetEquip(YardEquipSlot slot)
+    {
+        Stack s;
+        return equip.TryGetValue(slot, out s) ? s : null;
+    }
+
+    void SetEquip(YardEquipSlot slot, Stack stack)
+    {
+        if (slot == YardEquipSlot.None) return;
+        equip[slot] = stack;
+    }
+
+    void EnsureGrid()
+    {
+        if (packGrid != null) return;
+        YardTuning.GridInventoryGroup g = GridTuning;
+        packGrid = new YardGrid(Mathf.Max(1, g.packCols), Mathf.Max(1, g.packRows));
+    }
 
     public void CapturePack(YardSave.Slot slot)
     {
+        EnsureGrid();
         slot.bag.Clear();
         slot.hot.Clear();
-        var bagCopy = new Stack[BagCount];
+        slot.gridBag.Clear();
+        slot.equip.Clear();
+        slot.hasGridPack = true;
+
+        // Snapshot grid, hotbar, and equipment without mutating live state.
+        var gridCopy = new YardGrid(packGrid.Cols, packGrid.Rows);
+        for (int i = 0; i < packGrid.Items.Count; i++)
+        {
+            YardGridItem it = packGrid.Items[i];
+            if (it != null && it.count > 0 && !string.IsNullOrEmpty(it.id))
+                gridCopy.Items.Add(it.Clone());
+        }
         var hotCopy = new Stack[HotCount];
-        for (int i = 0; i < BagCount; i++)
-            if (bag[i] != null && bag[i].count > 0 && !string.IsNullOrEmpty(bag[i].id))
-                bagCopy[i] = new Stack { id = bag[i].id, count = bag[i].count, fill = bag[i].fill, durability = bag[i].durability };
         for (int i = 0; i < HotCount; i++)
             if (hot[i] != null && hot[i].count > 0 && !string.IsNullOrEmpty(hot[i].id))
-                hotCopy[i] = new Stack { id = hot[i].id, count = hot[i].count, fill = hot[i].fill, durability = hot[i].durability };
-        Stack weaponCopy = weapon != null && weapon.count > 0 && !string.IsNullOrEmpty(weapon.id)
-            ? new Stack { id = weapon.id, count = weapon.count, fill = weapon.fill, durability = weapon.durability } : null;
-        Stack armorCopy = armor != null && armor.count > 0 && !string.IsNullOrEmpty(armor.id)
-            ? new Stack { id = armor.id, count = armor.count, fill = armor.fill } : null;
+                hotCopy[i] = CloneStack(hot[i]);
 
-        // If the player is holding an item on the cursor when saving, preserve it in the snapshot
-        // without disturbing the live cursor.
+        var equipCopy = new Dictionary<YardEquipSlot, Stack>();
+        foreach (var kv in equip)
+            if (kv.Value != null && kv.Value.count > 0 && !string.IsNullOrEmpty(kv.Value.id))
+                equipCopy[kv.Key] = CloneStack(kv.Value);
+
+        slot.heldId = "";
+        slot.heldCount = 0;
+        slot.heldRotated = false;
+        slot.hasHeldFill = false;
+        slot.heldFill = -1;
+        slot.hasHeldDurability = false;
+        slot.heldDurability = -1;
+
         if (hand != null && hand.count > 0 && !string.IsNullOrEmpty(hand.id))
         {
             bool placed = false;
-            if (!fromChest)
+            if (originKind == HandOrigin.Grid && originGrid == packGrid)
             {
-                if (originArea == "bag" && originIndex >= 0 && originIndex < BagCount && bagCopy[originIndex] == null)
+                int w, h;
+                YardItemShapes.Size(hand.id, originRotated, out w, out h);
+                if (gridCopy.CanPlace(originX, originY, w, h))
                 {
-                    bagCopy[originIndex] = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
-                    placed = true;
-                }
-                else if (originArea == "hot" && originIndex >= 0 && originIndex < HotCount && hotCopy[originIndex] == null)
-                {
-                    hotCopy[originIndex] = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
-                    placed = true;
-                }
-                else if (originArea == "weapon" && weaponCopy == null)
-                {
-                    weaponCopy = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
-                    placed = true;
-                }
-                else if (originArea == "armor" && armorCopy == null)
-                {
-                    armorCopy = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
-                    placed = true;
-                }
-            }
-            if (!placed)
-            {
-                for (int i = 0; i < BagCount && !placed; i++)
-                {
-                    if (bagCopy[i] == null)
+                    gridCopy.Items.Add(new YardGridItem
                     {
-                        bagCopy[i] = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
-                        placed = true;
-                    }
+                        id = hand.id,
+                        count = hand.count,
+                        x = originX,
+                        y = originY,
+                        rotated = originRotated,
+                        fill = hand.fill,
+                        durability = hand.durability
+                    });
+                    placed = true;
                 }
             }
+            else if (originKind == HandOrigin.Hot && originIndex >= 0 && originIndex < HotCount && hotCopy[originIndex] == null)
+            {
+                hotCopy[originIndex] = CloneStack(hand);
+                placed = true;
+            }
+            else if (originKind == HandOrigin.Equip && originEquip != YardEquipSlot.None && !equipCopy.ContainsKey(originEquip))
+            {
+                equipCopy[originEquip] = CloneStack(hand);
+                placed = true;
+            }
+
+            if (!placed)
+                placed = gridCopy.TryAutoPlace(hand.id, hand.count, hand.fill, hand.durability, Stacks(hand.id), StackLimit);
+
             if (!placed)
             {
                 for (int i = 0; i < HotCount && !placed; i++)
                 {
                     if (hotCopy[i] == null)
                     {
-                        hotCopy[i] = new Stack { id = hand.id, count = hand.count, fill = hand.fill, durability = hand.durability };
+                        hotCopy[i] = CloneStack(hand);
                         placed = true;
                     }
                 }
             }
             if (!placed)
             {
-                // Preserve a split stack even when every pack slot is occupied.
                 slot.heldId = hand.id;
                 slot.heldCount = hand.count;
+                slot.heldRotated = handRotated;
                 slot.hasHeldFill = true;
                 slot.heldFill = hand.fill;
                 slot.hasHeldDurability = true;
@@ -160,40 +240,61 @@ public partial class YardPack : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < BagCount; i++)
-            if (bagCopy[i] != null)
-                slot.bag.Add(new YardSave.SlotItem { slot = i, id = bagCopy[i].id, count = bagCopy[i].count, hasFill = true, fill = bagCopy[i].fill, hasDurability = true, durability = bagCopy[i].durability });
+        for (int i = 0; i < gridCopy.Items.Count; i++)
+        {
+            YardGridItem it = gridCopy.Items[i];
+            slot.gridBag.Add(new YardSave.GridItemData
+            {
+                id = it.id,
+                count = it.count,
+                x = it.x,
+                y = it.y,
+                rotated = it.rotated,
+                hasFill = true,
+                fill = it.fill,
+                hasDurability = true,
+                durability = it.durability
+            });
+        }
+
         for (int i = 0; i < HotCount; i++)
             if (hotCopy[i] != null)
                 slot.hot.Add(new YardSave.SlotItem { slot = i, id = hotCopy[i].id, count = hotCopy[i].count, hasFill = true, fill = hotCopy[i].fill, hasDurability = true, durability = hotCopy[i].durability });
 
-        slot.weaponId = weaponCopy != null ? weaponCopy.id : "";
-        slot.weaponCount = weaponCopy != null ? weaponCopy.count : 0;
-        slot.hasWeaponDurability = weaponCopy != null;
-        slot.weaponDurability = weaponCopy != null ? weaponCopy.durability : -1;
-        slot.armorId = armorCopy != null ? armorCopy.id : "";
-        slot.armorCount = armorCopy != null ? armorCopy.count : 0;
+        foreach (var kv in equipCopy)
+        {
+            slot.equip.Add(new YardSave.EquipSlotData
+            {
+                slot = YardItemShapes.SlotKey(kv.Key),
+                id = kv.Value.id,
+                count = kv.Value.count,
+                hasFill = true,
+                fill = kv.Value.fill,
+                hasDurability = true,
+                durability = kv.Value.durability
+            });
+        }
+
+        // Also mirror mainHand/chest into legacy fields for readability.
+        Stack mh = equipCopy.ContainsKey(YardEquipSlot.MainHand) ? equipCopy[YardEquipSlot.MainHand] : null;
+        Stack ch = equipCopy.ContainsKey(YardEquipSlot.Chest) ? equipCopy[YardEquipSlot.Chest] : null;
+        slot.weaponId = mh != null ? mh.id : "";
+        slot.weaponCount = mh != null ? mh.count : 0;
+        slot.hasWeaponDurability = mh != null;
+        slot.weaponDurability = mh != null ? mh.durability : -1;
+        slot.armorId = ch != null ? ch.id : "";
+        slot.armorCount = ch != null ? ch.count : 0;
         slot.selectedHot = selectedHot;
     }
 
     public void RestorePack(YardSave.Slot slot)
     {
+        EnsureGrid();
         if (hand != null) ClearHand();
-        for (int i = 0; i < BagCount; i++) bag[i] = null;
+        packGrid.Clear();
         for (int i = 0; i < HotCount; i++) hot[i] = null;
-        weapon = null;
-        armor = null;
+        equip.Clear();
 
-        if (slot.bag != null)
-        {
-            for (int i = 0; i < slot.bag.Count; i++)
-            {
-                YardSave.SlotItem item = slot.bag[i];
-                if (item == null || item.slot < 0 || item.slot >= BagCount) continue;
-                if (string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
-                bag[item.slot] = new Stack { id = item.id, count = item.count, fill = item.hasFill ? item.fill : -1, durability = item.hasDurability ? item.durability : -1 };
-            }
-        }
         if (slot.hot != null)
         {
             for (int i = 0; i < slot.hot.Count; i++)
@@ -204,21 +305,96 @@ public partial class YardPack : MonoBehaviour
                 hot[item.slot] = new Stack { id = item.id, count = item.count, fill = item.hasFill ? item.fill : -1, durability = item.hasDurability ? item.durability : -1 };
             }
         }
-        if (!string.IsNullOrEmpty(slot.weaponId) && slot.weaponCount > 0 && defs.ContainsKey(slot.weaponId))
-            weapon = new Stack { id = slot.weaponId, count = slot.weaponCount, durability = slot.hasWeaponDurability ? slot.weaponDurability : -1 };
-        if (!string.IsNullOrEmpty(slot.armorId) && slot.armorCount > 0 && defs.ContainsKey(slot.armorId))
-            armor = new Stack { id = slot.armorId, count = slot.armorCount };
+
+        if (slot.version >= 4 && slot.hasGridPack)
+        {
+            if (slot.gridBag != null)
+            {
+                for (int i = 0; i < slot.gridBag.Count; i++)
+                {
+                    YardSave.GridItemData item = slot.gridBag[i];
+                    if (item == null || string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
+                    int fill = item.hasFill ? item.fill : -1;
+                    int dur = item.hasDurability ? item.durability : -1;
+                    var gi = new YardGridItem { id = item.id, count = item.count, x = item.x, y = item.y, rotated = item.rotated, fill = fill, durability = dur };
+                    if (!packGrid.Place(gi))
+                        packGrid.TryAutoPlace(item.id, item.count, fill, dur, Stacks(item.id), StackLimit);
+                }
+            }
+            if (slot.equip != null)
+            {
+                for (int i = 0; i < slot.equip.Count; i++)
+                {
+                    YardSave.EquipSlotData eq = slot.equip[i];
+                    if (eq == null || string.IsNullOrEmpty(eq.id) || eq.count <= 0 || !defs.ContainsKey(eq.id)) continue;
+                    YardEquipSlot es = YardItemShapes.ParseSlot(eq.slot);
+                    if (es == YardEquipSlot.None || !YardItemShapes.Accepts(es, eq.id)) continue;
+                    SetEquip(es, new Stack
+                    {
+                        id = eq.id,
+                        count = eq.count,
+                        fill = eq.hasFill ? eq.fill : -1,
+                        durability = eq.hasDurability ? eq.durability : -1
+                    });
+                }
+            }
+        }
+        else
+        {
+            // Migrate v3 (or older) slot-based pack save by auto-placing items into the grid.
+            if (slot.bag != null)
+            {
+                for (int i = 0; i < slot.bag.Count; i++)
+                {
+                    YardSave.SlotItem item = slot.bag[i];
+                    if (item == null || string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
+                    int fill = item.hasFill ? item.fill : -1;
+                    int dur = item.hasDurability ? item.durability : -1;
+                    packGrid.TryAutoPlace(item.id, item.count, fill, dur, Stacks(item.id), StackLimit);
+                }
+            }
+            if (!string.IsNullOrEmpty(slot.weaponId) && slot.weaponCount > 0 && defs.ContainsKey(slot.weaponId))
+            {
+                int dur = slot.hasWeaponDurability ? slot.weaponDurability : -1;
+                if (YardItemShapes.Accepts(YardEquipSlot.MainHand, slot.weaponId))
+                    SetEquip(YardEquipSlot.MainHand, new Stack { id = slot.weaponId, count = slot.weaponCount, durability = dur });
+                else
+                    packGrid.TryAutoPlace(slot.weaponId, slot.weaponCount, -1, dur, Stacks(slot.weaponId), StackLimit);
+            }
+            if (!string.IsNullOrEmpty(slot.armorId) && slot.armorCount > 0 && defs.ContainsKey(slot.armorId))
+            {
+                if (YardItemShapes.Accepts(YardEquipSlot.Chest, slot.armorId))
+                    SetEquip(YardEquipSlot.Chest, new Stack { id = slot.armorId, count = slot.armorCount });
+                else
+                    packGrid.TryAutoPlace(slot.armorId, slot.armorCount, -1, -1, Stacks(slot.armorId), StackLimit);
+            }
+        }
 
         if (!string.IsNullOrEmpty(slot.heldId) && slot.heldCount > 0 && defs.ContainsKey(slot.heldId))
         {
-            hand = new Stack { id = slot.heldId, count = slot.heldCount, fill = slot.hasHeldFill ? slot.heldFill : -1, durability = slot.hasHeldDurability ? slot.heldDurability : -1 };
-            fromChest = false;
-            originArea = "bag";
-            originIndex = -1;
+            hand = new Stack
+            {
+                id = slot.heldId,
+                count = slot.heldCount,
+                fill = slot.hasHeldFill ? slot.heldFill : -1,
+                durability = slot.hasHeldDurability ? slot.heldDurability : -1
+            };
+            handRotated = slot.heldRotated;
+            originKind = HandOrigin.Grid;
+            originGrid = packGrid;
+            originChest = null;
+            originX = -1;
+            originY = -1;
+            originRotated = handRotated;
             dragging = true;
         }
         selectedHot = Mathf.Clamp(slot.selectedHot, 0, HotCount - 1);
         Refresh();
+    }
+
+    static Stack CloneStack(Stack s)
+    {
+        return s == null ? null : new Stack { id = s.id, count = s.count, fill = s.fill, durability = s.durability };
     }
 
     public void SetOpen(bool value)
@@ -230,68 +406,560 @@ public partial class YardPack : MonoBehaviour
         Refresh();
     }
 
-    public void ShiftClick(string area, int index)
+    // ---- Grid interactions (called by YardGridWidget for both Pack and Chest grids) ----
+
+    public void LeftClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
     {
-        if (hand != null) return;
-        if (area != "bag" && area != "hot") return;
-        Stack slot = Get(area, index);
-        if (slot == null) return;
-        YardCamp camp = YardCamp.Opened();
-        if (camp != null && camp.AcceptShift(slot.id, slot.count))
+        if (grid == null) return;
+        if (hand == null)
         {
-            Set(area, index, null);
+            YardGridItem item = grid.ItemAt(cx, cy);
+            if (item == null) return;
+            grid.Remove(item);
+            hand = new Stack { id = item.id, count = item.count, fill = item.fill, durability = item.durability };
+            handRotated = item.rotated;
+            originKind = HandOrigin.Grid;
+            originGrid = grid;
+            originChest = chest;
+            originX = item.x;
+            originY = item.y;
+            originRotated = item.rotated;
+            dragging = true;
+            RefreshAll(chest);
+            return;
+        }
+
+        // Try placing held item at (cx, cy) centered around cursor.
+        int w, h;
+        YardItemShapes.Size(hand.id, handRotated, out w, out h);
+        int ox = cx - (w - 1) / 2;
+        int oy = cy - (h - 1) / 2;
+        if (!grid.InBounds(ox, oy, w, h)) return;
+
+        grid.OverlappingItems(ox, oy, w, h, scratchOverlap);
+        if (scratchOverlap.Count == 0)
+        {
+            grid.Items.Add(new YardGridItem
+            {
+                id = hand.id,
+                count = hand.count,
+                x = ox,
+                y = oy,
+                rotated = handRotated,
+                fill = hand.fill,
+                durability = hand.durability
+            });
+            ClearHand();
+            RefreshAll(chest);
+            return;
+        }
+
+        if (scratchOverlap.Count == 1)
+        {
+            YardGridItem other = scratchOverlap[0];
+            if (other.id == hand.id && Stacks(hand.id))
+            {
+                int space = StackLimit - other.count;
+                if (space > 0)
+                {
+                    int add = Mathf.Min(space, hand.count);
+                    other.count += add;
+                    hand.count -= add;
+                    if (hand.count <= 0) ClearHand();
+                    RefreshAll(chest);
+                    return;
+                }
+            }
+
+            // Swap: remove the single overlapping item, place held item, pick up displaced item into hand.
+            grid.Remove(other);
+            grid.Items.Add(new YardGridItem
+            {
+                id = hand.id,
+                count = hand.count,
+                x = ox,
+                y = oy,
+                rotated = handRotated,
+                fill = hand.fill,
+                durability = hand.durability
+            });
+            hand = new Stack { id = other.id, count = other.count, fill = other.fill, durability = other.durability };
+            handRotated = other.rotated;
+            originKind = HandOrigin.Grid;
+            originGrid = grid;
+            originChest = chest;
+            originX = other.x;
+            originY = other.y;
+            originRotated = other.rotated;
+            dragging = true;
+            RefreshAll(chest);
+        }
+    }
+
+    public void RightClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    {
+        if (grid == null) return;
+        if (hand != null)
+        {
+            // Right-click while dragging rotates non-square items; for 1x1 stacks, places one.
+            if (YardItemShapes.CanRotate(hand.id))
+            {
+                RotateHeld();
+                return;
+            }
+            TryPlaceOneOnGrid(grid, chest, cx, cy);
+            return;
+        }
+
+        YardGridItem item = grid.ItemAt(cx, cy);
+        if (item == null || !defs.ContainsKey(item.id)) return;
+        Def def = defs[item.id];
+
+        // In the player's pack, right-click uses consumables/books or equips gear.
+        if (chest == null)
+        {
+            if (def.kind == "book")
+            {
+                HideName();
+                if (item.count > 0 && YardSkillBooks.Read(item.id, ItemName(def.bookRecipe)))
+                {
+                    item.count--;
+                    if (item.count <= 0) grid.Remove(item);
+                    Refresh();
+                }
+                return;
+            }
+            if (def.kind == "potion")
+            {
+                TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+                if (player != null && player.Heal(def.heal))
+                {
+                    item.count--;
+                    if (item.count <= 0) grid.Remove(item);
+                    Refresh();
+                }
+                return;
+            }
+            if (def.kind == "food")
+            {
+                TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+                if (player != null && player.Eat(def.food))
+                {
+                    item.count--;
+                    if (item.count <= 0) grid.Remove(item);
+                    Refresh();
+                }
+                return;
+            }
+            if (def.kind == "water")
+            {
+                int drinks = item.fill < 0 ? SkinCapacity : Mathf.Min(item.fill, SkinCapacity);
+                if (drinks > 0)
+                {
+                    TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+                    if (player != null && player.Drink(def.drink))
+                    {
+                        item.fill = drinks - 1;
+                        Refresh();
+                    }
+                }
+                return;
+            }
+            YardEquipSlot targetSlot = YardItemShapes.Get(item.id).equipSlot;
+            if (targetSlot != YardEquipSlot.None && item.count == 1)
+            {
+                Stack worn = GetEquip(targetSlot);
+                grid.Remove(item);
+                SetEquip(targetSlot, new Stack { id = item.id, count = 1, fill = item.fill, durability = item.durability });
+                if (worn != null)
+                {
+                    if (!grid.TryAutoPlace(worn.id, worn.count, worn.fill, worn.durability, Stacks(worn.id), StackLimit))
+                    {
+                        // Revert if displaced item cannot fit back in pack.
+                        SetEquip(targetSlot, worn);
+                        grid.Place(item);
+                    }
+                }
+                Refresh();
+                return;
+            }
+        }
+
+        // Right-click on a stackable item picks up 1 from the stack.
+        if (item.count > 1 && Stacks(item.id))
+        {
+            item.count--;
+            hand = new Stack { id = item.id, count = 1, fill = item.fill, durability = item.durability };
+            handRotated = item.rotated;
+            originKind = HandOrigin.Grid;
+            originGrid = grid;
+            originChest = chest;
+            originX = item.x;
+            originY = item.y;
+            originRotated = item.rotated;
+            dragging = true;
+            RefreshAll(chest);
+        }
+    }
+
+    void TryPlaceOneOnGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    {
+        if (hand == null || hand.count <= 0) return;
+        int w, h;
+        YardItemShapes.Size(hand.id, handRotated, out w, out h);
+        int ox = cx - (w - 1) / 2;
+        int oy = cy - (h - 1) / 2;
+        if (!grid.InBounds(ox, oy, w, h)) return;
+
+        grid.OverlappingItems(ox, oy, w, h, scratchOverlap);
+        if (scratchOverlap.Count == 0)
+        {
+            grid.Items.Add(new YardGridItem
+            {
+                id = hand.id,
+                count = 1,
+                x = ox,
+                y = oy,
+                rotated = handRotated,
+                fill = hand.fill,
+                durability = hand.durability
+            });
+            hand.count--;
+            if (hand.count <= 0) ClearHand();
+            RefreshAll(chest);
+        }
+        else if (scratchOverlap.Count == 1)
+        {
+            YardGridItem other = scratchOverlap[0];
+            if (other.id == hand.id && Stacks(hand.id) && other.count < StackLimit)
+            {
+                other.count++;
+                hand.count--;
+                if (hand.count <= 0) ClearHand();
+                RefreshAll(chest);
+            }
+        }
+    }
+
+    public void ShiftClickGrid(YardGrid grid, YardChest chest, int cx, int cy)
+    {
+        if (hand != null || grid == null) return;
+        YardGridItem item = grid.ItemAt(cx, cy);
+        if (item == null) return;
+
+        if (chest != null)
+        {
+            // Transfer from Chest -> Pack grid.
+            if (packGrid.TryAutoPlace(item.id, item.count, item.fill, item.durability, Stacks(item.id), StackLimit))
+            {
+                grid.Remove(item);
+                RefreshAll(chest);
+            }
+            return;
+        }
+
+        // From Pack -> open Campfire first, then open Chest.
+        YardCamp camp = YardCamp.Opened();
+        if (camp != null && camp.AcceptShift(item.id, item.count))
+        {
+            grid.Remove(item);
             Refresh();
             return;
         }
-        if (!MoveToTopDurable(slot.id, slot.count, area, index, slot.durability, slot.fill)) return;
-        Set(area, index, null);
+
+        YardChest openChest = OpenChest();
+        if (openChest != null && openChest.Grid != null)
+        {
+            if (openChest.Grid.TryAutoPlace(item.id, item.count, item.fill, item.durability, Stacks(item.id), StackLimit))
+            {
+                grid.Remove(item);
+                RefreshAll(openChest);
+            }
+            return;
+        }
+
+        // Otherwise move to hotbar if there's an empty or matching slot.
+        if (MoveToHotbar(item.id, item.count, item.durability, item.fill))
+        {
+            grid.Remove(item);
+            Refresh();
+        }
+    }
+
+    YardChest OpenChest()
+    {
+        YardChest[] chests = Object.FindObjectsOfType<YardChest>();
+        for (int i = 0; i < chests.Length; i++)
+            if (chests[i] != null && chests[i].IsOpen) return chests[i];
+        return null;
+    }
+
+    bool MoveToHotbar(string id, int count, int durability, int fill)
+    {
+        bool stacks = Stacks(id);
+        if (stacks)
+        {
+            int left = count;
+            for (int i = 0; i < HotCount && left > 0; i++)
+            {
+                if (hot[i] != null && hot[i].id == id && hot[i].count < StackLimit)
+                {
+                    int add = Mathf.Min(left, StackLimit - hot[i].count);
+                    hot[i].count += add;
+                    left -= add;
+                }
+            }
+            if (left <= 0) return true;
+            count = left;
+        }
+        for (int i = 0; i < HotCount; i++)
+        {
+            if (hot[i] == null)
+            {
+                hot[i] = new Stack { id = id, count = count, fill = fill, durability = durability };
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void RotateHeld()
+    {
+        if (hand == null || !YardItemShapes.CanRotate(hand.id)) return;
+        if (rotatedFrame == Time.frameCount) return;
+        rotatedFrame = Time.frameCount;
+        handRotated = !handRotated;
+        RefreshHandVisual();
+    }
+
+    void RefreshAll(YardChest chest)
+    {
+        Refresh();
+        if (chest != null) chest.RefreshGridUi();
+        if (originChest != null && originChest != chest) originChest.RefreshGridUi();
+    }
+
+    // ---- Hotbar & Equipment slot interactions ----
+
+    public void ShiftClick(string area, int index)
+    {
+        if (hand != null) return;
+        Stack slot = GetSlot(area, index);
+        if (slot == null) return;
+
+        if (area == "hot")
+        {
+            YardCamp camp = YardCamp.Opened();
+            if (camp != null && camp.AcceptShift(slot.id, slot.count))
+            {
+                SetSlot(area, index, null);
+                Refresh();
+                return;
+            }
+            YardChest openChest = OpenChest();
+            if (openChest != null && openChest.Grid != null && openChest.Grid.TryAutoPlace(slot.id, slot.count, slot.fill, slot.durability, Stacks(slot.id), StackLimit))
+            {
+                SetSlot(area, index, null);
+                RefreshAll(openChest);
+                return;
+            }
+            if (packGrid.TryAutoPlace(slot.id, slot.count, slot.fill, slot.durability, Stacks(slot.id), StackLimit))
+            {
+                SetSlot(area, index, null);
+                Refresh();
+            }
+            return;
+        }
+
+        // Shift-click equipment -> unequip into pack grid.
+        YardEquipSlot es = YardItemShapes.ParseSlot(area);
+        if (es != YardEquipSlot.None)
+        {
+            if (packGrid.TryAutoPlace(slot.id, slot.count, slot.fill, slot.durability, Stacks(slot.id), StackLimit))
+            {
+                SetEquip(es, null);
+                Refresh();
+            }
+        }
+    }
+
+    public void Click(string area, int index)
+    {
+        if (hand == null) TakeAllSlot(area, index);
+        else DropOnSlot(area, index);
         Refresh();
     }
+
+    public void AltClick(string area, int index)
+    {
+        if (hand != null)
+        {
+            if (YardItemShapes.CanRotate(hand.id))
+            {
+                RotateHeld();
+                return;
+            }
+            if (TryPlaceOneSlot(area, index))
+            {
+                hand.count--;
+                if (hand.count <= 0) ClearHand();
+                Refresh();
+            }
+            return;
+        }
+
+        if (area == "hot")
+        {
+            Stack slot = GetSlot(area, index);
+            Def def;
+            if (slot != null && defs.TryGetValue(slot.id, out def) && def.kind == "book")
+            {
+                HideName();
+                if (slot.count > 0 && YardSkillBooks.Read(slot.id, ItemName(def.bookRecipe)))
+                {
+                    slot.count--;
+                    if (slot.count <= 0) SetSlot(area, index, null);
+                    Refresh();
+                }
+                return;
+            }
+            if (slot != null && slot.count > 1 && Stacks(slot.id))
+            {
+                slot.count--;
+                hand = new Stack { id = slot.id, count = 1, fill = slot.fill, durability = slot.durability };
+                handRotated = false;
+                originKind = HandOrigin.Hot;
+                originIndex = index;
+                dragging = true;
+                Refresh();
+            }
+        }
+    }
+
+    void TakeAllSlot(string area, int index)
+    {
+        Stack slot = GetSlot(area, index);
+        if (slot == null) return;
+        hand = slot;
+        handRotated = false;
+        if (area == "hot")
+        {
+            originKind = HandOrigin.Hot;
+            originIndex = index;
+        }
+        else
+        {
+            originKind = HandOrigin.Equip;
+            originEquip = YardItemShapes.ParseSlot(area);
+        }
+        originGrid = null;
+        originChest = null;
+        loot = null;
+        dragging = true;
+        SetSlot(area, index, null);
+    }
+
+    void DropOnSlot(string area, int index)
+    {
+        if (!AcceptsSlot(area, hand)) return;
+        Stack existing = GetSlot(area, index);
+        if (existing == null)
+        {
+            SetSlot(area, index, hand);
+            ClearHand();
+            return;
+        }
+        if (area == "hot" && existing.id == hand.id && Stacks(hand.id))
+        {
+            int space = StackLimit - existing.count;
+            if (space > 0)
+            {
+                int add = Mathf.Min(space, hand.count);
+                existing.count += add;
+                hand.count -= add;
+                if (hand.count <= 0) ClearHand();
+                return;
+            }
+        }
+        // Swap: put held item into slot, pick up displaced item into hand.
+        SetSlot(area, index, hand);
+        hand = existing;
+        handRotated = false;
+        if (area == "hot")
+        {
+            originKind = HandOrigin.Hot;
+            originIndex = index;
+        }
+        else
+        {
+            originKind = HandOrigin.Equip;
+            originEquip = YardItemShapes.ParseSlot(area);
+        }
+        originGrid = null;
+        originChest = null;
+        dragging = true;
+    }
+
+    bool TryPlaceOneSlot(string area, int index)
+    {
+        if (hand == null || !AcceptsSlot(area, hand)) return false;
+        Stack existing = GetSlot(area, index);
+        if (existing == null)
+        {
+            SetSlot(area, index, new Stack { id = hand.id, count = 1, fill = hand.fill, durability = hand.durability });
+            return true;
+        }
+        if (area == "hot" && existing.id == hand.id && Stacks(hand.id) && existing.count < StackLimit)
+        {
+            existing.count++;
+            return true;
+        }
+        return false;
+    }
+
+    bool AcceptsSlot(string area, Stack stack)
+    {
+        if (stack == null || !defs.ContainsKey(stack.id)) return false;
+        if (area == "hot") return true;
+        YardEquipSlot es = YardItemShapes.ParseSlot(area);
+        if (es == YardEquipSlot.None) return false;
+        return stack.count == 1 && YardItemShapes.Accepts(es, stack.id);
+    }
+
+    Stack GetSlot(string area, int index)
+    {
+        if (area == "hot") return index >= 0 && index < HotCount ? hot[index] : null;
+        return GetEquip(YardItemShapes.ParseSlot(area));
+    }
+
+    void SetSlot(string area, int index, Stack stack)
+    {
+        if (area == "hot")
+        {
+            if (index >= 0 && index < HotCount) hot[index] = stack;
+            return;
+        }
+        SetEquip(YardItemShapes.ParseSlot(area), stack);
+    }
+
+    // ---- Legacy IYardStore support (for YardDeathBag) ----
 
     public void ShiftFromChest(int index)
     {
         ShiftFromStore(Object.FindObjectOfType<YardChest>(), index);
     }
 
-    public void ShiftFromStore(IYardStore chest, int index)
+    public void ShiftFromStore(IYardStore store, int index)
     {
-        if (hand != null) return;
+        if (hand != null || store == null) return;
         string id;
         int count;
         int fill;
-        if (chest == null || !chest.Peek(index, out id, out count)) return;
-        if (!CanMoveToTop(id, count, null, -1)) return;
-        int durability = chest is YardChest ? ((YardChest)chest).DurabilityAt(index) : -1;
-        if (!chest.Lift(index, out id, out count, out fill)) return;
-        if (!MoveToTopDurable(id, count, null, -1, durability, fill))
-        {
-            if (chest is YardChest) ((YardChest)chest).RestoreDurable(index, id, count, durability, fill);
-            else chest.Restore(index, id, count, fill);
-        }
-        Refresh();
-    }
-
-    public void Click(string area, int index)
-    {
-        if (hand == null) TakeAll(area, index);
-        else DropOnPack(area, index);
-        Refresh();
-    }
-
-    public void AltClick(string area, int index)
-    {
-        if (hand == null && (area == "bag" || area == "hot"))
-        {
-            Stack book = Get(area, index);
-            Def bookDef;
-            if (book != null && defs.TryGetValue(book.id, out bookDef) && bookDef.kind == "book")
-            {
-                Use(area, index);
-                return;
-            }
-        }
-        if (CanTakeAnother(area, index)) TakeOne(area, index);
-        else PlaceOneOn(area, index);
+        if (!store.Peek(index, out id, out count)) return;
+        if (!packGrid.CanAutoPlace(id, count, Stacks(id), StackLimit)) return;
+        if (!store.Lift(index, out id, out count, out fill)) return;
+        if (!packGrid.TryAutoPlace(id, count, fill, -1, Stacks(id), StackLimit))
+            store.Restore(index, id, count, fill);
         Refresh();
     }
 
@@ -300,11 +968,40 @@ public partial class YardPack : MonoBehaviour
         ClickStore(Object.FindObjectOfType<YardChest>(), index);
     }
 
-    public void ClickStore(IYardStore chest, int index)
+    public void ClickStore(IYardStore store, int index)
     {
-        if (chest == null) return;
-        if (hand == null) TakeAllChest(chest, index);
-        else DropOnChest(chest, index);
+        if (store == null) return;
+        if (hand == null)
+        {
+            string id;
+            int count;
+            int fill;
+            if (!store.Lift(index, out id, out count, out fill)) return;
+            hand = new Stack { id = id, count = count, fill = fill, durability = -1 };
+            handRotated = false;
+            originKind = HandOrigin.LegacyStore;
+            loot = store;
+            chestIndex = index;
+            dragging = true;
+        }
+        else
+        {
+            string displacedId;
+            int displacedCount;
+            int displacedFill;
+            if (store.Place(index, hand.id, hand.count, hand.fill, out displacedId, out displacedCount, out displacedFill))
+            {
+                if (!string.IsNullOrEmpty(displacedId) && displacedCount > 0)
+                {
+                    hand = new Stack { id = displacedId, count = displacedCount, fill = displacedFill, durability = -1 };
+                    handRotated = false;
+                    originKind = HandOrigin.LegacyStore;
+                    loot = store;
+                    chestIndex = index;
+                }
+                else ClearHand();
+            }
+        }
         Refresh();
     }
 
@@ -313,138 +1010,80 @@ public partial class YardPack : MonoBehaviour
         AltClickStore(Object.FindObjectOfType<YardChest>(), index);
     }
 
-    public void AltClickStore(IYardStore chest, int index)
+    public void AltClickStore(IYardStore store, int index)
     {
-        if (chest == null) return;
-        if (CanTakeAnotherChest(chest, index)) TakeOneChest(chest, index);
-        else PlaceOneChest(chest, index);
+        if (store == null) return;
+        if (hand != null)
+        {
+            if (store.PlaceOne(index, hand.id, hand.fill))
+            {
+                hand.count--;
+                if (hand.count <= 0) ClearHand();
+            }
+        }
+        else
+        {
+            string id;
+            int fill;
+            if (store.LiftOne(index, out id, out fill))
+            {
+                hand = new Stack { id = id, count = 1, fill = fill, durability = -1 };
+                handRotated = false;
+                originKind = HandOrigin.LegacyStore;
+                loot = store;
+                chestIndex = index;
+                dragging = true;
+            }
+        }
         Refresh();
     }
 
-    void TakeAll(string area, int index)
-    {
-        Stack slot = Get(area, index);
-        if (slot == null) return;
-        hand = slot;
-        originArea = area;
-        originIndex = index;
-        fromChest = false;
-        loot = null;
-        dragging = true;
-        Set(area, index, null);
-    }
-
-    void TakeAllChest(IYardStore chest, int index)
-    {
-        string id;
-        int count;
-        int fill;
-        int durability = chest is YardChest ? ((YardChest)chest).DurabilityAt(index) : -1;
-        if (chest == null || !chest.Lift(index, out id, out count, out fill)) return;
-        hand = new Stack { id = id, count = count, fill = fill, durability = durability };
-        fromChest = true;
-        loot = chest;
-        chestIndex = index;
-        dragging = true;
-    }
-
-    bool CanTakeAnother(string area, int index)
-    {
-        Stack slot = Get(area, index);
-        if (slot == null) return false;
-        if (hand == null) return true;
-        if (fromChest || area != originArea || index != originIndex) return false;
-        return hand.id == slot.id;
-    }
-
-    bool CanTakeAnotherChest(IYardStore chest, int index)
-    {
-        string id;
-        int count;
-        if (!chest.Peek(index, out id, out count)) return false;
-        if (hand == null) return true;
-        if (!fromChest || loot != chest || index != chestIndex) return false;
-        return hand.id == id;
-    }
-
-    void TakeOne(string area, int index)
-    {
-        Stack slot = Get(area, index);
-        if (slot == null) return;
-        if (hand != null && hand.id != slot.id) return;
-        if (hand == null)
-        {
-            hand = new Stack { id = slot.id, count = 0, fill = slot.fill, durability = slot.durability };
-            originArea = area;
-            originIndex = index;
-            fromChest = false;
-            dragging = true;
-        }
-        hand.count++;
-        slot.count--;
-        if (slot.count <= 0) Set(area, index, null);
-    }
-
-    void TakeOneChest(IYardStore chest, int index)
-    {
-        string id;
-        int fill;
-        int durability = chest is YardChest ? ((YardChest)chest).DurabilityAt(index) : -1;
-        if (!chest.LiftOne(index, out id, out fill)) return;
-        if (hand != null && hand.id != id)
-        {
-            if (chest is YardChest) ((YardChest)chest).RestoreDurable(index, id, 1, durability, fill);
-            else chest.Restore(index, id, 1, fill);
-            return;
-        }
-        if (hand == null)
-        {
-            hand = new Stack { id = id, count = 0, fill = fill, durability = durability };
-            fromChest = true;
-            loot = chest;
-            chestIndex = index;
-            dragging = true;
-        }
-        hand.count++;
-    }
-
-    void PlaceOneOn(string area, int index)
-    {
-        if (hand == null || !TryPlaceOne(area, index)) return;
-        hand.count--;
-        if (hand.count <= 0) ClearHand();
-    }
-
-    void PlaceOneChest(IYardStore chest, int index)
-    {
-        if (hand == null) return;
-        bool placedOne = chest is YardChest ? ((YardChest)chest).PlaceOneDurable(index, hand.id, hand.durability, hand.fill) : chest.PlaceOne(index, hand.id, hand.fill);
-        if (!placedOne) return;
-        hand.count--;
-        if (hand.count <= 0) ClearHand();
-    }
+    // ---- Selected item / weapon / hotbar / consumables ----
 
     public string SelectedItemId()
     {
-        if (selectedHot < 0 || selectedHot >= hot.Length) return null;
-        Stack slot = hot[selectedHot];
-        return slot == null ? null : slot.id;
+        if (selectedHot >= 0 && selectedHot < hot.Length && hot[selectedHot] != null)
+            return hot[selectedHot].id;
+        return MainHandId;
+    }
+
+    // Active weapon/tool for combat, chopping, mining and blocking: hotbar weapon if selected, else Main Hand.
+    public string ActiveWeaponId()
+    {
+        if (selectedHot >= 0 && selectedHot < hot.Length && hot[selectedHot] != null)
+        {
+            string hid = hot[selectedHot].id;
+            if (Kind(hid) == "weapon" || hid == "shield") return hid;
+        }
+        string mh = MainHandId;
+        if (!string.IsNullOrEmpty(mh)) return mh;
+        return SelectedItemId();
+    }
+
+    public bool HasEquippedShield()
+    {
+        if (OffHandId == "shield") return true;
+        if (SelectedItemId() == "shield") return true;
+        return Count("shield") > 0;
     }
 
     public bool UseSelected()
     {
         if (hand != null) return false;
-        Stack slot = hot[selectedHot];
-        if (slot == null || !defs.ContainsKey(slot.id)) return true;
-        Def def = defs[slot.id];
-        if (def.kind == "book")
+        Stack slot = selectedHot >= 0 && selectedHot < hot.Length ? hot[selectedHot] : null;
+        if (slot != null && defs.ContainsKey(slot.id))
         {
-            // Reading a book never swings, even when the recipe is already known.
-            ConsumeSelected();
-            return false;
+            Def def = defs[slot.id];
+            if (def.kind == "book")
+            {
+                ConsumeSelected();
+                return false;
+            }
+            if (def.usable) return !ConsumeSelected();
+            return def.kind == "weapon";
         }
-        if (def.usable) return !ConsumeSelected();
-        return def.kind == "weapon";
+        // Empty hotbar slot: swing with Main Hand weapon (or punch if Main Hand is empty).
+        return true;
     }
 
     bool ConsumeSelected()
@@ -461,7 +1100,6 @@ public partial class YardPack : MonoBehaviour
         }
         else if (def.kind == "water")
         {
-            // The skin is reusable: a drink uses one of its drinks and the skin stays.
             if (SkinDrinks(slot) <= 0) return false;
             if (player == null || !player.Drink(def.drink)) return false;
             slot.fill = SkinDrinks(slot) - 1;
@@ -489,11 +1127,10 @@ public partial class YardPack : MonoBehaviour
         return defs.TryGetValue(id, out def) && def.stack;
     }
 
-    static readonly Color SlotColor = new Color(0.227f, 0.227f, 0.227f, 1f);
-    static readonly Color SlotHover = new Color(0.32f, 0.33f, 0.30f, 1f);
+    static readonly Color SlotColor = new Color(0.20f, 0.21f, 0.18f, 1f);
+    static readonly Color SlotHover = new Color(0.30f, 0.32f, 0.28f, 1f);
     static readonly Color SlotSelected = new Color(0.46f, 0.40f, 0.18f, 1f);
     static readonly Color Ink = new Color(0.96f, 0.94f, 0.88f, 1f);
-    int selectedHot;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -592,13 +1229,15 @@ public partial class YardPack : MonoBehaviour
         defs["cookedmeat"].sprite = Resources.Load<Sprite>("Items/CookedMeat");
         defs["berries"].sprite = Resources.Load<Sprite>("Items/Berries");
         defs["driedberries"].sprite = Resources.Load<Sprite>("Items/DriedBerries");
+        EnsureGrid();
     }
 
     void Start()
     {
-        armor = new Stack { id = "mail", count = 1 };
+        EnsureGrid();
+        SetEquip(YardEquipSlot.Chest, new Stack { id = "mail", count = 1 });
         hot[0] = new Stack { id = "tonic", count = 3 };
-        bag[0] = new Stack { id = "tonic", count = 1 };
+        packGrid.TryAutoPlace("tonic", 1, -1, -1, true, StackLimit);
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -609,15 +1248,15 @@ public partial class YardPack : MonoBehaviour
             events.AddComponent<StandaloneInputModule>();
         }
 
+        // UI at 1x pixel scale (locked with Picasso).
         var canvasGo = new GameObject("PackCanvas");
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 120;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.scaleFactor = 1f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
         BuildPack(canvasGo.transform);
@@ -651,6 +1290,17 @@ public partial class YardPack : MonoBehaviour
             }
             SetOpen(!open);
         }
+
+        if (hand != null)
+        {
+            if (Input.GetKeyDown(KeyCode.R))
+                RotateHeld();
+            else if (Input.GetMouseButtonDown(1) && YardItemShapes.CanRotate(hand.id))
+                RotateHeld();
+            else if (Input.GetKeyDown(KeyCode.Escape))
+                ReturnHeld();
+        }
+
         for (int i = 0; i < HotCount; i++)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
@@ -660,6 +1310,7 @@ public partial class YardPack : MonoBehaviour
                 Refresh();
             }
         }
+
         if (handRt != null)
         {
             bool show = hand != null;
@@ -669,20 +1320,51 @@ public partial class YardPack : MonoBehaviour
                 RectTransform canvasRt = handRt.parent as RectTransform;
                 Vector2 local;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, Input.mousePosition, null, out local);
-                handRt.anchoredPosition = local + new Vector2(18f, -18f);
+                handRt.anchoredPosition = local;
             }
         }
     }
 
     void BuildPack(Transform canvas)
     {
+        YardTuning.GridInventoryGroup g = GridTuning;
         const float pad = 16f;
-        const float equipW = 110f;
-        const float gapCol = 16f;
-        float gridW = HotCount * Slot + (HotCount - 1) * Gap;
-        float gridH = 4 * Slot + 3 * Gap;
-        float width = pad + equipW + gapCol + gridW + pad;
-        float height = 12f + Slot + 26f + gridH + 36f + 30f;
+        const float colGap = 20f;
+        const float eqGap = 12f;
+        const float labelH = 18f;
+
+        float hotSize = Mathf.Max(24, g.hotbarSlotSize);
+        float hotGap = Mathf.Max(2, g.hotbarGap);
+        float hotBarW = HotCount * hotSize + (HotCount - 1) * hotGap;
+
+        Vector2 gridPx = YardGridWidget.GridPixelSize(packGrid.Cols, packGrid.Rows);
+
+        // Compute equipment column widths & row heights from tunable slot cell sizes.
+        Vector2 sMain = EquipSlotPixels(YardEquipSlot.MainHand);
+        Vector2 sHead = EquipSlotPixels(YardEquipSlot.Head);
+        Vector2 sOff = EquipSlotPixels(YardEquipSlot.OffHand);
+        Vector2 sHands = EquipSlotPixels(YardEquipSlot.Hands);
+        Vector2 sChest = EquipSlotPixels(YardEquipSlot.Chest);
+        Vector2 sFeet = EquipSlotPixels(YardEquipSlot.Feet);
+        Vector2 sJewel = EquipSlotPixels(YardEquipSlot.Jewelry);
+        Vector2 sLegs = EquipSlotPixels(YardEquipSlot.Legs);
+
+        float eqCol0W = Mathf.Max(sMain.x, Mathf.Max(sHands.x, sJewel.x));
+        float eqCol1W = Mathf.Max(sHead.x, Mathf.Max(sChest.x, sLegs.x));
+        float eqCol2W = Mathf.Max(sOff.x, sFeet.x);
+        float equipW = eqCol0W + eqGap + eqCol1W + eqGap + eqCol2W;
+
+        float eqRow0H = labelH + Mathf.Max(sMain.y, Mathf.Max(sHead.y, sOff.y));
+        float eqRow1H = labelH + Mathf.Max(sHands.y, Mathf.Max(sChest.y, sFeet.y));
+        float eqRow2H = labelH + Mathf.Max(sJewel.y, sLegs.y);
+        float equipTotalH = eqRow0H + eqGap + eqRow1H + eqGap + eqRow2H;
+
+        float leftW = Mathf.Max(gridPx.x, hotBarW);
+        float leftH = 12f + hotSize + 18f + gridPx.y + 56f;
+        float rightH = 12f + 30f + equipTotalH + 20f;
+
+        float width = pad + leftW + colGap + equipW + pad;
+        float height = Mathf.Max(leftH, rightH);
 
         var rootGo = new GameObject("PackRoot");
         rootGo.transform.SetParent(canvas, false);
@@ -690,7 +1372,7 @@ public partial class YardPack : MonoBehaviour
         rootRt.anchorMin = new Vector2(0f, 1f);
         rootRt.anchorMax = new Vector2(0f, 1f);
         rootRt.pivot = new Vector2(0f, 1f);
-        rootRt.anchoredPosition = new Vector2(28f, -24f);
+        rootRt.anchoredPosition = new Vector2(24f, -24f);
         rootRt.sizeDelta = new Vector2(width, height);
         panelRt = rootRt;
 
@@ -703,82 +1385,116 @@ public partial class YardPack : MonoBehaviour
         backdrop.color = new Color(0.10f, 0.11f, 0.09f, 0.94f);
         var rim = backdrop.gameObject.AddComponent<Outline>();
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
-        rim.effectDistance = new Vector2(3f, -3f);
+        rim.effectDistance = new Vector2(2f, -2f);
         sheet = backdrop.gameObject;
 
-        float gridLeft = pad;
-        float hotY = height - 12f - Slot * 0.5f;
+        // Hotbar (always visible at top-left even when pack is closed).
+        float hotY = height - 12f - hotSize * 0.5f;
         for (int i = 0; i < HotCount; i++)
         {
-            float x = gridLeft + i * (Slot + Gap) + Slot * 0.5f;
-            SlotView view = MakeSlot(rootGo.transform, "hot", i, new Vector2(x, hotY));
-            Text key = MakeText("Key", view.frame.transform, (i + 1).ToString(), 16, TextAnchor.UpperLeft);
+            float x = pad + i * (hotSize + hotGap) + hotSize * 0.5f;
+            SlotView view = MakeSlot(rootGo.transform, "hot", i, new Vector2(x, hotY), new Vector2(hotSize, hotSize));
+            Text key = MakeText("Key", view.frame.transform, (i + 1).ToString(), 13, TextAnchor.UpperLeft);
             var krt = key.rectTransform;
             krt.anchorMin = Vector2.zero;
             krt.anchorMax = Vector2.one;
-            krt.offsetMin = new Vector2(4f, 0f);
+            krt.offsetMin = new Vector2(3f, 0f);
             krt.offsetMax = new Vector2(0f, -2f);
             key.color = new Color(1f, 1f, 1f, 0.55f);
             key.raycastTarget = false;
         }
 
-        Text title = MakeText("Title", backdrop.transform, "PACK", 28, TextAnchor.MiddleLeft);
-        title.rectTransform.anchorMin = new Vector2(0f, 0f);
-        title.rectTransform.anchorMax = new Vector2(0f, 0f);
-        title.rectTransform.pivot = new Vector2(0f, 0.5f);
-        title.rectTransform.anchoredPosition = new Vector2(pad + gridW + gapCol, hotY);
-        title.rectTransform.sizeDelta = new Vector2(equipW, 34f);
+        // Pack title above equipment column.
+        float equipLeft = pad + leftW + colGap;
+        Text title = MakeText("Title", backdrop.transform, "EQUIPMENT", 20, TextAnchor.MiddleLeft);
+        title.rectTransform.anchorMin = new Vector2(0f, 1f);
+        title.rectTransform.anchorMax = new Vector2(0f, 1f);
+        title.rectTransform.pivot = new Vector2(0f, 1f);
+        title.rectTransform.anchoredPosition = new Vector2(equipLeft, -12f);
+        title.rectTransform.sizeDelta = new Vector2(equipW, 24f);
         title.raycastTarget = false;
 
-        Text hint = MakeText("Hint", backdrop.transform, "1-5 selects a slot    Left click uses it", 16, TextAnchor.LowerLeft);
+        // Pack Grid Widget below hotbar.
+        var gridGo = new GameObject("PackGrid");
+        gridGo.transform.SetParent(backdrop.transform, false);
+        var grt = gridGo.AddComponent<RectTransform>();
+        grt.anchorMin = new Vector2(0f, 1f);
+        grt.anchorMax = new Vector2(0f, 1f);
+        grt.pivot = new Vector2(0f, 1f);
+        grt.anchoredPosition = new Vector2(pad, -(12f + hotSize + 18f));
+        packWidget = gridGo.AddComponent<YardGridWidget>();
+        packWidget.Init(packGrid, this, null, font);
+
+        // Equipment slots beside the pack grid (3 columns x 3 rows).
+        float c0 = equipLeft + eqCol0W * 0.5f;
+        float c1 = equipLeft + eqCol0W + eqGap + eqCol1W * 0.5f;
+        float c2 = equipLeft + eqCol0W + eqGap + eqCol1W + eqGap + eqCol2W * 0.5f;
+
+        float row0Top = height - 42f;
+        float row1Top = row0Top - eqRow0H - eqGap;
+        float row2Top = row1Top - eqRow1H - eqGap;
+
+        MakeEquipSlot(backdrop.transform, "MAIN HAND", YardEquipSlot.MainHand, c0, row0Top, sMain);
+        MakeEquipSlot(backdrop.transform, "HEAD",      YardEquipSlot.Head,     c1, row0Top, sHead);
+        MakeEquipSlot(backdrop.transform, "OFF HAND",  YardEquipSlot.OffHand,  c2, row0Top, sOff);
+
+        MakeEquipSlot(backdrop.transform, "HANDS",     YardEquipSlot.Hands,    c0, row1Top, sHands);
+        MakeEquipSlot(backdrop.transform, "CHEST",     YardEquipSlot.Chest,    c1, row1Top, sChest);
+        MakeEquipSlot(backdrop.transform, "FEET",      YardEquipSlot.Feet,     c2, row1Top, sFeet);
+
+        MakeEquipSlot(backdrop.transform, "JEWELRY",   YardEquipSlot.Jewelry,  c0, row2Top, sJewel);
+        MakeEquipSlot(backdrop.transform, "LEGS",      YardEquipSlot.Legs,     c1, row2Top, sLegs);
+
+        // Weight & hint along the bottom of the pack panel.
+        weightText = MakeWeightText("Weight", backdrop.transform, pad, 36f, 220f, TextAnchor.MiddleLeft);
+        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, pad, 36f, leftW, TextAnchor.MiddleRight);
+        weightText.fontSize = 15;
+        weightWarning.fontSize = 15;
+
+        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  1-5 Hotbar", 14, TextAnchor.LowerLeft);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(0f, 0f);
         hint.rectTransform.anchoredPosition = new Vector2(pad, 8f);
-        hint.rectTransform.sizeDelta = new Vector2(-pad * 2f, 24f);
+        hint.rectTransform.sizeDelta = new Vector2(-pad * 2f, 20f);
         hint.color = new Color(0.75f, 0.74f, 0.66f, 1f);
         hint.raycastTarget = false;
 
-        weightText = MakeWeightText("Weight", backdrop.transform, pad, 48f, 220f, TextAnchor.MiddleLeft);
-        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, pad, 48f, width - pad * 2f, TextAnchor.MiddleRight);
-        weightText.fontSize = 16;
-        weightWarning.fontSize = 16;
-        closedWeightWarning = MakeWeightText("ClosedWeightWarning", rootGo.transform, pad + gridW + gapCol, hotY, 360f, TextAnchor.MiddleLeft);
+        closedWeightWarning = MakeWeightText("ClosedWeightWarning", rootGo.transform, pad + hotBarW + 12f, hotY, 360f, TextAnchor.MiddleLeft);
         var warningOutline = closedWeightWarning.gameObject.AddComponent<Outline>();
         warningOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
         warningOutline.effectDistance = new Vector2(2f, -2f);
         closedWeightWarning.gameObject.SetActive(false);
-
-        float equipX = pad + gridW + gapCol + equipW * 0.5f;
-        float bagTop = hotY - Slot * 0.5f - 26f - Slot * 0.5f;
-        MakeEquip(backdrop.transform, "ARMOR", "armor", new Vector2(equipX, bagTop));
-
-        int n = 0;
-        for (int row = 0; row < 4; row++)
-        {
-            for (int col = 0; col < HotCount; col++)
-            {
-                float x = gridLeft + col * (Slot + Gap) + Slot * 0.5f;
-                float y = bagTop - row * (Slot + Gap);
-                MakeSlot(backdrop.transform, "bag", n, new Vector2(x, y));
-                n++;
-            }
-        }
     }
 
-    void MakeEquip(Transform parent, string label, string area, Vector2 center)
+    Vector2 EquipSlotPixels(YardEquipSlot slot)
     {
-        Text text = MakeText(label, parent, label, 16, TextAnchor.LowerCenter);
+        int cols, rows;
+        YardItemShapes.EquipSlotCellSize(slot, out cols, out rows);
+        YardTuning.GridInventoryGroup g = GridTuning;
+        return new Vector2(g.ItemPixelWidth(cols), g.ItemPixelHeight(rows));
+    }
+
+    void MakeEquipSlot(Transform parent, string label, YardEquipSlot slot, float centerX, float topY, Vector2 size)
+    {
+        const float labelH = 18f;
+        Text text = MakeText(label, parent, label, 13, TextAnchor.LowerCenter);
         text.rectTransform.anchorMin = new Vector2(0f, 0f);
         text.rectTransform.anchorMax = new Vector2(0f, 0f);
-        text.rectTransform.pivot = new Vector2(0.5f, 0f);
-        text.rectTransform.anchoredPosition = new Vector2(center.x, center.y + Slot * 0.5f + 2f);
-        text.rectTransform.sizeDelta = new Vector2(100f, 20f);
+        text.rectTransform.pivot = new Vector2(0.5f, 1f);
+        text.rectTransform.anchoredPosition = new Vector2(centerX, topY);
+        text.rectTransform.sizeDelta = new Vector2(Mathf.Max(size.x, 96f), labelH);
+        text.color = new Color(0.84f, 0.83f, 0.76f, 1f);
         text.raycastTarget = false;
-        MakeSlot(parent, area, 0, center);
+
+        float centerY = topY - labelH - size.y * 0.5f;
+        SlotView view = MakeSlot(parent, YardItemShapes.SlotKey(slot), 0, new Vector2(centerX, centerY), size);
+        var border = view.frame.gameObject.AddComponent<Outline>();
+        border.effectColor = GridTuning.cellBorderColor;
+        border.effectDistance = new Vector2(1f, -1f);
     }
 
-    SlotView MakeSlot(Transform parent, string area, int index, Vector2 center)
+    SlotView MakeSlot(Transform parent, string area, int index, Vector2 center, Vector2 size)
     {
         var frame = NewImage(area + index, parent, null);
         var rt = frame.rectTransform;
@@ -786,7 +1502,7 @@ public partial class YardPack : MonoBehaviour
         rt.anchorMax = new Vector2(0f, 0f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = center;
-        rt.sizeDelta = new Vector2(Slot, Slot);
+        rt.sizeDelta = size;
         frame.color = SlotColor;
         var click = frame.gameObject.AddComponent<PackSlot>();
         click.pack = this;
@@ -794,27 +1510,26 @@ public partial class YardPack : MonoBehaviour
         click.index = index;
 
         var icon = NewImage("Icon", frame.transform, null);
-        icon.rectTransform.anchorMin = new Vector2(0.18f, 0.18f);
-        icon.rectTransform.anchorMax = new Vector2(0.82f, 0.82f);
+        icon.rectTransform.anchorMin = new Vector2(0.08f, 0.08f);
+        icon.rectTransform.anchorMax = new Vector2(0.92f, 0.92f);
         icon.rectTransform.offsetMin = Vector2.zero;
         icon.rectTransform.offsetMax = Vector2.zero;
         icon.raycastTarget = false;
 
-        Text mark = MakeText("Mark", icon.transform, "", 28, TextAnchor.MiddleCenter);
+        Text mark = MakeText("Mark", icon.transform, "", 24, TextAnchor.MiddleCenter);
         mark.rectTransform.anchorMin = Vector2.zero;
         mark.rectTransform.anchorMax = Vector2.one;
         mark.rectTransform.offsetMin = Vector2.zero;
         mark.rectTransform.offsetMax = Vector2.zero;
         mark.raycastTarget = false;
 
-        Text count = MakeText("Count", frame.transform, "", 16, TextAnchor.LowerRight);
+        Text count = MakeText("Count", frame.transform, "", 15, TextAnchor.LowerRight);
         count.rectTransform.anchorMin = Vector2.zero;
         count.rectTransform.anchorMax = Vector2.one;
         count.rectTransform.offsetMin = new Vector2(0f, 2f);
         count.rectTransform.offsetMax = new Vector2(-4f, 0f);
         count.raycastTarget = false;
 
-        // Small blue water bar along the bottom of the slot, shown only for a water skin.
         var waterBack = NewImage("WaterBar", frame.transform, null);
         var wbrt = waterBack.rectTransform;
         wbrt.anchorMin = new Vector2(0.10f, 0.04f);
@@ -840,50 +1555,59 @@ public partial class YardPack : MonoBehaviour
 
     void BuildHand(Transform canvas)
     {
-        // Draw the held item above the campfire window (140), below the action menu (220).
-        // No GraphicRaycaster: clicks pass through to the slots underneath.
         var handCanvasGo = new GameObject("HandCanvas");
         handCanvasGo.transform.SetParent(canvas.parent, false);
         var handCanvas = handCanvasGo.AddComponent<Canvas>();
         handCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
         handCanvas.sortingOrder = 150;
         var handScaler = handCanvasGo.AddComponent<CanvasScaler>();
-        handScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        handScaler.referenceResolution = new Vector2(1920f, 1080f);
-        handScaler.matchWidthOrHeight = 0.5f;
+        handScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        handScaler.scaleFactor = 1f;
 
-        handIcon = NewImage("Hand", handCanvasGo.transform, null);
-        handRt = handIcon.rectTransform;
+        handBg = NewImage("Hand", handCanvasGo.transform, null);
+        handRt = handBg.rectTransform;
         handRt.anchorMin = new Vector2(0.5f, 0.5f);
         handRt.anchorMax = new Vector2(0.5f, 0.5f);
-        handRt.pivot = new Vector2(0f, 1f);
-        handRt.sizeDelta = new Vector2(36f, 36f);
+        handRt.pivot = new Vector2(0.5f, 0.5f);
+        handRt.sizeDelta = new Vector2(48f, 48f);
+        handBg.color = new Color(0.20f, 0.22f, 0.18f, 0.72f);
+        handBg.raycastTarget = false;
+
+        handIcon = NewImage("Icon", handBg.transform, null);
+        handIcon.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+        handIcon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        handIcon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        handIcon.rectTransform.anchoredPosition = Vector2.zero;
         handIcon.raycastTarget = false;
+
         handMark = MakeText("Mark", handIcon.transform, "", 20, TextAnchor.MiddleCenter);
         handMark.rectTransform.anchorMin = Vector2.zero;
         handMark.rectTransform.anchorMax = Vector2.one;
         handMark.rectTransform.offsetMin = Vector2.zero;
         handMark.rectTransform.offsetMax = Vector2.zero;
         handMark.raycastTarget = false;
-        handName = MakeText("Name", handIcon.transform, "", 16, TextAnchor.MiddleLeft);
+
+        handName = MakeText("Name", handBg.transform, "", 14, TextAnchor.MiddleLeft);
         handName.rectTransform.anchorMin = new Vector2(1f, 0.5f);
         handName.rectTransform.anchorMax = new Vector2(1f, 0.5f);
         handName.rectTransform.pivot = new Vector2(0f, 0.5f);
-        handName.rectTransform.anchoredPosition = new Vector2(6f, 0f);
-        handName.rectTransform.sizeDelta = new Vector2(160f, 24f);
+        handName.rectTransform.anchoredPosition = new Vector2(8f, 0f);
+        handName.rectTransform.sizeDelta = new Vector2(180f, 22f);
         handName.alignment = TextAnchor.MiddleLeft;
         handName.raycastTarget = false;
-        handCount = MakeText("Count", handIcon.transform, "", 16, TextAnchor.LowerRight);
+
+        handCount = MakeText("Count", handBg.transform, "", 15, TextAnchor.LowerRight);
         handCount.rectTransform.anchorMin = Vector2.zero;
         handCount.rectTransform.anchorMax = Vector2.one;
-        handCount.rectTransform.offsetMin = new Vector2(0f, -2f);
-        handCount.rectTransform.offsetMax = new Vector2(4f, 0f);
+        handCount.rectTransform.offsetMin = new Vector2(0f, 2f);
+        handCount.rectTransform.offsetMax = new Vector2(-4f, 0f);
         handCount.raycastTarget = false;
-        tip = MakeText("Tip", canvas, "", 18, TextAnchor.MiddleLeft);
+
+        tip = MakeText("Tip", canvas, "", 16, TextAnchor.MiddleLeft);
         tip.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
         tip.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         tip.rectTransform.pivot = new Vector2(0f, 0f);
-        tip.rectTransform.sizeDelta = new Vector2(220f, 24f);
+        tip.rectTransform.sizeDelta = new Vector2(240f, 24f);
         tip.raycastTarget = false;
         tip.gameObject.SetActive(false);
     }
@@ -902,13 +1626,13 @@ public partial class YardPack : MonoBehaviour
             return;
         }
         RectTransform canvasRt = tip.rectTransform.parent as RectTransform;
-        Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, slot.position);
         Vector2 local;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out local);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, Input.mousePosition, null, out local);
         tip.text = itemName;
-        // Tool tooltips have a second line showing the remaining durability.
-        tip.rectTransform.sizeDelta = itemName.Contains("\n") ? new Vector2(YardTuning.Current.durability.tooltipWidth, YardTuning.Current.durability.tooltipHeight) : new Vector2(220f, 24f);
-        tip.rectTransform.anchoredPosition = local + new Vector2(slot.rect.width * 0.5f + 8f, 0f);
+        tip.rectTransform.sizeDelta = itemName.Contains("\n")
+            ? new Vector2(YardTuning.Current.durability.tooltipWidth, YardTuning.Current.durability.tooltipHeight)
+            : new Vector2(240f, 24f);
+        tip.rectTransform.anchoredPosition = local + new Vector2(18f, 12f);
         tip.gameObject.SetActive(true);
     }
 
@@ -920,20 +1644,11 @@ public partial class YardPack : MonoBehaviour
             HideName();
             return;
         }
-        ShowName(def.name + ": " + FormatKg(UnitWeight(id)) + (def.stack ? " kg each" : " kg"), slot);
-    }
-
-    // Hover text. A weapon with its own skill also shows that skill's level and XP.
-    string WeaponTip(string id)
-    {
-        string label = ItemName(id);
-        YardWeaponType type = YardWeapons.TypeOf(id);
-        YardWeaponStats stats = YardWeapons.StatsFor(id, false);
-        if (!stats.IsWeaponSkill) return label;
-        string skill = YardWeaponSkills.Name(type);
-        int lvl = YardWeaponSkills.GetLevel(type);
-        string xp = lvl >= YardWeaponSkills.MaxLevel ? "Max level" : YardWeaponSkills.GetXp(type) + "/" + YardWeaponSkills.XpToNext(type) + " XP";
-        return label + "\n" + skill + " skill: level " + lvl + " (" + xp + ")";
+        string label = def.name;
+        if (def.kind == "food" && def.food > 0) label += " (+" + def.food + " hunger)";
+        else if (def.kind == "potion" && def.heal > 0) label += " (+" + def.heal + " HP)";
+        else if (def.kind == "water" && def.drink > 0) label += " (+" + def.drink + " thirst)";
+        ShowName(label, slot);
     }
 
     public void ShowItemFull(string id, int durability, RectTransform slot)
@@ -944,20 +1659,12 @@ public partial class YardPack : MonoBehaviour
             HideName();
             return;
         }
-        string text = def.name + ": " + FormatKg(UnitWeight(id)) + (def.stack ? " kg each" : " kg");
         if (YardDurability.IsTool(id))
-            text += "\nDurability: " + YardDurability.Remaining(id, durability) + " / " + YardDurability.Max(id);
-        YardWeaponType type = YardWeapons.TypeOf(id);
-        YardWeaponStats stats = YardWeapons.StatsFor(id, false);
-        if (stats.IsWeaponSkill)
         {
-            string skill = YardWeaponSkills.Name(type);
-            int lvl = YardWeaponSkills.GetLevel(type);
-            string xp = lvl >= YardWeaponSkills.MaxLevel ? "Max level" : YardWeaponSkills.GetXp(type) + "/" + YardWeaponSkills.XpToNext(type) + " XP";
-            text += "\n" + skill + " skill: level " + lvl + " (" + xp + ")";
+            ShowItemDurable(id, durability, slot);
+            return;
         }
-        if (Kind(id) == "book") text += "\n(right-click to read)";
-        ShowName(text, slot);
+        ShowItem(id, slot);
     }
 
     public void HideName()
@@ -979,264 +1686,139 @@ public partial class YardPack : MonoBehaviour
             HideName();
             return;
         }
-        Stack held = Get(area, index);
+        Stack held = GetSlot(area, index);
         if (held == null) ShowName(null, slot);
         else ShowItemFull(held.id, held.durability, slot);
     }
 
-    void CancelDrag()
-    {
-        if (dragging) ReturnHeld();
-    }
-
-    bool TryPlaceOne(string area, int index)
-    {
-        if (hand == null || !Accepts(area, hand)) return false;
-        Stack slot = Get(area, index);
-        if (slot == null)
-        {
-            Set(area, index, new Stack { id = hand.id, count = 1, fill = hand.fill, durability = hand.durability });
-            return true;
-        }
-        if (slot.id == hand.id && defs[hand.id].stack)
-        {
-            slot.count++;
-            return true;
-        }
-        return false;
-    }
-
-    void DropOnPack(string area, int index)
-    {
-        if (!fromChest && area == originArea && index == originIndex)
-        {
-            ReturnHeld();
-            return;
-        }
-        if (!Accepts(area, hand))
-        {
-            ReturnHeld();
-            return;
-        }
-        Stack slot = Get(area, index);
-        if (slot == null)
-        {
-            Set(area, index, hand);
-            ClearHand();
-            return;
-        }
-        if (slot.id == hand.id && defs[hand.id].stack)
-        {
-            slot.count += hand.count;
-            ClearHand();
-            return;
-        }
-        Stack displaced = slot;
-        Set(area, index, hand);
-        if (fromChest)
-        {
-            IYardStore source = LiveStore();
-            if (source is YardChest) ((YardChest)source).RestoreDurable(chestIndex, displaced.id, displaced.count, displaced.durability, displaced.fill);
-            else if (source != null) source.Restore(chestIndex, displaced.id, displaced.count, displaced.fill);
-            else GiveDurable(displaced.id, displaced.count, displaced.durability, displaced.fill);
-        }
-        else Set(originArea, originIndex, displaced);
-        ClearHand();
-    }
-
-    void DropOnChest(IYardStore chest, int index)
-    {
-        string displacedId;
-        int displacedCount;
-        displacedId = null;
-        displacedCount = 0;
-        int displacedFill = -1;
-        int displacedDurability = -1;
-        bool placed = chest is YardChest
-            ? ((YardChest)chest).PlaceDurable(index, hand.id, hand.count, hand.durability, hand.fill, out displacedId, out displacedCount, out displacedDurability, out displacedFill)
-            : (chest != null && chest.Place(index, hand.id, hand.count, hand.fill, out displacedId, out displacedCount, out displacedFill));
-        if (chest == null || hand == null || !placed)
-        {
-            ReturnHeld();
-            return;
-        }
-        if (!string.IsNullOrEmpty(displacedId))
-        {
-            IYardStore source = LiveStore();
-            if (fromChest && source is YardChest) ((YardChest)source).RestoreDurable(chestIndex, displacedId, displacedCount, displacedDurability, displacedFill);
-            else if (fromChest && source != null) source.Restore(chestIndex, displacedId, displacedCount, displacedFill);
-            else if (fromChest) GiveDurable(displacedId, displacedCount, displacedDurability, displacedFill);
-            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount, fill = displacedFill, durability = displacedDurability });
-        }
-        ClearHand();
-    }
-
     void ReturnHeld()
     {
-        if (hand == null)
+        if (hand == null) return;
+        bool placed = false;
+
+        if (originKind == HandOrigin.Grid && originGrid != null)
         {
-            dragging = false;
-            fromChest = false;
-            return;
-        }
-        if (fromChest)
-        {
-            IYardStore source = LiveStore();
-            if (source is YardChest) ((YardChest)source).RestoreDurable(chestIndex, hand.id, hand.count, hand.durability, hand.fill);
-            else if (source != null) source.Restore(chestIndex, hand.id, hand.count, hand.fill);
-            else GiveDurable(hand.id, hand.count, hand.durability, hand.fill);
-        }
-        else
-        {
-            if (originIndex < 0)
+            int w, h;
+            YardItemShapes.Size(hand.id, originRotated, out w, out h);
+            if (originGrid.CanPlace(originX, originY, w, h))
             {
-                if (GiveDurable(hand.id, hand.count, hand.durability, hand.fill)) ClearHand();
-                return;
+                originGrid.Items.Add(new YardGridItem
+                {
+                    id = hand.id,
+                    count = hand.count,
+                    x = originX,
+                    y = originY,
+                    rotated = originRotated,
+                    fill = hand.fill,
+                    durability = hand.durability
+                });
+                placed = true;
             }
-            Stack occupied = Get(originArea, originIndex);
-            if (occupied == null) Set(originArea, originIndex, hand);
-            else if (occupied.id == hand.id && defs[hand.id].stack) occupied.count += hand.count;
-            else GiveDurable(hand.id, hand.count, hand.durability, hand.fill);
+            else
+            {
+                placed = originGrid.TryAutoPlace(hand.id, hand.count, hand.fill, hand.durability, Stacks(hand.id), StackLimit);
+            }
         }
+        else if (originKind == HandOrigin.Hot && originIndex >= 0 && originIndex < HotCount)
+        {
+            if (hot[originIndex] == null) { hot[originIndex] = hand; placed = true; }
+            else if (hot[originIndex].id == hand.id && Stacks(hand.id) && hot[originIndex].count + hand.count <= StackLimit)
+            {
+                hot[originIndex].count += hand.count;
+                placed = true;
+            }
+        }
+        else if (originKind == HandOrigin.Equip && originEquip != YardEquipSlot.None && GetEquip(originEquip) == null)
+        {
+            SetEquip(originEquip, hand);
+            placed = true;
+        }
+        else if (originKind == HandOrigin.LegacyStore && loot != null)
+        {
+            loot.Restore(chestIndex, hand.id, hand.count, hand.fill);
+            placed = true;
+        }
+
+        if (!placed)
+            placed = packGrid.TryAutoPlace(hand.id, hand.count, hand.fill, hand.durability, Stacks(hand.id), StackLimit);
+
+        if (!placed)
+        {
+            for (int i = 0; i < HotCount && !placed; i++)
+            {
+                if (hot[i] == null) { hot[i] = hand; placed = true; }
+            }
+        }
+
+        YardChest oc = originChest;
         ClearHand();
-    }
-
-    bool CanMoveToTop(string id, int count, string skipArea, int skipIndex)
-    {
-        int hotIndex;
-        int bagIndex;
-        bool merge;
-        return FindTop(id, skipArea, skipIndex, out hotIndex, out bagIndex, out merge);
-    }
-
-    bool MoveToTop(string id, int count, string skipArea, int skipIndex, int fill = -1)
-    {
-        int hotIndex;
-        int bagIndex;
-        bool merge;
-        if (!FindTop(id, skipArea, skipIndex, out hotIndex, out bagIndex, out merge)) return false;
-        if (merge)
-        {
-            if (hotIndex >= 0) hot[hotIndex].count += count;
-            else bag[bagIndex].count += count;
-            return true;
-        }
-        Stack made = new Stack { id = id, count = count, fill = fill, durability = movingDurability };
-        if (hotIndex >= 0) hot[hotIndex] = made;
-        else bag[bagIndex] = made;
-        return true;
-    }
-
-    bool FindTop(string id, string skipArea, int skipIndex, out int hotIndex, out int bagIndex, out bool merge)
-    {
-        hotIndex = -1;
-        bagIndex = -1;
-        merge = false;
-        int limit = RankOf(skipArea, skipIndex);
-        bool stackable = defs.ContainsKey(id) && defs[id].stack;
-        for (int i = 0; i < hot.Length; i++)
-        {
-            if (RankOf("hot", i) >= limit) break;
-            if (stackable && hot[i] != null && hot[i].id == id)
-            {
-                hotIndex = i;
-                merge = true;
-                return true;
-            }
-            if (hot[i] == null)
-            {
-                hotIndex = i;
-                return true;
-            }
-        }
-        for (int i = 0; i < bag.Length; i++)
-        {
-            if (RankOf("bag", i) >= limit) break;
-            if (stackable && bag[i] != null && bag[i].id == id)
-            {
-                bagIndex = i;
-                merge = true;
-                return true;
-            }
-            if (bag[i] == null)
-            {
-                bagIndex = i;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    int RankOf(string area, int index)
-    {
-        if (area == "hot") return index;
-        if (area == "bag") return hot.Length + index;
-        return int.MaxValue;
+        RefreshAll(oc);
     }
 
     void ClearHand()
     {
         hand = null;
+        handRotated = false;
         dragging = false;
-        fromChest = false;
+        originKind = HandOrigin.None;
+        originGrid = null;
+        originChest = null;
+        loot = null;
     }
 
-    // The chest or death bag the held stack came from, or null if it came from the pack.
-    public IYardStore HeldFrom { get { return hand != null && fromChest ? loot : null; } }
-
-    // Puts a stack held on the cursor back where it came from (used when the player dies).
     public void ReturnHeldToOrigin()
     {
-        if (hand != null) ReturnHeld();
-        Refresh();
+        ReturnHeld();
     }
 
-    // Death penalty. Picks floor(occupied pack slots * share) of the occupied slots in the
-    // 5x4 pack at random and removes those whole stacks, handing them back in ids/counts.
-    // A stack held on the cursor goes back to its slot first. Hotbar and equipment are not touched.
     public void TakeDeathDrop(float share, List<string> ids, List<int> counts)
     {
-        ReturnHeldToOrigin();
-        var occupied = new List<int>();
-        for (int i = 0; i < bag.Length; i++)
-            if (bag[i] != null && bag[i].count > 0) occupied.Add(i);
-        int take = Mathf.FloorToInt(occupied.Count * Mathf.Clamp01(share) + 0.0001f);
-        take = Mathf.Clamp(take, 0, occupied.Count);
-        for (int i = 0; i < take; i++)
+        EnsureGrid();
+        if (hand != null) ReturnHeld();
+        var candidates = new List<System.Action>();
+        var snap = new List<YardGridItem>(packGrid.Items);
+        for (int i = 0; i < snap.Count; i++)
         {
-            int j = Random.Range(i, occupied.Count);
-            int tmp = occupied[i];
-            occupied[i] = occupied[j];
-            occupied[j] = tmp;
-            int slot = occupied[i];
-            ids.Add(bag[slot].id);
-            counts.Add(bag[slot].count);
-            bag[slot] = null;
+            YardGridItem it = snap[i];
+            if (it == null || it.count <= 0) continue;
+            candidates.Add(() =>
+            {
+                ids.Add(it.id);
+                counts.Add(it.count);
+                packGrid.Remove(it);
+            });
+        }
+        for (int i = 0; i < hot.Length; i++)
+        {
+            int idx = i;
+            if (hot[idx] == null || hot[idx].count <= 0) continue;
+            candidates.Add(() =>
+            {
+                ids.Add(hot[idx].id);
+                counts.Add(hot[idx].count);
+                hot[idx] = null;
+            });
+        }
+        int dropCount = Mathf.RoundToInt(candidates.Count * Mathf.Clamp01(share));
+        for (int n = 0; n < dropCount && candidates.Count > 0; n++)
+        {
+            int pick = Random.Range(0, candidates.Count);
+            candidates[pick]();
+            candidates.RemoveAt(pick);
         }
         Refresh();
     }
 
-    // The store the held stack came from, or null if it is gone (for example an expired bag).
-    IYardStore LiveStore()
-    {
-        if (loot == null) return null;
-        UnityEngine.Object obj = loot as UnityEngine.Object;
-        if (obj == null) return null;
-        return loot;
-    }
-
-    public bool Holding { get { return hand != null; } }
-    public string HeldId { get { return hand == null ? null : hand.id; } }
-    public int HeldCount { get { return hand == null ? 0 : hand.count; } }
-
     public void SetHeld(string id, int count)
     {
-        if (count <= 0 || !defs.ContainsKey(id)) return;
+        if (string.IsNullOrEmpty(id) || count <= 0 || !defs.ContainsKey(id)) return;
         hand = new Stack { id = id, count = count };
+        handRotated = false;
+        originKind = HandOrigin.None;
+        originGrid = null;
+        originChest = null;
+        loot = null;
         dragging = true;
-        fromChest = false;
-        originArea = "bag";
-        originIndex = -1;
         Refresh();
     }
 
@@ -1248,9 +1830,8 @@ public partial class YardPack : MonoBehaviour
 
     public int Count(string id)
     {
-        int n = 0;
-        for (int i = 0; i < bag.Length; i++)
-            if (bag[i] != null && bag[i].id == id) n += bag[i].count;
+        EnsureGrid();
+        int n = packGrid.Count(id);
         for (int i = 0; i < hot.Length; i++)
             if (hot[i] != null && hot[i].id == id) n += hot[i].count;
         return n;
@@ -1258,9 +1839,10 @@ public partial class YardPack : MonoBehaviour
 
     public bool Consume(string id, int count)
     {
+        EnsureGrid();
         if (count <= 0) return true;
         if (Count(id) < count) return false;
-        int left = Drain(bag, id, count);
+        int left = packGrid.Drain(id, count);
         left = Drain(hot, id, left);
         Refresh();
         return left <= 0;
@@ -1314,100 +1896,28 @@ public partial class YardPack : MonoBehaviour
 
     public bool Give(string id, int count, int fill = -1)
     {
+        EnsureGrid();
         if (count <= 0 || !defs.ContainsKey(id)) return false;
-        Def def = defs[id];
-        if (def.stack)
-        {
-            for (int i = 0; i < bag.Length; i++)
-            {
-                if (bag[i] != null && bag[i].id == id)
-                {
-                    bag[i].count += count;
-                    Refresh();
-                    return true;
-                }
-            }
-        }
-        for (int i = 0; i < bag.Length; i++)
-        {
-            if (bag[i] == null)
-            {
-                bag[i] = new Stack { id = id, count = count, fill = fill, durability = givingDurability };
-                Refresh();
-                return true;
-            }
-        }
-        return false;
-    }
-
-    void Use(string area, int index)
-    {
-        if (hand != null) return;
-        Stack slot = Get(area, index);
-        if (slot == null || !defs.ContainsKey(slot.id)) return;
-        Def def = defs[slot.id];
-        if (def.kind == "book")
-        {
-            HideName();
-            if (slot.count > 0 && YardSkillBooks.Read(slot.id, ItemName(def.bookRecipe)))
-            {
-                slot.count--;
-                if (slot.count <= 0) Set(area, index, null);
-                Refresh();
-            }
-            return;
-        }
-        if (def.kind == "potion")
-        {
-            TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-            if (player == null || !player.Heal(def.heal)) return;
-            slot.count--;
-            if (slot.count <= 0) Set(area, index, null);
-            Refresh();
-            return;
-        }
-        if (def.kind != "weapon" && def.kind != "armor") return;
-        if (area == def.kind) return;
-        Stack worn = Get(def.kind, 0);
-        if (worn != null && !Accepts(area, worn)) return;
-        Set(def.kind, 0, slot);
-        Set(area, index, worn);
-    }
-
-    bool Accepts(string area, Stack stack)
-    {
-        if (stack == null || !defs.ContainsKey(stack.id)) return false;
-        if (area == "bag" || area == "hot") return true;
-        return defs[stack.id].kind == area;
-    }
-
-    Stack Get(string area, int index)
-    {
-        if (area == "bag") return bag[index];
-        if (area == "hot") return hot[index];
-        if (area == "weapon") return weapon;
-        return armor;
-    }
-
-    void Set(string area, int index, Stack stack)
-    {
-        if (area == "bag") bag[index] = stack;
-        else if (area == "hot") hot[index] = stack;
-        else if (area == "weapon") weapon = stack;
-        else if (area == "armor") armor = stack;
+        bool placed = packGrid.TryAutoPlace(id, count, fill, givingDurability, Stacks(id), StackLimit);
+        if (placed) Refresh();
+        return placed;
     }
 
     // Weight is always derived from what the player carries now, including after loading a save.
-    // Chests and campfires are not part of these slots.
     public float TotalWeight
     {
         get
         {
+            EnsureGrid();
             decimal total = 0m;
-            for (int i = 0; i < bag.Length; i++) total += StackWeight(bag[i]);
+            for (int i = 0; i < packGrid.Items.Count; i++)
+            {
+                YardGridItem it = packGrid.Items[i];
+                if (it != null && it.count > 0 && !string.IsNullOrEmpty(it.id))
+                    total += (decimal)UnitWeight(it.id) * it.count;
+            }
             for (int i = 0; i < hot.Length; i++) total += StackWeight(hot[i]);
-            total += StackWeight(weapon);
-            total += StackWeight(armor);
+            foreach (var kv in equip) total += StackWeight(kv.Value);
             total += StackWeight(hand);
             return (float)total;
         }
@@ -1426,7 +1936,6 @@ public partial class YardPack : MonoBehaviour
         return YardTuning.Current.carryWeight.WeightOf(id, kind);
     }
 
-    // 0 = normal, 1 = overloaded, 2 = far over the limit.
     public int CarryLoadLevel
     {
         get
@@ -1457,12 +1966,12 @@ public partial class YardPack : MonoBehaviour
 
     Text MakeWeightText(string name, Transform parent, float x, float y, float width, TextAnchor anchor)
     {
-        Text text = MakeText(name, parent, "", 17, anchor);
+        Text text = MakeText(name, parent, "", 16, anchor);
         text.rectTransform.anchorMin = Vector2.zero;
         text.rectTransform.anchorMax = Vector2.zero;
         text.rectTransform.pivot = new Vector2(0f, 0.5f);
         text.rectTransform.anchoredPosition = new Vector2(x, y);
-        text.rectTransform.sizeDelta = new Vector2(width, 24f);
+        text.rectTransform.sizeDelta = new Vector2(width, 22f);
         text.raycastTarget = false;
         return text;
     }
@@ -1470,7 +1979,6 @@ public partial class YardPack : MonoBehaviour
     void LateUpdate()
     {
         TickBrokenMessage();
-        // Also reflects changes made directly in the tuning table or the inventory while playing.
         UpdateWeightUi();
     }
 
@@ -1501,7 +2009,6 @@ public partial class YardPack : MonoBehaviour
         if (label.text != value) label.text = value;
     }
 
-    // Drinks a full water skin holds.
     public static int SkinCapacity
     {
         get { return Mathf.Max(1, YardTuning.Current.consumables.waterSkinDrinks); }
@@ -1515,38 +2022,44 @@ public partial class YardPack : MonoBehaviour
         return Mathf.Min(stack.fill, cap);
     }
 
-    static bool IsSkin(Stack stack)
+    static int SkinDrinks(YardGridItem item)
     {
-        return stack != null && stack.id == "skin";
+        if (item == null) return 0;
+        int cap = SkinCapacity;
+        if (item.fill < 0) return cap;
+        return Mathf.Min(item.fill, cap);
     }
 
-    // True if the pack, hotbar, or cursor holds at least one water skin.
+    static bool IsSkin(Stack stack) { return stack != null && stack.id == "skin"; }
+    static bool IsSkin(YardGridItem item) { return item != null && item.id == "skin"; }
+
     public bool HasWaterSkin()
     {
+        EnsureGrid();
         if (IsSkin(hand)) return true;
-        for (int i = 0; i < bag.Length; i++) if (IsSkin(bag[i])) return true;
+        for (int i = 0; i < packGrid.Items.Count; i++) if (IsSkin(packGrid.Items[i])) return true;
         for (int i = 0; i < hot.Length; i++) if (IsSkin(hot[i])) return true;
         return false;
     }
 
-    // True if the pack, hotbar, or cursor holds a water skin that is not full.
     public bool HasRefillableWaterSkin()
     {
+        EnsureGrid();
         if (IsSkin(hand) && SkinDrinks(hand) < SkinCapacity) return true;
-        for (int i = 0; i < bag.Length; i++)
-            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) < SkinCapacity) return true;
+        for (int i = 0; i < packGrid.Items.Count; i++)
+            if (IsSkin(packGrid.Items[i]) && SkinDrinks(packGrid.Items[i]) < SkinCapacity) return true;
         for (int i = 0; i < hot.Length; i++)
             if (IsSkin(hot[i]) && SkinDrinks(hot[i]) < SkinCapacity) return true;
         return false;
     }
 
-    // Fills every water skin in the pack, hotbar, and on the cursor. Returns how many were not full.
     public int RefillWaterSkins()
     {
+        EnsureGrid();
         int filled = 0;
         if (IsSkin(hand) && SkinDrinks(hand) < SkinCapacity) { hand.fill = SkinCapacity; filled++; }
-        for (int i = 0; i < bag.Length; i++)
-            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) < SkinCapacity) { bag[i].fill = SkinCapacity; filled++; }
+        for (int i = 0; i < packGrid.Items.Count; i++)
+            if (IsSkin(packGrid.Items[i]) && SkinDrinks(packGrid.Items[i]) < SkinCapacity) { packGrid.Items[i].fill = SkinCapacity; filled++; }
         for (int i = 0; i < hot.Length; i++)
             if (IsSkin(hot[i]) && SkinDrinks(hot[i]) < SkinCapacity) { hot[i].fill = SkinCapacity; filled++; }
         if (filled > 0) Refresh();
@@ -1565,20 +2078,45 @@ public partial class YardPack : MonoBehaviour
         view.waterFill.offsetMax = Vector2.zero;
     }
 
-    void Refresh()
+    public void Refresh()
     {
         UpdateWeightUi();
+        if (packWidget != null) packWidget.RebuildItems();
         foreach (var view in views)
         {
-            Paint(view, Get(view.area, view.index));
-            PaintWater(view, Get(view.area, view.index));
+            Stack s = GetSlot(view.area, view.index);
+            Paint(view, s);
+            PaintWater(view, s);
         }
         HighlightHotbar();
-        if (handRt != null) YardDurability.PaintBar(handRt, hand != null ? hand.id : null, hand != null ? hand.durability : -1);
+        RefreshHandVisual();
+    }
+
+    void RefreshHandVisual()
+    {
+        if (handRt == null) return;
+        YardDurability.PaintBar(handRt, hand != null ? hand.id : null, hand != null ? hand.durability : -1);
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
         ApplyIcon(handIcon, handMark, def, hand.fill);
-        handRt.sizeDelta = handIcon.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
+
+        int w, h;
+        YardItemShapes.Size(hand.id, handRotated, out w, out h);
+        YardTuning.GridInventoryGroup g = GridTuning;
+        float pxW = g.ItemPixelWidth(w);
+        float pxH = g.ItemPixelHeight(h);
+        handRt.sizeDelta = new Vector2(pxW, pxH);
+        if (handRotated)
+        {
+            handIcon.rectTransform.sizeDelta = new Vector2(pxH, pxW);
+            handIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+        }
+        else
+        {
+            handIcon.rectTransform.sizeDelta = new Vector2(pxW, pxH);
+            handIcon.rectTransform.localRotation = Quaternion.identity;
+        }
+
         handName.text = YardDurability.Describe(hand.id, def.name, hand.durability);
         if (handCount != null)
         {
@@ -1600,6 +2138,8 @@ public partial class YardPack : MonoBehaviour
     {
         if (area == "hot" && index == selectedHot)
             return over ? new Color(0.56f, 0.48f, 0.22f, 1f) : SlotSelected;
+        if (over && hand != null && area != "hot")
+            return AcceptsSlot(area, hand) ? GridTuning.validHighlightColor : GridTuning.invalidHighlightColor;
         return over ? SlotHover : SlotColor;
     }
 
@@ -1622,6 +2162,15 @@ public partial class YardPack : MonoBehaviour
         }
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
+        return true;
+    }
+
+    public bool PaintGridIcon(string id, Image icon, Text mark, int fill = -1)
+    {
+        Def def;
+        if (icon == null || !defs.TryGetValue(id, out def)) return false;
+        if (mark == null) return false;
+        ApplyIcon(icon, mark, def, fill);
         return true;
     }
 
@@ -1648,7 +2197,6 @@ public partial class YardPack : MonoBehaviour
         view.count.text = stack.count.ToString();
     }
 
-    // True when an empty water skin has its own icon. If that icon failed to load, the normal one is used.
     static bool IsEmptySkin(Def def, int fill)
     {
         return fill == 0 && def.emptySprite != null;
@@ -1709,8 +2257,7 @@ public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler
         if (eventData.button == PointerEventData.InputButton.Left)
         {
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            bool pocket = area == "bag" || area == "hot";
-            if (shift && pocket) pack.ShiftClick(area, index);
+            if (shift) pack.ShiftClick(area, index);
             else pack.Click(area, index);
         }
         else if (eventData.button == PointerEventData.InputButton.Right)

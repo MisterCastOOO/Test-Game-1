@@ -107,7 +107,6 @@ public partial class YardPack
 {
     // Used only during a synchronous transfer into Give, which keeps its original signature.
     int givingDurability = -1;
-    int movingDurability = -1;
     Text brokenMessage;
     float brokenUntil;
 
@@ -122,15 +121,6 @@ public partial class YardPack
         return given;
     }
 
-    bool MoveToTopDurable(string id, int count, string skipArea, int skipIndex, int durability, int fill = -1)
-    {
-        int previous = movingDurability;
-        movingDurability = YardDurability.IsTool(id) ? durability : -1;
-        bool moved = MoveToTop(id, count, skipArea, skipIndex, fill);
-        movingDurability = previous;
-        return moved;
-    }
-
     public void SetHeldDurable(string id, int count, int durability)
     {
         SetHeld(id, count);
@@ -141,19 +131,35 @@ public partial class YardPack
         }
     }
 
-    // Wear only the tool in the selected hotbar slot.
+    // Wear the active tool in the selected hotbar slot or Main Hand equipment slot.
     public void WearSelectedTool(string id)
     {
-        if (selectedHot < 0 || selectedHot >= hot.Length) return;
-        Stack tool = hot[selectedHot];
-        if (tool == null || tool.id != id || !YardDurability.IsTool(id)) return;
+        if (!YardDurability.IsTool(id)) return;
+        Stack tool = null;
+        bool fromMainHand = false;
+
+        if (selectedHot >= 0 && selectedHot < hot.Length && hot[selectedHot] != null && hot[selectedHot].id == id)
+        {
+            tool = hot[selectedHot];
+        }
+        else
+        {
+            Stack mh = GetEquip(YardEquipSlot.MainHand);
+            if (mh != null && mh.id == id)
+            {
+                tool = mh;
+                fromMainHand = true;
+            }
+        }
+        if (tool == null) return;
 
         int loss = Mathf.Max(1, YardTuning.Current.durability.wearPerHit);
         int left = YardDurability.Remaining(id, tool.durability) - loss;
         if (left > 0) tool.durability = left;
         else
         {
-            hot[selectedHot] = null;
+            if (fromMainHand) SetEquip(YardEquipSlot.MainHand, null);
+            else hot[selectedHot] = null;
             ShowBroken(ItemName(id));
         }
         Refresh();
@@ -203,10 +209,11 @@ public partial class YardPack
 
     public List<YardRepairChoice> WornTools()
     {
+        EnsureGrid();
         var result = new List<YardRepairChoice>();
         for (int i = 0; i < hot.Length; i++) AddRepair(result, hot[i], "Hotbar " + (i + 1));
-        for (int i = 0; i < bag.Length; i++) AddRepair(result, bag[i], "Pack " + (i + 1));
-        AddRepair(result, weapon, "Weapon");
+        for (int i = 0; i < packGrid.Items.Count; i++) AddRepairGrid(result, packGrid.Items[i], "Pack");
+        AddRepair(result, GetEquip(YardEquipSlot.MainHand), "Main Hand");
         return result;
     }
 
@@ -223,25 +230,53 @@ public partial class YardPack
         });
     }
 
+    void AddRepairGrid(List<YardRepairChoice> result, YardGridItem item, string location)
+    {
+        if (item == null || item.count <= 0 || !YardDurability.Worn(item.id, item.durability)) return;
+        result.Add(new YardRepairChoice
+        {
+            tool = item,
+            id = item.id,
+            location = location,
+            remaining = YardDurability.Remaining(item.id, item.durability),
+            max = YardDurability.Max(item.id)
+        });
+    }
+
     public bool RepairTool(YardRepairChoice choice)
     {
         if (choice == null || choice.tool == null || hand != null || !YardWorkbench.PlayerNear()) return false;
-        Stack tool = choice.tool as Stack;
-        if (tool == null || tool.id != choice.id || !YardDurability.Worn(tool.id, tool.durability)) return false;
-
-        bool carried = weapon == tool;
-        for (int i = 0; i < hot.Length; i++) if (hot[i] == tool) carried = true;
-        for (int i = 0; i < bag.Length; i++) if (bag[i] == tool) carried = true;
-        if (!carried) return false;
 
         int stones = Mathf.Max(0, YardTuning.Current.durability.repairStones);
         int thatch = Mathf.Max(0, YardTuning.Current.durability.repairThatch);
         if (Count("stone") < stones || Count("thatch") < thatch) return false;
 
-        Consume("stone", stones);
-        Consume("thatch", thatch);
-        tool.durability = -1;
-        Refresh();
-        return true;
+        Stack stackTool = choice.tool as Stack;
+        if (stackTool != null)
+        {
+            if (stackTool.id != choice.id || !YardDurability.Worn(stackTool.id, stackTool.durability)) return false;
+            bool carried = GetEquip(YardEquipSlot.MainHand) == stackTool;
+            for (int i = 0; i < hot.Length; i++) if (hot[i] == stackTool) carried = true;
+            if (!carried) return false;
+            Consume("stone", stones);
+            Consume("thatch", thatch);
+            stackTool.durability = -1;
+            Refresh();
+            return true;
+        }
+
+        YardGridItem gridTool = choice.tool as YardGridItem;
+        if (gridTool != null)
+        {
+            if (gridTool.id != choice.id || !YardDurability.Worn(gridTool.id, gridTool.durability)) return false;
+            if (!packGrid.Items.Contains(gridTool)) return false;
+            Consume("stone", stones);
+            Consume("thatch", thatch);
+            gridTool.durability = -1;
+            Refresh();
+            return true;
+        }
+
+        return false;
     }
 }

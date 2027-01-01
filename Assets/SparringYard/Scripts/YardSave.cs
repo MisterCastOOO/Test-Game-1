@@ -8,7 +8,7 @@ public static class YardSave
 {
     public const string MenuScene = "MainMenu";
     public const string YardScene = "SampleScene";
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     // Set by YardMainMenu.ContinueGame before loading SampleScene.
     public static bool PendingLoad;
@@ -58,6 +58,32 @@ public static class YardSave
         int generator;
         ResolveWorldSeed(slot, out seed, out generator);
         return true;
+    }
+
+    [Serializable]
+    public class GridItemData
+    {
+        public string id;
+        public int count;
+        public int x;
+        public int y;
+        public bool rotated;
+        public bool hasFill;
+        public int fill;
+        public bool hasDurability;
+        public int durability;
+    }
+
+    [Serializable]
+    public class EquipSlotData
+    {
+        public string slot;
+        public string id;
+        public int count;
+        public bool hasFill;
+        public int fill;
+        public bool hasDurability;
+        public int durability;
     }
 
     [Serializable]
@@ -190,6 +216,14 @@ public static class YardSave
         public List<string> learnedRecipes = new List<string>();
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
+        // v4 Stoneshard-style grid inventory and equipment slots.
+        public bool hasGridPack;
+        public List<GridItemData> gridBag = new List<GridItemData>();
+        public List<EquipSlotData> equip = new List<EquipSlotData>();
+        public bool heldRotated;
+        public bool hasGridChest;
+        public List<GridItemData> gridChest = new List<GridItemData>();
+
     }
 
     public static bool InMenu()
@@ -327,6 +361,7 @@ public static class YardSave
         {
             slot.hasChest = true;
             slot.chest = chest.CaptureLoot();
+            chest.CaptureGridLoot(slot);
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
@@ -376,7 +411,7 @@ public static class YardSave
         if (slot.hasChest)
         {
             YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
-            if (chest != null) chest.RestoreLoot(slot.chest);
+            if (chest != null) chest.RestoreFromSlot(slot);
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);

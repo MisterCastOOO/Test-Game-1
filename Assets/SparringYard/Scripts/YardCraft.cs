@@ -122,9 +122,8 @@ public partial class YardCraft : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 125;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.scaleFactor = 1f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
         root = new GameObject("CraftRoot");
@@ -244,13 +243,8 @@ public partial class YardCraft : MonoBehaviour
         if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
         if (!show) return;
         ShowKnownRecipes(pack);
+        // Chest sits beside the pack grid now, so crafting stays cleanly under the pack.
         RectTransform under = pack.PanelRoot;
-        foreach (YardChest chest in Object.FindObjectsOfType<YardChest>())
-        {
-            if (!chest.IsOpen || chest.PanelRoot == null) continue;
-            under = chest.PanelRoot;
-            break;
-        }
         if (under != null)
             rootRt.anchoredPosition = under.anchoredPosition + new Vector2(0f, -under.sizeDelta.y - 10f);
         string sig = Signature(pack);

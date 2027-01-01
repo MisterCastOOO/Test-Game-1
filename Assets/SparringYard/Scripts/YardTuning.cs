@@ -896,6 +896,86 @@ public class YardTuning : ScriptableObject
         public float messageSeconds = 3f;
     }
 
+
+    [System.Serializable]
+    public class GridInventoryGroup
+    {
+        [Tooltip("Interior width and height of one inventory cell in pixels (locked with Picasso at 48).")]
+        public int cellSize = 48;
+
+        [Tooltip("Border thickness around each cell interior in pixels (1 px per side).")]
+        public int cellBorder = 1;
+
+        [Tooltip("Gutter spacing between neighboring cells in pixels (2 px -> 52 px pitch).")]
+        public int cellGutter = 2;
+
+        [Tooltip("Columns in the player's pack grid.")]
+        public int packCols = 8;
+
+        [Tooltip("Rows in the player's pack grid.")]
+        public int packRows = 6;
+
+        [Tooltip("Columns in a chest grid.")]
+        public int chestCols = 10;
+
+        [Tooltip("Rows in a chest grid.")]
+        public int chestRows = 7;
+
+        [Tooltip("Maximum count per stack for stackable items.")]
+        public int stackLimit = 99;
+
+        [Tooltip("Hotbar slot size in pixels.")]
+        public int hotbarSlotSize = 48;
+
+        [Tooltip("Gap between hotbar slots in pixels.")]
+        public int hotbarGap = 4;
+
+        [Header("Equipment Slot Sizes (in cells)")]
+        public int headSlotCols = 2;
+        public int headSlotRows = 2;
+        public int chestSlotCols = 2;
+        public int chestSlotRows = 2;
+        public int handsSlotCols = 2;
+        public int handsSlotRows = 2;
+        public int legsSlotCols = 2;
+        public int legsSlotRows = 2;
+        public int feetSlotCols = 2;
+        public int feetSlotRows = 2;
+        public int mainHandSlotCols = 2;
+        public int mainHandSlotRows = 2;
+        public int offHandSlotCols = 2;
+        public int offHandSlotRows = 2;
+        public int jewelrySlotCols = 1;
+        public int jewelrySlotRows = 1;
+
+        [Header("Placeholder Colors")]
+        public Color cellColor = new Color(0.16f, 0.17f, 0.15f, 1f);
+        public Color cellBorderColor = new Color(0.30f, 0.32f, 0.27f, 1f);
+        public Color itemFillColor = new Color(0.24f, 0.26f, 0.22f, 0.92f);
+        public Color itemHoverColor = new Color(0.32f, 0.35f, 0.28f, 0.95f);
+        public Color validHighlightColor = new Color(0.22f, 0.58f, 0.26f, 0.65f);
+        public Color invalidHighlightColor = new Color(0.68f, 0.20f, 0.18f, 0.65f);
+
+        public int CellPitch
+        {
+            get { return Mathf.Max(8, cellSize) + Mathf.Max(0, cellBorder) * 2 + Mathf.Max(0, cellGutter); }
+        }
+
+        public int ItemPixelWidth(int w)
+        {
+            int p = CellPitch;
+            int c = Mathf.Max(8, cellSize);
+            return Mathf.Max(c, p * Mathf.Max(1, w) - (p - c));
+        }
+
+        public int ItemPixelHeight(int h)
+        {
+            int p = CellPitch;
+            int c = Mathf.Max(8, cellSize);
+            return Mathf.Max(c, p * Mathf.Max(1, h) - (p - c));
+        }
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -922,6 +1002,8 @@ public class YardTuning : ScriptableObject
     public StaminaGroup stamina = new StaminaGroup();
 
     public DefenseGroup defense = new DefenseGroup();
+
+    public GridInventoryGroup gridInventory = new GridInventoryGroup();
 
     static YardTuning current;
 

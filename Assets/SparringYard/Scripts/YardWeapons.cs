@@ -130,7 +130,7 @@ public static class YardWeapons
     public static string SelectedId()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        return pack != null ? pack.SelectedItemId() : null;
+        return pack != null ? pack.ActiveWeaponId() : null;
     }
 }
 
