@@ -140,6 +140,7 @@ public class YardSleep : MonoBehaviour
         YardTime.SetRate("sleep", awakePerMinute);
 
         player.RestFromSleep(tune.healthPerHourSlept * hours);
+        YardMind.OnSleepUntilMorning();
     }
 
     static float Repeat(float value, float length)

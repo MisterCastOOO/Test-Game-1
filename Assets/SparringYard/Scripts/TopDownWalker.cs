@@ -795,6 +795,7 @@ public class TopDownWalker : MonoBehaviour
         attackT = 0f;
         YardTime.Change("thirst", Mathf.Clamp(thirst, 0, maxThirst) - YardTime.Get("thirst"));
         YardTime.Change("hunger", Mathf.Clamp(hunger, 0, maxHunger) - YardTime.Get("hunger"));
+        if (YardMind.Current != null) YardMind.Current.ResetToStart();
         if (body != null) body.color = Color.white;
     }
 

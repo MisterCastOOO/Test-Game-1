@@ -64,7 +64,8 @@ public class YardStamina : MonoBehaviour
 
     void Spend(float amount)
     {
-        current = Mathf.Max(0f, current - Mathf.Max(0f, amount));
+        float scaled = Mathf.Max(0f, amount) * YardMind.StaminaDrainMultiplier;
+        current = Mathf.Max(0f, current - scaled);
         restTime = 0f;
         if (current <= 0f) Winded = true;
     }

@@ -267,3 +267,24 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  mentalState:
+    maxMentalState: 100
+    startMentalState: 100
+    uneasyThreshold: 60
+    lowThreshold: 30
+    nightStartHour: 20
+    nightEndHour: 5
+    starvingThreshold: 10
+    starvingDrainPerHour: 2
+    hurtThreshold: 40
+    hurtDrainPerHour: 2
+    nightAloneDrainPerHour: 2
+    animalKillDrop: 1
+    skeletonKillDrop: 2
+    personKillDrop: 8
+    campfireRangeTiles: 3
+    campfireRecoverPerHour: 3
+    cookedFoodRecover: 5
+    sleepRecover: 20
+    maxAimDeviationDegrees: 20
+    lowStaminaDrainMultiplier: 1.25

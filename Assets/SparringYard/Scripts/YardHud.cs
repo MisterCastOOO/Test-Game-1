@@ -10,6 +10,7 @@ public partial class YardHud : MonoBehaviour
     Texture2D hungerTex;
     Texture2D staminaTex;
     Texture2D sleepTex;
+    Text mindStatus;
     static readonly Color StaminaColor = new Color(222f / 255f, 196f / 255f, 62f / 255f, 1f);
     float shown = -1f;
     float thirstShown = -1f;
@@ -210,6 +211,27 @@ public partial class YardHud : MonoBehaviour
         MakeLayer(sleepRoot.transform, "SleepFrame", bar);
         MakeTitle(sleepRoot.transform, "Sleep");
         Paint(sleepTex, 1f, SleepColor);
+
+        var mindGo = new GameObject("MindStatus");
+        mindGo.transform.SetParent(canvasGo.transform, false);
+        mindStatus = mindGo.AddComponent<Text>();
+        mindStatus.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (mindStatus.font == null) mindStatus.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        mindStatus.fontSize = 24;
+        mindStatus.fontStyle = FontStyle.Bold;
+        mindStatus.alignment = TextAnchor.UpperRight;
+        mindStatus.color = new Color(0.84f, 0.92f, 0.80f, 1f);
+        mindStatus.raycastTarget = false;
+        var mOut = mindGo.AddComponent<Outline>();
+        mOut.effectColor = new Color(0.08f, 0.08f, 0.05f, 1f);
+        mOut.effectDistance = new Vector2(2f, -2f);
+        var mrt = mindStatus.rectTransform;
+        mrt.anchorMin = new Vector2(1f, 1f);
+        mrt.anchorMax = new Vector2(1f, 1f);
+        mrt.pivot = new Vector2(1f, 1f);
+        mrt.anchoredPosition = new Vector2(-28f, -444f);
+        mrt.sizeDelta = new Vector2(360f, 36f);
+        mindStatus.text = "Mind: Steady";
     }
 
     static readonly Color SleepColor = new Color(140f / 255f, 96f / 255f, 190f / 255f, 1f);
@@ -308,6 +330,14 @@ public partial class YardHud : MonoBehaviour
                 sleepShown = sleep;
                 Paint(sleepTex, sleep, SleepColor);
             }
+        }
+        if (mindStatus != null && YardMind.Current != null)
+        {
+            YardMind m = YardMind.Current;
+            mindStatus.text = "Mind: " + m.StateLabel + " (" + Mathf.RoundToInt(m.Value) + ")";
+            if (m.IsLow) mindStatus.color = new Color(0.95f, 0.48f, 0.42f, 1f);
+            else if (m.IsUneasy) mindStatus.color = new Color(0.95f, 0.82f, 0.48f, 1f);
+            else mindStatus.color = new Color(0.84f, 0.92f, 0.80f, 1f);
         }
     }
 

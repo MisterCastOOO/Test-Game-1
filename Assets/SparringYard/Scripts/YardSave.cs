@@ -145,6 +145,8 @@ public static class YardSave
         public float health = 100f;
         public float thirst = 50f;
         public float hunger = 100f;
+        public bool hasMentalState;
+        public float mentalState = 100f;
 
         public bool hasPlayerPos;
         public float playerX;
@@ -332,6 +334,11 @@ public static class YardSave
         slot.learnedRecipes = YardKnownRecipes.Capture();
         }
 
+        if (YardMind.Current != null)
+        {
+            slot.hasMentalState = true;
+            slot.mentalState = YardMind.Current.Value;
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -385,6 +392,11 @@ public static class YardSave
         if (YardChunks.Current != null)
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
+        }
+        if (YardMind.Current != null)
+        {
+            if (slot.hasMentalState) YardMind.Current.SetValue(slot.mentalState);
+            else YardMind.Current.ResetToStart();
         }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");

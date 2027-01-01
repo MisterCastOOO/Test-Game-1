@@ -471,6 +471,8 @@ public partial class YardPack : MonoBehaviour
         else if (def.kind == "food")
         {
             if (player == null || !player.Eat(def.food)) return false;
+            if (slot.id == "cookedmeat" || slot.id == "driedberries" || slot.id == "heartyMeal")
+                YardMind.OnEatCookedFood();
         }
         else if (def.kind == "book")
         {
