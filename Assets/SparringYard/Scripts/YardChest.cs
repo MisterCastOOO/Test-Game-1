@@ -102,7 +102,55 @@ public class YardChest : MonoBehaviour, IYardStore
     Text[] lootMark = new Text[LootSlots];
     Text[] lootCountText = new Text[LootSlots];
     GameObject panel;
+    GameObject uiCanvas;
     Text prompt;
+
+    static readonly List<YardChest> chests = new List<YardChest>();
+
+    void OnEnable()
+    {
+        if (!chests.Contains(this)) chests.Add(this);
+    }
+
+    void OnDisable()
+    {
+        chests.Remove(this);
+    }
+
+    void OnDestroy()
+    {
+        if (uiCanvas != null) Destroy(uiCanvas);
+    }
+
+    public static YardChest Starter()
+    {
+        foreach (YardChest c in chests)
+            if (c != null && !c.isPlaced) return c;
+        return null;
+    }
+
+    // Prefer the chest whose window is open, otherwise the one nearest the player.
+    public static YardChest Relevant()
+    {
+        TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+        YardChest best = null;
+        float bestD = float.MaxValue;
+        foreach (YardChest c in chests)
+        {
+            if (c == null) continue;
+            if (c.phase == Phase.Opening || c.phase == Phase.Open) return c;
+            float d = p != null ? Vector2.Distance(c.transform.position, p.transform.position) : 0f;
+            if (best == null || d < bestD) { best = c; bestD = d; }
+        }
+        return best;
+    }
+
+    public static bool AnyBusy()
+    {
+        foreach (YardChest c in chests)
+            if (c != null && (c.phase == Phase.Opening || c.phase == Phase.Open)) return true;
+        return false;
+    }
     Font font;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -137,7 +185,11 @@ public class YardChest : MonoBehaviour, IYardStore
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
 
-        if (isPlaced) return;
+        if (isPlaced)
+        {
+            BuildUi();
+            return;
+        }
         lootId[0] = "tonic";
         lootCount[0] = 2;
         lootId[1] = "axe";
@@ -216,9 +268,10 @@ public class YardChest : MonoBehaviour, IYardStore
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
         if (YardDeath.InDeath) return;
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput)
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
         {
-            if (phase == Phase.Idle && near) BeginOpen();
+            if (phase == Phase.Idle && near && this == Relevant() && YardCamp.Opened() == null && YardDeathBag.Opened() == null)
+                BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
         }
 
@@ -250,7 +303,7 @@ public class YardChest : MonoBehaviour, IYardStore
         }
 
         if (prompt != null)
-            prompt.gameObject.SetActive(phase == Phase.Idle && near);
+            prompt.gameObject.SetActive(phase == Phase.Idle && near && this == Relevant() && !AnyBusy());
     }
 
     void LateUpdate()
@@ -331,6 +384,7 @@ public class YardChest : MonoBehaviour, IYardStore
         }
 
         var canvasGo = new GameObject("ChestCanvas");
+        uiCanvas = canvasGo;
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 110;
@@ -415,19 +469,19 @@ public class YardChest : MonoBehaviour, IYardStore
     public void ShiftClick(int index)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ShiftFromChest(index);
+        if (pack != null) pack.ShiftFromStore(this, index);
     }
 
     public void Click(int index)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.ClickChest(index);
+        if (pack != null) pack.ClickStore(this, index);
     }
 
     public void AltClick(int index)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.AltClickChest(index);
+        if (pack != null) pack.AltClickStore(this, index);
     }
 
     public bool Peek(int index, out string id, out int count)

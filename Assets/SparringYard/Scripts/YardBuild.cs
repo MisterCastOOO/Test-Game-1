@@ -149,6 +149,7 @@ public class YardBuild : MonoBehaviour
     {
         ActivePieces.Remove(this);
         sheltersDirty = true;
+        if (ActivePieces.Count == 0) ClearShelters();
     }
 
     void Init(PieceKind pieceKind, bool openState, List<YardSave.SlotItem> savedChestItems)
@@ -185,14 +186,18 @@ public class YardBuild : MonoBehaviour
             var pGo = new GameObject("Prompt");
             pGo.transform.SetParent(transform, false);
             pGo.transform.localPosition = new Vector3(0f, 0.65f, 0f);
-            pGo.transform.localScale = Vector3.one * 0.055f;
+            pGo.transform.localScale = Vector3.one;
             prompt = pGo.AddComponent<TextMesh>();
+            prompt.characterSize = BuildTuning().labelCharacterSize;
+            Font builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (builtin == null) builtin = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (builtin != null) prompt.font = builtin;
             prompt.alignment = TextAlignment.Center;
             prompt.anchor = TextAnchor.LowerCenter;
             prompt.fontSize = 36;
             prompt.color = new Color(0.98f, 0.96f, 0.88f, 1f);
             promptRend = pGo.GetComponent<MeshRenderer>();
-            if (promptRend != null) promptRend.sortingOrder = 5500;
+            if (promptRend != null) promptRend.sortingOrder = 16000;
             pGo.SetActive(false);
         }
 
@@ -231,6 +236,69 @@ public class YardBuild : MonoBehaviour
             UpdateInteract();
     }
 
+
+    static int buildClaimFrame = -1;
+    public static bool ClaimedE { get { return buildClaimFrame == Time.frameCount; } }
+
+    // The single door or bed that receives E this frame. Nearest interactable wins,
+    // independent of script execution order. Open windows keep E for closing them.
+    static int targetFrame = -1;
+    static YardBuild cachedTarget;
+
+    public static YardBuild InteractTarget()
+    {
+        if (targetFrame == Time.frameCount) return cachedTarget != null ? cachedTarget : null;
+        targetFrame = Time.frameCount;
+        cachedTarget = FindInteractTarget();
+        return cachedTarget;
+    }
+
+    static YardBuild FindInteractTarget()
+    {
+        if (ActivePieces.Count == 0 || YardDeath.InDeath || YardSleep.IsSleeping) return null;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null || !walker.Alive) return null;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        Vector2 feet = walker.Feet();
+
+        YardBuild best = null;
+        float bestD = tile * BuildTuning().interactRangeTiles;
+        for (int i = 0; i < ActivePieces.Count; i++)
+        {
+            YardBuild p = ActivePieces[i];
+            if (p == null || (p.kind != PieceKind.Door && p.kind != PieceKind.Bed)) continue;
+            float d = Vector2.Distance(feet, p.transform.position);
+            if (d <= bestD && (best == null || d < bestD)) { best = p; bestD = d; }
+        }
+        if (best == null) return null;
+        if (YardChest.AnyBusy() || YardCamp.Opened() != null || YardDeathBag.Opened() != null || YardCamp.IsMoving)
+            return null;
+
+        YardChest chest = YardChest.Relevant();
+        if (chest != null && Vector2.Distance(chest.transform.position, walker.transform.position) <= tile * 1.25f
+            && Vector2.Distance(chest.transform.position, feet) < bestD) return null;
+
+        for (int i = 0; i < YardCamp.ActiveCamps.Count; i++)
+        {
+            YardCamp c = YardCamp.ActiveCamps[i];
+            if (c == null) continue;
+            float d = Vector2.Distance(c.transform.position, feet);
+            if (d <= tile * 1.35f && d < bestD) return null;
+        }
+        foreach (YardDeathBag bag in Object.FindObjectsOfType<YardDeathBag>())
+        {
+            if (bag == null) continue;
+            float d = Vector2.Distance(bag.transform.position, feet);
+            if (d <= tile * 1.35f && d < bestD) return null;
+        }
+        return best;
+    }
+
+    public static bool HasPriorityE()
+    {
+        return ClaimedE || InteractTarget() != null;
+    }
+
     void UpdateInteract()
     {
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
@@ -242,7 +310,8 @@ public class YardBuild : MonoBehaviour
 
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         float range = tile * BuildTuning().interactRangeTiles;
-        bool near = Vector2.Distance(walker.Feet(), transform.position) <= range;
+        bool inRange = Vector2.Distance(walker.Feet(), transform.position) <= range;
+        bool near = inRange && InteractTarget() == this;
 
         if (prompt != null)
         {
@@ -256,8 +325,12 @@ public class YardBuild : MonoBehaviour
             }
         }
 
-        if (near && Input.GetKeyDown(KeyCode.E) && !YardSkills.BlocksInput && !YardCamp.ClaimedE)
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        bool packOpen = pack != null && pack.IsOpen;
+        if (near && Input.GetKeyDown(KeyCode.E) && !YardSkills.BlocksInput && !YardCamp.ClaimedE
+            && !YardDeathBag.ClaimedE && !ClaimedE && !packOpen && !YardAct.IsOpen)
         {
+            buildClaimFrame = Time.frameCount;
             if (kind == PieceKind.Door)
             {
                 ToggleDoor();
@@ -271,14 +344,16 @@ public class YardBuild : MonoBehaviour
 
     public void ToggleDoor()
     {
-        if (kind != PieceKind.Door) return;
+        if (this == null || kind != PieceKind.Door) return;
+        if (!InReach(BuildTuning().interactRangeTiles, "Move closer to use this door.")) return;
         isOpen = !isOpen;
         Paint();
     }
 
     public void TrySleepInBed()
     {
-        if (kind != PieceKind.Bed) return;
+        if (this == null || kind != PieceKind.Bed) return;
+        if (!InReach(BuildTuning().interactRangeTiles, "Move closer to the bed.")) return;
         if (!IsBedSheltered(this))
         {
             YardHud.ShowMessage("Finish enclosing the shelter (walls, door, campfire, and bed) to sleep safely.");
@@ -292,22 +367,73 @@ public class YardBuild : MonoBehaviour
         YardSleep.BeginAtBed(this);
     }
 
+    bool InReach(float rangeTiles, string message)
+    {
+        if (this == null) return false;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null || !walker.Alive || YardDeath.InDeath) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (Vector2.Distance(walker.Feet(), transform.position) > tile * rangeTiles)
+        {
+            YardHud.ShowMessage(message);
+            return false;
+        }
+        return true;
+    }
+
     public void TryRemove()
     {
+        if (this == null || removed) return;
+        if (!InReach(BuildTuning().placementRangeTiles, "Move closer to remove this piece.")) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (kind == PieceKind.Chest && placedChest != null && !placedChest.IsEmpty())
+        if (pack == null) return;
+        if (kind == PieceKind.Chest && placedChest != null)
         {
-            YardHud.ShowMessage("Empty the chest before removing it.");
-            return;
+            if (!placedChest.IsEmpty())
+            {
+                YardHud.ShowMessage("Empty the chest before removing it.");
+                return;
+            }
+            placedChest.CloseFromKey();
         }
         string itemId = KindToItemId(kind);
-        if (pack != null && !pack.Give(itemId, 1))
+        if (!pack.Give(itemId, 1))
         {
             YardHud.ShowMessage("Your pack is full — make room to pick this up.");
             return;
         }
-        Destroy(gameObject);
+        removed = true;
+        ActivePieces.Remove(this);
         sheltersDirty = true;
+        Destroy(gameObject);
+        if (kind == PieceKind.Bed && Vector2.Distance(transform.position, YardDeath.RespawnBedPosition) < YardFit.TileWorld() * 0.5f)
+            YardDeath.ForgetBed();
+        YardDeath.CheckRespawnBed();
+    }
+
+    bool removed;
+
+    public static Vector3 PushOutOfBuildings(Vector3 position, float pad)
+    {
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        float half = tile * 0.46f + pad;
+        for (int i = 0; i < ActivePieces.Count; i++)
+        {
+            YardBuild p = ActivePieces[i];
+            if (p == null || !p.BlocksMovement) continue;
+            Vector3 c = p.transform.position;
+            float left = position.x - (c.x - half);
+            float right = (c.x + half) - position.x;
+            float down = position.y - (c.y - half);
+            float up = (c.y + half) - position.y;
+            if (left <= 0f || right <= 0f || down <= 0f || up <= 0f) continue;
+            float nearest = Mathf.Min(Mathf.Min(left, right), Mathf.Min(down, up));
+            if (nearest == left) position.x = c.x - half;
+            else if (nearest == right) position.x = c.x + half;
+            else if (nearest == down) position.y = c.y - half;
+            else position.y = c.y + half;
+        }
+        return position;
     }
 
     public Bounds SolidBounds()
@@ -346,6 +472,14 @@ public class YardBuild : MonoBehaviour
         return piece;
     }
 
+    public static bool Occupies(Vector2 at)
+    {
+        float minDist = Mathf.Max(0.0001f, YardFit.TileWorld()) * 0.72f;
+        for (int i = 0; i < ActivePieces.Count; i++)
+            if (ActivePieces[i] != null && Vector2.Distance(ActivePieces[i].transform.position, at) < minDist) return true;
+        return false;
+    }
+
     public static bool CanPlaceAt(TopDownWalker walker, Vector2 at)
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
@@ -353,7 +487,7 @@ public class YardBuild : MonoBehaviour
         {
             float dist = Vector2.Distance(walker.Feet(), at);
             if (dist > tile * BuildTuning().placementRangeTiles) return false;
-            if (dist < tile * 0.55f) return false; // Refuse placing on the player.
+            if (dist < tile * 0.55f || WorldToTile(walker.Feet()).Equals(WorldToTile(new Vector3(at.x, at.y, 0f)))) return false;
         }
         if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
 
@@ -364,6 +498,12 @@ public class YardBuild : MonoBehaviour
             if (YardCamp.ActiveCamps[i] != null && Vector2.Distance(YardCamp.ActiveCamps[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Trees.Count; i++)
             if (YardSolids.Trees[i] != null && Vector2.Distance(YardSolids.Trees[i].transform.position, at) < minDist) return false;
+        YardChest starterChest = YardChest.Starter();
+        if (starterChest != null && Vector2.Distance(starterChest.transform.position, at) < minDist) return false;
+        foreach (YardWorkbench bench in Object.FindObjectsOfType<YardWorkbench>())
+            if (bench != null && !bench.isPlaced && Vector2.Distance(bench.transform.position, at) < minDist) return false;
+        for (int i = 0; i < YardSolids.Stumps.Count; i++)
+            if (YardSolids.Stumps[i] != null && Vector2.Distance(YardSolids.Stumps[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Bushes.Count; i++)
             if (YardSolids.Bushes[i] != null && !YardSolids.Bushes[i].IsBroken && Vector2.Distance(YardSolids.Bushes[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Boulders.Count; i++)
@@ -409,6 +549,11 @@ public class YardBuild : MonoBehaviour
 
     public void OpenMenu()
     {
+        if (YardChest.AnyBusy() || YardCamp.Opened() != null || YardCamp.IsMoving || YardSleep.IsSleeping || YardDeathBag.Opened() != null)
+        {
+            YardAct.Hide();
+            return;
+        }
         var choices = new List<YardAct.Choice>();
         if (kind == PieceKind.Door)
             choices.Add(new YardAct.Choice { label = isOpen ? "Close door" : "Open door", act = ToggleDoor });
@@ -466,14 +611,45 @@ public class YardBuild : MonoBehaviour
         shelteredTiles.Clear();
     }
 
+    public static bool FindRespawnBed(Vector2 worldPos, out Vector3 position)
+    {
+        position = Vector3.zero;
+        YardBuild loaded = FindBedNear(worldPos);
+        if (loaded != null)
+        {
+            if (!IsBedSheltered(loaded)) return false;
+            position = loaded.transform.position;
+            return true;
+        }
+        // The player may die far from camp. Rebuild detection from saved chunks too.
+        sheltersDirty = true;
+        RefreshShelters();
+        TileCoord target = WorldToTile(new Vector3(worldPos.x, worldPos.y, 0f));
+        if (!unloadedBeds.Contains(target) || !shelteredTiles.Contains(target)) return false;
+        position = new Vector3(worldPos.x, worldPos.y, 0f);
+        return true;
+    }
+
+    static readonly HashSet<TileCoord> unloadedBeds = new HashSet<TileCoord>();
+
+    public static void MarkSheltersDirty()
+    {
+        sheltersDirty = true;
+    }
+
     public static void RefreshShelters()
     {
         sheltersDirty = false;
         ClearShelters();
-        if (ActivePieces.Count == 0) return;
+        unloadedBeds.Clear();
+
+        var pieces = new List<YardSave.BuildPieceData>();
+        var fires = new List<YardSave.CampData>();
+        if (YardChunks.Current != null) YardChunks.Current.AddUnloadedBuildingData(pieces, fires);
 
         var wallOrDoor = new Dictionary<TileCoord, PieceKind>();
-        var beds = new List<YardBuild>();
+        var beds = new List<TileCoord>();
+        var loadedBedTiles = new HashSet<TileCoord>();
         for (int i = 0; i < ActivePieces.Count; i++)
         {
             YardBuild p = ActivePieces[i];
@@ -482,7 +658,23 @@ public class YardBuild : MonoBehaviour
             if (p.kind == PieceKind.Wall || p.kind == PieceKind.Door)
                 wallOrDoor[t] = p.kind;
             else if (p.kind == PieceKind.Bed)
-                beds.Add(p);
+            {
+                beds.Add(t);
+                loadedBedTiles.Add(t);
+            }
+        }
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            YardSave.BuildPieceData p = pieces[i];
+            TileCoord t = WorldToTile(new Vector3(p.x, p.y, 0f));
+            PieceKind k = (PieceKind)p.kind;
+            if (k == PieceKind.Wall || k == PieceKind.Door)
+                wallOrDoor[t] = k;
+            else if (k == PieceKind.Bed)
+            {
+                beds.Add(t);
+                unloadedBeds.Add(t);
+            }
         }
         if (beds.Count == 0 || wallOrDoor.Count < 8) return;
 
@@ -490,6 +682,8 @@ public class YardBuild : MonoBehaviour
         for (int i = 0; i < YardCamp.ActiveCamps.Count; i++)
             if (YardCamp.ActiveCamps[i] != null)
                 campTiles.Add(WorldToTile(YardCamp.ActiveCamps[i].transform.position));
+        for (int i = 0; i < fires.Count; i++)
+            campTiles.Add(WorldToTile(new Vector3(fires[i].x, fires[i].y, 0f)));
         if (campTiles.Count == 0) return;
 
         int maxTiles = Mathf.Clamp(BuildTuning().maxShelterTiles, 4, 256);
@@ -501,7 +695,7 @@ public class YardBuild : MonoBehaviour
 
         for (int b = 0; b < beds.Count; b++)
         {
-            TileCoord start = WorldToTile(beds[b].transform.position);
+            TileCoord start = beds[b];
             if (checkedInterior.Contains(start) || wallOrDoor.ContainsKey(start)) continue;
 
             var visited = new HashSet<TileCoord>();
@@ -561,11 +755,26 @@ public class YardBuild : MonoBehaviour
                 sr.sortingOrder = 5000;
                 region.roofRenderers.Add(sr);
             }
+            int roofOrder = YardFit.FootOrder(TileToWorld(start).y);
             foreach (TileCoord bt in boundary)
             {
                 region.allTiles.Add(bt);
                 shelteredTiles.Add(bt);
+                // Draw above the contents, but behind objects standing south of the shelter.
+                int order = YardFit.FootOrder(TileToWorld(bt).y - tile * 0.5f) + 4;
+                if (order > roofOrder) roofOrder = order;
             }
+            bool anyLoaded = false;
+            foreach (TileCoord t in region.allTiles)
+                if (YardChunks.Current == null || YardChunks.Current.IsPositionLoaded(TileToWorld(t))) { anyLoaded = true; break; }
+            if (!anyLoaded)
+            {
+                Object.Destroy(region.roofRoot);
+                region.roofRoot = null;
+                region.roofRenderers.Clear();
+            }
+            foreach (SpriteRenderer roof in region.roofRenderers)
+                roof.sortingOrder = Mathf.Clamp(roofOrder, -32768, 32767);
             shelters.Add(region);
         }
 

@@ -274,6 +274,7 @@ public static class YardSave
         slot.volume = Volume();
         if (!WriteSlot(slot)) return false;
         savedCreated = slot.created;
+        YardDeath.RestoreRespawnBed(null);
         pendingNewWorld = true;
         pendingNewSeed = seed;
         LoadFailed = false;
@@ -338,7 +339,7 @@ public static class YardSave
             pack.CapturePack(slot);
         }
 
-        YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Starter();
         if (chest != null)
         {
             slot.hasChest = true;
@@ -346,8 +347,8 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
-        YardDeath.CaptureRespawnBed(slot);
         }
+        YardDeath.CaptureRespawnBed(slot);
 
         if (YardChunks.Current != null)
         {
@@ -392,13 +393,13 @@ public static class YardSave
 
         if (slot.hasChest)
         {
-            YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+            YardChest chest = YardChest.Starter();
             if (chest != null) chest.RestoreLoot(slot.chest);
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
-        YardDeath.RestoreRespawnBed(slot);
         }
+        YardDeath.RestoreRespawnBed(slot);
 
         if (YardChunks.Current != null)
         {

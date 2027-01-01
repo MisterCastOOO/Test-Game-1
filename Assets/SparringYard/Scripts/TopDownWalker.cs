@@ -297,7 +297,7 @@ public class TopDownWalker : MonoBehaviour
     bool MenusOpen()
     {
         if (YardSkills.BlocksInput) return true;
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Relevant();
         if (cachedChest != null && cachedChest.IsOpen) return true;
         return YardCamp.Opened() != null;
     }
@@ -627,7 +627,7 @@ public class TopDownWalker : MonoBehaviour
                 at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
             }
         }
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Starter();
         YardChest chest = cachedChest;
         if (chest != null)
         {
@@ -793,7 +793,7 @@ public class TopDownWalker : MonoBehaviour
     // Returns the damage that remains after blocking, for wounds to check.
     public int CombatHit(int amount, Vector2 attackerPosition)
     {
-        if (Health <= 0) return 0;
+        if (Health <= 0 || YardSleep.IsSafeInShelter) return 0;
         int remaining = EnsureDefense().ResolveCombat(amount, attackerPosition);
         if (remaining > 0 || (amount > 0 && remaining == amount)) Hit(remaining);
         if (!Alive) EnsureDefense().Refresh();

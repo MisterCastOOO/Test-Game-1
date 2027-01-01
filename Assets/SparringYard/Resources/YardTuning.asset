@@ -279,3 +279,4 @@ MonoBehaviour:
     bedThatch: 6
     chestLogs: 8
     workbenchLogs: 10
+    labelCharacterSize: 0.06

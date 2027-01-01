@@ -609,6 +609,26 @@ public class YardChunks : MonoBehaviour
         else savedChunks.Remove(chunk.coord);
     }
 
+    // Saved pieces and campfires in chunks that are not currently loaded.
+    public void AddUnloadedBuildingData(List<YardSave.BuildPieceData> pieces, List<YardSave.CampData> fires)
+    {
+        foreach (var kvp in savedChunks)
+        {
+            if (loadedChunks.ContainsKey(kvp.Key) || kvp.Value == null) continue;
+            if (kvp.Value.buildPieces != null)
+                foreach (YardSave.BuildPieceData p in kvp.Value.buildPieces)
+                    if (p != null) pieces.Add(p);
+            if (kvp.Value.campfires != null)
+                foreach (YardSave.CampData c in kvp.Value.campfires)
+                    if (c != null) fires.Add(c);
+        }
+    }
+
+    public bool IsPositionLoaded(Vector3 position)
+    {
+        return loadedChunks.ContainsKey(WorldToChunk(new Vector2(position.x, position.y)));
+    }
+
     public void CaptureAllChunks(YardSave.Slot slot)
     {
         // Refresh memory for every currently loaded chunk without unloading it.
@@ -650,6 +670,12 @@ public class YardChunks : MonoBehaviour
             YardTwig drop = YardTwig.ActiveDrops[i];
             YardTwig.ActiveDrops.RemoveAt(i);
             if (drop != null) Destroy(drop.gameObject);
+        }
+        for (int i = YardBuild.ActivePieces.Count - 1; i >= 0; i--)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            YardBuild.ActivePieces.RemoveAt(i);
+            if (piece != null) Destroy(piece.gameObject);
         }
 
         int restoredSeed;

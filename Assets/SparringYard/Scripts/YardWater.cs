@@ -50,7 +50,7 @@ public static class YardWater
 
     static bool ChestOpen()
     {
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Relevant();
         return cachedChest != null && cachedChest.IsOpen;
     }
 

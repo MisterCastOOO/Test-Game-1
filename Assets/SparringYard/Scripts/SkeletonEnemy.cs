@@ -104,6 +104,7 @@ public class SkeletonEnemy : MonoBehaviour
             float room = dist - reach;
             if (step.magnitude > room) step = to / dist * room;
             transform.position += (Vector3)step;
+            transform.position = YardBuild.PushOutOfBuildings(transform.position, tile * 0.04f);
             anim = run ? "run" : "walk";
             animT += Time.deltaTime;
             cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);

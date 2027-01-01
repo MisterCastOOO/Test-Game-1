@@ -63,6 +63,8 @@ public class YardDeath : MonoBehaviour
     {
         // A new play session starts with no remembered campfire.
         lastLit = null;
+        hasRespawnBed = false;
+        useBedRespawn = false;
         instance = null;
         if (YardSave.InMenu()) return;
         if (Object.FindObjectOfType<YardDeath>() != null) return;
@@ -107,6 +109,23 @@ public class YardDeath : MonoBehaviour
             respawnBedPos = bed.transform.position;
             useBedRespawn = true;
         }
+    }
+
+    public static Vector2 RespawnBedPosition { get { return respawnBedPos; } }
+
+    public static void ForgetBed()
+    {
+        if (!hasRespawnBed) return;
+        hasRespawnBed = false;
+        useBedRespawn = false;
+    }
+
+    // Breaking the shelter ends its use as a respawn point.
+    public static void CheckRespawnBed()
+    {
+        if (!hasRespawnBed) return;
+        Vector3 position;
+        if (!YardBuild.FindRespawnBed(respawnBedPos, out position)) ForgetBed();
     }
 
     public static void CaptureRespawnBed(YardSave.Slot slot)
@@ -206,7 +225,7 @@ public class YardDeath : MonoBehaviour
     {
         YardCamp open = YardCamp.Opened();
         if (open != null) open.Close();
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Relevant();
         if (chest != null && chest.IsOpen) chest.CloseFromKey();
         YardDeathBag bag = YardDeathBag.Opened();
         if (bag != null) bag.CloseStore();
@@ -242,12 +261,13 @@ public class YardDeath : MonoBehaviour
         bool usedBed = false;
         if (useBedRespawn && hasRespawnBed)
         {
-            YardBuild bed = YardBuild.FindBedNear(respawnBedPos);
-            if (bed != null && YardBuild.IsBedSheltered(bed))
+            Vector3 bedPosition;
+            if (YardBuild.FindRespawnBed(respawnBedPos, out bedPosition))
             {
-                spot = bed.transform.position;
+                spot = bedPosition;
                 usedBed = true;
             }
+            else ForgetBed();
         }
         if (!usedBed && lastLit != null)
         {
@@ -424,7 +444,8 @@ public class YardDeathBag : MonoBehaviour, IYardStore
             return;
         }
         if (!near || this != Nearest()) return;
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        if (YardBuild.HasPriorityE()) return;
+        YardChest chest = YardChest.Relevant();
         if (chest != null && chest.IsOpen) return;
         if (YardCamp.Opened() != null) return;
         // Only open if no campfire or the chest is closer.
@@ -470,7 +491,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
     {
         if (player == null) return false;
         float mine = Vector2.Distance(transform.position, player.Feet());
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Relevant();
         if (chest != null && Vector2.Distance(chest.transform.position, player.transform.position) <= tile * 1.25f
             && Vector2.Distance(chest.transform.position, player.transform.position) <= mine) return true;
         foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())

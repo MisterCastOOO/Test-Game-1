@@ -138,6 +138,7 @@ public class YardCamp : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
         if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
+        if (YardBuild.Occupies(at)) return false;
         foreach (YardCamp other in ActiveCamps)
         {
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
@@ -273,8 +274,8 @@ public class YardCamp : MonoBehaviour
             claimFrame = Time.frameCount;
             return;
         }
-        YardChest chest = Object.FindObjectOfType<YardChest>();
-        if (chest != null && chest.IsOpen) return;
+        YardChest chest = YardChest.Relevant();
+        if (chest != null && (chest.IsOpen || YardChest.AnyBusy())) return;
         YardCamp open = Opened();
         if (open != null)
         {
@@ -283,6 +284,7 @@ public class YardCamp : MonoBehaviour
             claimFrame = Time.frameCount;
             return;
         }
+        if (YardBuild.HasPriorityE()) return;
         YardCamp nearest = NearestAny();
         if (nearest == null || !nearest.Near()) return;
         if (chest != null && ChestCloser(chest, nearest)) return;
@@ -441,6 +443,7 @@ public class YardCamp : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (player != null && Vector2.Distance(player.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return;
         if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return;
+        if (YardBuild.Occupies(at)) return;
         foreach (YardCamp other in ActiveCamps)
         {
             if (other == this) continue;
@@ -448,6 +451,8 @@ public class YardCamp : MonoBehaviour
         }
         transform.position = new Vector3(at.x, at.y, 0f);
         moving = null;
+        YardBuild.MarkSheltersDirty();
+        YardDeath.CheckRespawnBed();
     }
 
     void Extinguish()

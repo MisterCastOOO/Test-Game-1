@@ -250,7 +250,7 @@ public partial class YardPack : MonoBehaviour
 
     public void ShiftFromChest(int index)
     {
-        ShiftFromStore(Object.FindObjectOfType<YardChest>(), index);
+        ShiftFromStore(YardChest.Relevant(), index);
     }
 
     public void ShiftFromStore(IYardStore chest, int index)
@@ -297,7 +297,7 @@ public partial class YardPack : MonoBehaviour
 
     public void ClickChest(int index)
     {
-        ClickStore(Object.FindObjectOfType<YardChest>(), index);
+        ClickStore(YardChest.Relevant(), index);
     }
 
     public void ClickStore(IYardStore chest, int index)
@@ -310,7 +310,7 @@ public partial class YardPack : MonoBehaviour
 
     public void AltClickChest(int index)
     {
-        AltClickStore(Object.FindObjectOfType<YardChest>(), index);
+        AltClickStore(YardChest.Relevant(), index);
     }
 
     public void AltClickStore(IYardStore chest, int index)
@@ -642,7 +642,7 @@ public partial class YardPack : MonoBehaviour
                 fire.Close();
                 return;
             }
-            YardChest chest = Object.FindObjectOfType<YardChest>();
+            YardChest chest = YardChest.Relevant();
             if (chest != null && chest.IsOpen)
             {
                 chest.CloseFromKey();

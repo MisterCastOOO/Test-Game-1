@@ -935,6 +935,7 @@ public class YardTuning : ScriptableObject
         public int bedThatch = 6;
         public int chestLogs = 8;
         public int workbenchLogs = 10;
+        public float labelCharacterSize = 0.06f;
     }
 
     public DefenseGroup defense = new DefenseGroup();
