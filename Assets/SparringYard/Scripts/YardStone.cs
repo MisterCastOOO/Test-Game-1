@@ -66,17 +66,24 @@ public class YardStone : MonoBehaviour
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
         if (prompt != null)
         {
-            if (itemId == YardPack.CoinId) prompt.text = "E  Coins";
+            if (YardPack.IsCoin(itemId)) prompt.text = "E  " + CoinPrompt(itemId);
             prompt.gameObject.SetActive(show);
         }
         if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack == null) return;
-        bool added = itemId == YardPack.CoinId ? pack.AddCoins(amount) : pack.Give(itemId, amount);
+        bool added = pack.Give(itemId, amount);
         if (!added) return;
         taken = true;
         Destroy(gameObject);
+    }
+
+    static string CoinPrompt(string itemId)
+    {
+        if (itemId == YardPack.SilverId) return "Silver coins";
+        if (itemId == YardPack.GoldId) return "Gold coins";
+        return "Copper coins";
     }
 
     YardStone Nearest(float tile)

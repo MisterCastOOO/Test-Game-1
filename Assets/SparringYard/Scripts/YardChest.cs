@@ -435,7 +435,7 @@ public class YardChest : MonoBehaviour
                 if (filled)
                 {
                     YardPack pack = Object.FindObjectOfType<YardPack>();
-                    if (pack == null || !pack.PaintItem(lootId[i], lootIcon[i], lootMark[i]))
+                    if (pack == null || !pack.PaintItem(lootId[i], lootIcon[i], lootMark[i], lootCount[i]))
                     {
                         lootIcon[i].sprite = null;
                         lootIcon[i].color = Color.white;

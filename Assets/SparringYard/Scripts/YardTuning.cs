@@ -226,17 +226,32 @@ public class YardTuning : ScriptableObject
     [System.Serializable]
     public class CoinsGroup
     {
-        [Tooltip("Coins the player starts a new game with. 0 means none.")]
+        [Tooltip("Copper coins the player starts a new game with. 0 means none. Given as the fewest coins, so 25 gives 2 silver and 5 copper.")]
         public int startingCoins = 0;
 
-        [Tooltip("Temporary test supply. Coins in each of the two piles near the starting spot. Set to 0 to remove both piles.")]
-        public int testCoinsPerPile = 25;
+        [Tooltip("How many copper coins make 1 silver coin.")]
+        public int copperPerSilver = 10;
 
-        [Tooltip("Position of the first test pile, in tiles from the starting spot. X is right, Y is up.")]
-        public Vector2 firstTestPileTiles = new Vector2(-0.8f, -2.7f);
+        [Tooltip("How many silver coins make 1 gold coin.")]
+        public int silverPerGold = 10;
 
-        [Tooltip("Position of the second test pile, in tiles from the starting spot. X is right, Y is up.")]
-        public Vector2 secondTestPileTiles = new Vector2(1.2f, -2.6f);
+        [Tooltip("Temporary test supply. Copper coins in the copper pile near the starting spot. 0 removes that pile.")]
+        public int testCopper = 20;
+
+        [Tooltip("Temporary test supply. Silver coins in the silver pile near the starting spot. 0 removes that pile.")]
+        public int testSilver = 3;
+
+        [Tooltip("Temporary test supply. Gold coins in the gold pile near the starting spot. 0 removes that pile.")]
+        public int testGold = 1;
+
+        [Tooltip("Position of the copper test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 copperPileTiles = new Vector2(-0.8f, -2.7f);
+
+        [Tooltip("Position of the silver test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 silverPileTiles = new Vector2(0.2f, -2.9f);
+
+        [Tooltip("Position of the gold test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 goldPileTiles = new Vector2(1.2f, -2.6f);
     }
 
     public SurvivalGroup survival = new SurvivalGroup();
