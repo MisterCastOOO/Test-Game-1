@@ -552,3 +552,12 @@ MonoBehaviour:
     debugSpawnDistanceTiles: 5
     debugActorHealth: 40
     debugActorSizeTiles: 0.7
+  armor:
+    mailReductionPercent: 25
+    leatherArmorReductionPercent: 15
+    leatherCapReductionPercent: 6
+    leatherGlovesReductionPercent: 4
+    leatherPantsReductionPercent: 8
+    leatherBootsReductionPercent: 4
+    maxTotalReductionPercent: 75
+    debugTestArmorInChest: 1

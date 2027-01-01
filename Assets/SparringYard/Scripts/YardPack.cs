@@ -129,6 +129,13 @@ public partial class YardPack : MonoBehaviour
         get { return Mathf.Max(1, GridTuning.stackLimit); }
     }
 
+    // Item id worn in an equipment slot, or null. Used by armor (card/armor).
+    public string EquippedId(YardEquipSlot slot)
+    {
+        Stack s = GetEquip(slot);
+        return s == null || s.count <= 0 ? null : s.id;
+    }
+
     Stack GetEquip(YardEquipSlot slot)
     {
         Stack s;
@@ -1266,6 +1273,11 @@ public partial class YardPack : MonoBehaviour
         defs["heartyMeal"] = new Def { name = "Hearty campfire meal", kind = "food", food = bookTuning.heartyMealHunger, color = new Color(0.70f, 0.30f, 0.16f), mark = "Hm", stack = true, usable = true };
         defs["leatherArmor"] = new Def { name = "Leather armor", kind = "armor", color = new Color(0.52f, 0.32f, 0.18f), mark = "La" };
         defs["hideCloak"] = new Def { name = "Hide cloak", kind = "armor", color = new Color(0.46f, 0.32f, 0.20f), mark = "Hc" };
+        // Armor for the other equipment slots (card/armor). Placeholder icons until art exists.
+        defs["leatherCap"] = new Def { name = "Leather cap", kind = "armor", color = new Color(0.50f, 0.34f, 0.20f), mark = "Lc" };
+        defs["leatherGloves"] = new Def { name = "Leather gloves", kind = "armor", color = new Color(0.56f, 0.38f, 0.22f), mark = "Lg" };
+        defs["leatherPants"] = new Def { name = "Leather pants", kind = "armor", color = new Color(0.46f, 0.30f, 0.18f), mark = "Lp" };
+        defs["leatherBoots"] = new Def { name = "Leather boots", kind = "armor", color = new Color(0.40f, 0.26f, 0.15f), mark = "Lb" };
         defs["bow"] = new Def { name = "Bow", kind = "weapon", color = new Color(0.65f, 0.48f, 0.28f), mark = "Bw" };
         // Placeholder icon (colored box with "Ar") until arrow art exists.
         defs["arrow"] = new Def { name = "Arrow", kind = "ammo", color = new Color(0.62f, 0.46f, 0.26f), mark = "Ar", stack = true };
@@ -1822,6 +1834,7 @@ public partial class YardPack : MonoBehaviour
         if (def.kind == "food" && def.food > 0) label += " (+" + def.food + " hunger)";
         else if (def.kind == "potion" && def.heal > 0) label += " (+" + def.heal + " HP)";
         else if (def.kind == "water" && def.drink > 0) label += " (+" + def.drink + " thirst)";
+        else if (YardArmor.IsArmor(id)) label += "\nArmor: -" + Mathf.RoundToInt(YardArmor.ReductionPercent(id)) + "% damage";
         ShowName(label, slot);
     }
 

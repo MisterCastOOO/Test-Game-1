@@ -873,6 +873,8 @@ public class TopDownWalker : MonoBehaviour
     {
         if (Health <= 0 || YardSleep.IsSafeInShelter) return 0;
         int remaining = EnsureDefense().ResolveCombat(amount, attackerPosition);
+        // Worn armor reduces the damage left after blocking (card/armor).
+        remaining = YardArmor.ReduceDamage(remaining);
         if (remaining > 0 || (amount > 0 && remaining == amount)) Hit(remaining);
         if (!Alive) EnsureDefense().Refresh();
         return remaining;
