@@ -311,7 +311,7 @@ public class TopDownWalker : MonoBehaviour
             cam.orthographicSize = tile * zoom;
             cam.transparencySortMode = TransparencySortMode.CustomAxis;
             cam.transparencySortAxis = new Vector3(0f, 0f, 1f);
-            cam.backgroundColor = new Color(67f / 255f, 140f / 255f, 14f / 255f, 1f);
+            cam.backgroundColor = YardEnter.GrassColor;
             Vector3 p = transform.position;
             cam.transform.position = new Vector3(p.x, p.y, -10f);
         }

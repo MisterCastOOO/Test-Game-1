@@ -34,7 +34,7 @@ public class YardChunks : MonoBehaviour
     {
         public ChunkCoord coord;
         public GameObject root;
-        public SpriteRenderer ground;
+        public Renderer ground;
         public Texture2D biomeTexture;
         public Sprite biomeSprite;
         public bool biomePending;
@@ -299,16 +299,9 @@ public class YardChunks : MonoBehaviour
         chunk.root = new GameObject("Chunk_" + coord.x + "_" + coord.y);
         chunk.root.transform.SetParent(transform, false);
 
-        // Tiled grass ground spawns immediately so the player never sees bare background where a chunk is loading.
-        var groundGo = new GameObject("Ground");
-        groundGo.transform.SetParent(chunk.root.transform, false);
-        groundGo.transform.position = new Vector3(coord.x * cw, coord.y * cw, 0f);
-        var sr = groundGo.AddComponent<SpriteRenderer>();
-        sr.sprite = YardEnter.GetGrassSprite();
-        sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(cw, cw);
-        sr.sortingOrder = -20;
-        chunk.ground = sr;
+        // Grass ground spawns immediately so the player never sees bare background where a chunk is loading.
+        chunk.ground = YardGrass.Build(chunk.root.transform, WorldSeed, coord.x, coord.y,
+            Mathf.RoundToInt(cw / tile), tile);
         chunk.biomePending = UsesBiomes;
 
         // Index saved state for this chunk (if any).
