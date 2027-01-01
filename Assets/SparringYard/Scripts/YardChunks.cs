@@ -32,6 +32,8 @@ public partial class YardChunks : MonoBehaviour
 
     public class LoadedChunk
     {
+        public Texture2D placementTexture;
+        public Sprite placementSprite;
         public ChunkCoord coord;
         public GameObject root;
         public Renderer ground;
@@ -124,6 +126,10 @@ public partial class YardChunks : MonoBehaviour
 
     static void ReleaseBiomeGround(LoadedChunk chunk)
     {
+        if (chunk.placementSprite != null) Destroy(chunk.placementSprite);
+        if (chunk.placementTexture != null) Destroy(chunk.placementTexture);
+        chunk.placementSprite = null;
+        chunk.placementTexture = null;
         if (chunk.biomeSprite != null) Destroy(chunk.biomeSprite);
         if (chunk.biomeTexture != null) Destroy(chunk.biomeTexture);
         chunk.biomeSprite = null;
@@ -138,6 +144,15 @@ public partial class YardChunks : MonoBehaviour
     void LogSeed()
     {
         Debug.Log("World seed: " + WorldSeed + (UsesBiomes ? " (biomes)" : " (original forest)"));
+        if (UsesBiomes)
+        {
+            YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
+            var sb = new System.Text.StringBuilder("World placement: ");
+            sb.Append(YardWorldBounds.WorldSizeChunks).Append("x").Append(YardWorldBounds.WorldSizeChunks).Append(" chunks;");
+            foreach (YardSave.LocationData loc in worldPlan.locations)
+                sb.Append(" ").Append(loc.label).Append("@(").Append(Mathf.RoundToInt(loc.x)).Append(",").Append(Mathf.RoundToInt(loc.y)).Append(");");
+            Debug.Log(sb.ToString());
+        }
     }
 
     void Start()
@@ -554,6 +569,13 @@ public partial class YardChunks : MonoBehaviour
             }
         }
 
+        if (UsesBiomes && YardWorldBounds.IsLandChunk(coord.x, coord.y))
+        {
+            YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
+            foreach (YardSave.LocationData loc in worldPlan.locations)
+                if (WorldToChunk(new Vector2(loc.x * tile, loc.y * tile)) == coord)
+                    YardWorldGen.SpawnLocationPlaceholder(loc, chunk.root.transform, tile);
+        }
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
         chunk.nextPlanIndex = 0;
         loadedChunks[coord] = chunk;
@@ -570,6 +592,8 @@ public partial class YardChunks : MonoBehaviour
         YardWorldGen.MakeGround(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile,
             out chunk.biomeTexture, out chunk.biomeSprite);
         YardWaterV2.BuildChunk(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile);
+        YardWorldGen.MakePlacementOverlay(chunk.root.transform, WorldSeed, chunkCenterTiles, sizeTiles, tile,
+            out chunk.placementTexture, out chunk.placementSprite);
     }
 
     void FinishSpawning(LoadedChunk chunk)
@@ -621,6 +645,13 @@ public partial class YardChunks : MonoBehaviour
     bool SpawnNextItem(LoadedChunk chunk)
     {
         YardScatter.PlannedItem item = chunk.plan[chunk.nextPlanIndex++];
+        if (UsesBiomes && !(item.kind == "tree" && chunk.savedTrees.ContainsKey(item.spawnId)))
+        {
+            YardTuning.PlacementGroup placement = YardTuning.Current.placement;
+            float margin = placement != null ? placement.scatterClearanceTiles : 0.5f;
+            if (YardWorldGen.GetPlan(WorldSeed).BlocksScatter(item.worldPos.x / tile, item.worldPos.y / tile, margin))
+                return false;
+        }
 
         if (item.kind == "bush")
         {
@@ -882,6 +913,15 @@ public partial class YardChunks : MonoBehaviour
         slot.hasWorldSeed = true;
         slot.generatorVersion = GeneratorVersion;
         slot.hasChunks = true;
+        if (UsesBiomes)
+        {
+            YardWorldGen.WorldPlan worldPlan = YardWorldGen.GetPlan(WorldSeed);
+            slot.layoutSeed = worldPlan.effectiveSeed;
+            slot.hasWorldIndex = true;
+            slot.placementWorldSizeChunks = YardWorldBounds.WorldSizeChunks;
+            if (slot.locations == null) slot.locations = new List<YardSave.LocationData>();
+            worldPlan.CopyLocationsTo(slot.locations);
+        }
         slot.chunks.Clear();
         // Write all changed chunks (both currently loaded and previously unloaded).
         foreach (var kvp in savedChunks)

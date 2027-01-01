@@ -150,7 +150,7 @@ MonoBehaviour:
     unloadDistanceChunks: 2
     spawnsPerFrame: 24
     worldSeed: 41
-    worldSizeChunks: 32
+    worldSize: 32
     oceanBorderTiles: 24
   biomes:
     biomeSizeTiles: 36
@@ -627,3 +627,36 @@ MonoBehaviour:
     npcLabelOffsetAttempts: 4
     startingSwordHotbarSlot: 0
     startingWaterHotbarSlot: 1
+  placement:
+    referenceWorldSizeChunks: 32
+    minTowns: 2
+    maxTowns: 4
+    minTownSpacingChunks: 3.5
+    minTownFromStartChunks: 1.5
+    firstTownMaxDistanceChunks: 3.6
+    townRadiusTiles: 10
+    maxCastleFromTownChunks: 2
+    castleRadiusTiles: 9
+    banditGroundCount: 2
+    minBanditFromTownChunks: 3
+    banditRadiusTiles: 9
+    wildAreaCount: 4
+    wildOuterFraction: 0.25
+    wildRadiusTiles: 10
+    roadWidthTiles: 2.6
+    roadGridStepTiles: 8
+    maxRoadSearchSteps: 16000
+    startRoadOffsetTiles: 5.5
+    scatterClearanceTiles: 0.5
+    maxLayoutAttempts: 4
+    edgeClearanceTiles: 2
+    showAllLocationsOnMap: 0
+    overlayPixelsPerTile: 2
+    overlaySortingOrder: -15
+    signCharacterSize: 0.055
+    roadColor: {r: 0.60, g: 0.49, b: 0.33, a: 0.88}
+    bridgeColor: {r: 0.55, g: 0.37, b: 0.20, a: 1}
+    bridgeRailColor: {r: 0.32, g: 0.20, b: 0.10, a: 1}
+    townGroundColor: {r: 0.68, g: 0.63, b: 0.52, a: 0.82}
+    castleGroundColor: {r: 0.52, g: 0.53, b: 0.56, a: 0.88}
+    campGroundColor: {r: 0.34, g: 0.27, b: 0.21, a: 0.78}

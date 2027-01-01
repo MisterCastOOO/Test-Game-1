@@ -534,7 +534,43 @@ public class YardWorldMap : MonoBehaviour
                 }
             }
         }
+        SyncPlacementMarkers(p);
     }
+
+    // Discovered locations use the same saved placeholder markers as other map locations.
+    void SyncPlacementMarkers(Vector2 playerTiles)
+    {
+        if (!BiomeWorld || YardTuning.Current.placement == null) return;
+        YardWorldGen.WorldPlan plan = YardWorldGen.GetPlan(TerrainSeed);
+        bool showAll = YardTuning.Current.placement.showAllLocationsOnMap;
+        const string prefix = "placement:";
+        float tileWorld = YardWorldBounds.TileWorld;
+
+        // Remove markers left over from a different world size or placement layout.
+        for (int i = markers.Count - 1; i >= 0; i--)
+        {
+            Marker marker = markers[i];
+            if (marker.id == null || !marker.id.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            YardSave.LocationData loc = plan.locations.Find(l => prefix + l.id == marker.id);
+            if (loc != null && (marker.position - new Vector2(loc.x, loc.y) * tileWorld).sqrMagnitude < 0.01f) continue;
+            if (marker.rect != null) Destroy(marker.rect.gameObject);
+            markers.RemoveAt(i);
+        }
+
+        foreach (YardSave.LocationData loc in plan.locations)
+        {
+            string id = prefix + loc.id;
+            if (markers.Exists(m => m.id == id)) continue;
+            int cx = YardWorldBounds.TileToChunk(loc.x);
+            int cy = YardWorldBounds.TileToChunk(loc.y);
+            FogChunk fc = FogFor(cx, cy, false);
+            float discover = Mathf.Max(1f, T.fogRevealRadiusTiles) + loc.radius;
+            bool nearby = (playerTiles - new Vector2(loc.x, loc.y)).sqrMagnitude <= discover * discover;
+            if (showAll || nearby || (fc != null && IsExploredIn(fc, cx, cy, loc.x, loc.y)))
+                RevealLocation(id, new Vector2(loc.x, loc.y) * tileWorld, null);
+        }
+    }
+
 
     static Color Mix(Color a, Color b, float t)
     {

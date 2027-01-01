@@ -321,9 +321,8 @@ public class YardTuning : ScriptableObject
         [Tooltip("Legacy fixed seed used to test the original forest. New Games roll their own seed; old saves without a seed use 41.")]
         public int worldSeed = 41;
 
-        // Width and height of the finite world, in chunks. The land is placed around spawn and surrounded by ocean.
-        [Tooltip("Width and height of the finite world, in chunks (minimum 4). The land is placed around spawn and surrounded by ocean.")]
-        public int worldSizeChunks = 32;
+        [Tooltip("World size: 32x32 chunks (default) or 64x64 chunks. Applies when a world is next loaded.")]
+        public WorldSizeChoice worldSize = WorldSizeChoice.Chunks32x32;
 
         // Thickness of the ocean border outside the land, in tiles. Nothing loads beyond it.
         [Tooltip("Thickness of the ocean border outside the land, in tiles (minimum 4). Nothing loads or spawns beyond it.")]
@@ -1956,6 +1955,54 @@ public class PickingGroup
     }
 
     public QaFixesGroup qaFixes = new QaFixesGroup();
+
+    public enum WorldSizeChoice
+    {
+        Chunks32x32 = 32,
+        Chunks64x64 = 64
+    }
+
+    [System.Serializable]
+    public class PlacementGroup
+    {
+        [Tooltip("Counts below are for this world size and increase proportionally for larger worlds.")]
+        public int referenceWorldSizeChunks = 32;
+        public int minTowns = 2;
+        public int maxTowns = 4;
+        public float minTownSpacingChunks = 3.5f;
+        public float minTownFromStartChunks = 1.5f;
+        public float firstTownMaxDistanceChunks = 3.6f;
+        public float townRadiusTiles = 10f;
+        public float maxCastleFromTownChunks = 2f;
+        public float castleRadiusTiles = 9f;
+        public int banditGroundCount = 2;
+        public float minBanditFromTownChunks = 3f;
+        public float banditRadiusTiles = 9f;
+        public int wildAreaCount = 4;
+        public float wildOuterFraction = 0.25f;
+        public float wildRadiusTiles = 10f;
+        public float roadWidthTiles = 2.6f;
+        public float roadGridStepTiles = 8f;
+        public int maxRoadSearchSteps = 16000;
+        public float startRoadOffsetTiles = 5.5f;
+        public float scatterClearanceTiles = 0.5f;
+        public int maxLayoutAttempts = 4;
+        [Tooltip("Extra distance between placed areas and the coastline, which is inside the ocean border.")]
+        public float edgeClearanceTiles = 2f;
+        [Tooltip("Off: locations appear on the map when their area is explored. On: all locations show from the start.")]
+        public bool showAllLocationsOnMap = false;
+        public int overlayPixelsPerTile = 2;
+        public int overlaySortingOrder = -15;
+        public float signCharacterSize = 0.055f;
+        public Color roadColor = new Color(0.60f, 0.49f, 0.33f, 0.88f);
+        public Color bridgeColor = new Color(0.55f, 0.37f, 0.20f, 1f);
+        public Color bridgeRailColor = new Color(0.32f, 0.20f, 0.10f, 1f);
+        public Color townGroundColor = new Color(0.68f, 0.63f, 0.52f, 0.82f);
+        public Color castleGroundColor = new Color(0.52f, 0.53f, 0.56f, 0.88f);
+        public Color campGroundColor = new Color(0.34f, 0.27f, 0.21f, 0.78f);
+    }
+
+    public PlacementGroup placement = new PlacementGroup();
 
     static YardTuning current;
 

@@ -4,7 +4,7 @@ using UnityEngine;
 
 // Pure function of the seed and world position, so neighboring chunks and any
 // loading order give the same biomes.
-public static class YardWorldGen
+public static partial class YardWorldGen
 {
     public const int LegacyGenerator = 0;
     public const int BiomeGenerator = 1;
@@ -215,7 +215,14 @@ public static class YardWorldGen
     public static bool IsDeepWater(int seed, Vector2 world, float tile)
     {
         float t = Mathf.Max(0.0001f, tile);
-        return At(seed, world.x / t, world.y / t).water >= 0.75f;
+        float tx = world.x / t, ty = world.y / t;
+        if (At(seed, tx, ty).water < 0.75f) return false;
+        // Only inland bridges are walkable. Never bridge the ocean border.
+        if (YardChunks.Current != null && YardChunks.Current.UsesBiomes &&
+            YardChunks.Current.WorldSeed == seed &&
+            PlacementInside(tx, ty, 0f) && GetPlan(seed).IsOnRoad(tx, ty, 0.15f))
+            return false;
+        return true;
     }
 
     // Transparent overlay above the existing grass. Colors are mixed with alpha,

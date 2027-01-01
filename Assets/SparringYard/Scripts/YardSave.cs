@@ -224,6 +224,17 @@ public static class YardSave
     }
 
     [Serializable]
+    public class LocationData
+    {
+        public string id;
+        public string type;
+        public string label;
+        public float x;
+        public float y;
+        public float radius;
+    }
+
+    [Serializable]
     public class ChunkData
     {
         public int cx;
@@ -368,6 +379,12 @@ public static class YardSave
         public float npcTownY;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
+
+        // World index of placed settlements and landmarks.
+        public int layoutSeed;
+        public bool hasWorldIndex;
+        public int placementWorldSizeChunks;
+        public List<LocationData> locations = new List<LocationData>();
 
         // Version 4: world map fog of war and revealed map locations.
         public bool hasMap;

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Finite world bounds. The land is a square of worldSizeChunks x worldSizeChunks
+// Finite world bounds. The land is a square of WorldSizeChunks x WorldSizeChunks
 // streamed chunks placed around the spawn point (chunk 0,0), surrounded by an
 // ocean border that the player cannot cross. Everything here is a pure function
 // of the tuning values and the chunk grid, so the layout is the same for every
@@ -38,7 +38,7 @@ public static class YardWorldBounds
         get
         {
             YardTuning.WorldGroup w = World;
-            return w != null ? Mathf.Clamp(w.worldSizeChunks, 4, 4096) : 32;
+            return w != null && w.worldSize == YardTuning.WorldSizeChoice.Chunks64x64 ? 64 : 32;
         }
     }
 
