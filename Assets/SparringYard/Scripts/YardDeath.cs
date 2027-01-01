@@ -371,7 +371,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         if (prompt != null) prompt.gameObject.SetActive(!open && near && this == Nearest());
 
         if (YardDeath.InDeath) return;
-        if (!Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || claimedFrame == Time.frameCount) return;
+        if (YardWorldMap.BlocksInput || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || claimedFrame == Time.frameCount) return;
         if (open)
         {
             Close();

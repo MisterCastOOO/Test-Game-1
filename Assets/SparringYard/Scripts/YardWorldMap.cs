@@ -90,6 +90,7 @@ public class YardWorldMap : MonoBehaviour
     bool fogDirty;
     bool viewDirty = true;
     bool terrainDirty;
+    bool terrainDrawn;
 
     // Fog extent in fog cells (min inclusive, max exclusive), including a margin.
     bool hasExplored;
@@ -99,6 +100,11 @@ public class YardWorldMap : MonoBehaviour
     float viewMinX, viewMinY, viewMaxX, viewMaxY;
     int texW, texH;
     int builtTexW, builtTexH;
+    int cachedTerrainPixels, cachedChunkTiles;
+    readonly List<ChunkKey> newlyBuilt = new List<ChunkKey>();
+    readonly Queue<ChunkKey> buildQueue = new Queue<ChunkKey>();
+    readonly List<Marker> earlyMarkers = new List<Marker>();
+    Dictionary<string, Sprite> resourceIcons;
     float tilesPerPixel = 2f;
     int terrainChunkPixels = 16;
 
@@ -122,6 +128,7 @@ public class YardWorldMap : MonoBehaviour
     RawImage terrainImage;
     RawImage fogImage;
     RectTransform arrowRect;
+    bool arrowOnTop;
     Text hintText;
     Font font;
 
@@ -162,7 +169,14 @@ public class YardWorldMap : MonoBehaviour
             }
             else
             {
+                // Either a new world, or a Continue load that failed.
                 restored = true;
+                for (int i = 0; i < earlyMarkers.Count; i++)
+                {
+                    Marker m = earlyMarkers[i];
+                    SetMarker(m.id, m.position, m.icon);
+                }
+                earlyMarkers.Clear();
             }
         }
     }
@@ -195,6 +209,12 @@ public class YardWorldMap : MonoBehaviour
             Debug.LogWarning("RevealLocation: the world map is not running in this scene.");
             return;
         }
+        if (!Current.restored && YardSave.PendingLoad)
+        {
+            // Keep calls made before a Continue load restores the map.
+            Current.earlyMarkers.Add(new Marker { id = id, position = position, icon = icon });
+            return;
+        }
         Current.SetMarker(id, position, icon);
     }
 
@@ -222,9 +242,10 @@ public class YardWorldMap : MonoBehaviour
         if (Current != null) Current.SetOpen(false);
     }
 
-    void SetMarker(string id, Vector2 position, Sprite icon)
+    Marker SetMarker(string id, Vector2 position, Sprite icon)
     {
         if (string.IsNullOrEmpty(id)) id = "location";
+        if (!Finite(position.x) || !Finite(position.y)) return null;
         Marker m = null;
         for (int i = 0; i < markers.Count; i++)
             if (markers[i].id == id) { m = markers[i]; break; }
@@ -239,8 +260,11 @@ public class YardWorldMap : MonoBehaviour
             m.icon = icon != null ? icon : PlaceholderIcon();
             m.iconName = icon != null ? icon.name : "";
         }
-        if (open) viewDirty = true;
+        if (open && !YardWorldBounds.Enabled) viewDirty = true;
+        return m;
     }
+
+    static bool Finite(float v) { return !float.IsNaN(v) && !float.IsInfinity(v); }
 
     // ---------------------------------------------------------------- update
 
@@ -265,16 +289,18 @@ public class YardWorldMap : MonoBehaviour
             return;
         }
 
+        if (viewDirty) PrepareView();
         BuildTerrainStep();
-        if (viewDirty) RebuildView();
-        else if (terrainDirty || fogDirty) RefreshTextures();
+        if (!terrainDrawn || terrainDirty || fogDirty) RefreshTextures();
         UpdateOverlays();
     }
 
     void HandleKeys()
     {
+        if (!restored || YardSave.PendingLoad) return;
         YardTuning.DebugGroup debug = YardTuning.Current.debug;
-        if (debug != null && debug.debugMapRevealLocation && Input.GetKeyDown(KeyCode.F10))
+        if (debug != null && debug.debugMapRevealLocation && !YardDeath.InDeath && !YardSleep.IsSleeping
+            && !YardSkills.BlocksInput && player != null && player.Alive && Input.GetKeyDown(KeyCode.F10))
             DebugReveal();
 
         bool mPressed = Input.GetKeyDown(KeyCode.M);
@@ -319,8 +345,19 @@ public class YardWorldMap : MonoBehaviour
         float tile = YardWorldBounds.TileWorld;
         Vector2 dir = player.AimDirection();
         Vector2 pos = (Vector2)player.Feet() + dir * Mathf.Max(1f, T.debugRevealDistanceTiles) * tile;
-        debugRevealCount++;
-        string id = "debug-" + debugRevealCount;
+        if (YardWorldBounds.Enabled)
+        {
+            Vector2 min, max;
+            YardWorldBounds.GetOuterBoundsWorld(out min, out max);
+            pos.x = Mathf.Clamp(pos.x, min.x, max.x);
+            pos.y = Mathf.Clamp(pos.y, min.y, max.y);
+        }
+        string id;
+        do
+        {
+            debugRevealCount++;
+            id = "debug-" + debugRevealCount;
+        } while (markers.Exists(m => m.id == id));
         RevealLocation(id, pos, null);
         Debug.Log("DEBUG map: RevealLocation(\"" + id + "\") at " + pos + ". Open the map with M to see the marker on top of the fog.");
     }
@@ -350,46 +387,66 @@ public class YardWorldMap : MonoBehaviour
         return Mathf.FloorToInt(tileCoord / FogCellTiles);
     }
 
-    bool IsExploredCell(int gx, int gy)
+    static bool GetBit(byte[] bits, int index)
     {
-        float cell = FogCellTiles;
-        float tx = (gx + 0.5f) * cell;
-        float ty = (gy + 0.5f) * cell;
-        int cx = YardWorldBounds.TileToChunk(tx);
-        int cy = YardWorldBounds.TileToChunk(ty);
-        FogChunk fc;
-        if (!fog.TryGetValue(new ChunkKey(cx, cy), out fc)) return false;
-        int n = fc.cells;
-        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - ChunkMinTile(cx)) / fc.cellTiles), 0, n - 1);
-        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - ChunkMinTile(cy)) / fc.cellTiles), 0, n - 1);
-        int index = ly * n + lx;
-        return (fc.bits[index >> 3] & (1 << (index & 7))) != 0;
+        return bits != null && index >= 0 && (index >> 3) < bits.Length
+            && (bits[index >> 3] & (1 << (index & 7))) != 0;
     }
 
-    void SetExploredCell(int gx, int gy)
+    FogChunk FogFor(int cx, int cy, bool create)
     {
-        float cell = FogCellTiles;
-        float tx = (gx + 0.5f) * cell;
-        float ty = (gy + 0.5f) * cell;
-        int cx = YardWorldBounds.TileToChunk(tx);
-        int cy = YardWorldBounds.TileToChunk(ty);
         var key = new ChunkKey(cx, cy);
         FogChunk fc;
-        if (!fog.TryGetValue(key, out fc))
-        {
-            int n = FogCellsPerChunk;
-            fc = new FogChunk { cells = n, cellTiles = cell, chunkTiles = ChunkTiles, bits = new byte[(n * n + 7) / 8] };
-            fog[key] = fc;
-        }
-        int m = fc.cells;
-        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - ChunkMinTile(cx)) / fc.cellTiles), 0, m - 1);
-        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - ChunkMinTile(cy)) / fc.cellTiles), 0, m - 1);
-        int index = ly * m + lx;
+        if (fog.TryGetValue(key, out fc)) return fc;
+        if (!create) return null;
+        int n = FogCellsPerChunk;
+        fc = new FogChunk { cells = n, cellTiles = FogCellTiles, chunkTiles = ChunkTiles, bits = new byte[(n * n + 7) / 8] };
+        fog[key] = fc;
+        buildQueue.Enqueue(key);
+        return fc;
+    }
+
+    static bool IsExploredIn(FogChunk fc, int cx, int cy, float tx, float ty)
+    {
+        int n = fc.cells;
+        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - (cx - 0.5f) * fc.chunkTiles) / fc.cellTiles), 0, n - 1);
+        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - (cy - 0.5f) * fc.chunkTiles) / fc.cellTiles), 0, n - 1);
+        return GetBit(fc.bits, ly * n + lx);
+    }
+
+    void MarkLocal(int cx, int cy, int lx, int ly)
+    {
+        FogChunk fc = FogFor(cx, cy, true);
+        int index = ly * fc.cells + lx;
         int mask = 1 << (index & 7);
         if ((fc.bits[index >> 3] & mask) != 0) return;
         fc.bits[index >> 3] |= (byte)mask;
         fogDirty = true;
-        NoteExplored(gx, gy);
+        NoteLocal(cx, cy, fc, lx, ly);
+    }
+
+    void NoteLocal(int cx, int cy, FogChunk fc, int lx, int ly)
+    {
+        float x0 = (cx - 0.5f) * fc.chunkTiles + lx * fc.cellTiles;
+        float y0 = (cy - 0.5f) * fc.chunkTiles + ly * fc.cellTiles;
+        float x1 = Mathf.Min((cx + 0.5f) * fc.chunkTiles, x0 + fc.cellTiles);
+        float y1 = Mathf.Min((cy + 0.5f) * fc.chunkTiles, y0 + fc.cellTiles);
+        float cell = FogCellTiles;
+        NoteExplored(FogCellOf(x0), FogCellOf(y0));
+        NoteExplored(FogCellOf(x1 - Mathf.Min(0.001f, cell * 0.25f)), FogCellOf(y1 - Mathf.Min(0.001f, cell * 0.25f)));
+        NoteExplored(FogCellOf(x0), FogCellOf(y1 - Mathf.Min(0.001f, cell * 0.25f)));
+        NoteExplored(FogCellOf(x1 - Mathf.Min(0.001f, cell * 0.25f)), FogCellOf(y0));
+    }
+
+    void MarkPoint(float tx, float ty)
+    {
+        int cx = YardWorldBounds.TileToChunk(tx);
+        int cy = YardWorldBounds.TileToChunk(ty);
+        int n = FogCellsPerChunk;
+        float cell = FogCellTiles;
+        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - ChunkMinTile(cx)) / cell), 0, n - 1);
+        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - ChunkMinTile(cy)) / cell), 0, n - 1);
+        MarkLocal(cx, cy, lx, ly);
     }
 
     void NoteExplored(int gx, int gy)
@@ -415,32 +472,66 @@ public class YardWorldMap : MonoBehaviour
 
     void RevealAroundPlayer()
     {
-        if (player == null || !restored) return;
-        if (!player.Alive) return;
+        if (!restored) return;
+        if (player == null) player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        if (player == null || !player.Alive) return;
+        SyncFogGrid();
         Vector2 p = YardWorldBounds.WorldToTile(player.Feet());
+        if (!Finite(p.x) || !Finite(p.y)) return;
         float radius = Mathf.Max(1f, T.fogRevealRadiusTiles);
         float cell = FogCellTiles;
-        int minX = FogCellOf(p.x - radius);
-        int maxX = FogCellOf(p.x + radius);
-        int minY = FogCellOf(p.y - radius);
-        int maxY = FogCellOf(p.y + radius);
+        int chunkSize = ChunkTiles;
+        int n = FogCellsPerChunk;
+        bool bounded = YardWorldBounds.Enabled;
+        float outerMin = bounded ? YardWorldBounds.OuterMinTile : float.NegativeInfinity;
+        float outerMax = bounded ? YardWorldBounds.OuterMaxTile : float.PositiveInfinity;
         float reach = radius + cell * 0.5f;
-        for (int gy = minY; gy <= maxY; gy++)
+        float reachSq = reach * reach;
+
+        if (!bounded || (p.x >= outerMin && p.x < outerMax && p.y >= outerMin && p.y < outerMax))
+            MarkPoint(p.x, p.y);
+
+        int minCx = YardWorldBounds.TileToChunk(p.x - reach);
+        int maxCx = YardWorldBounds.TileToChunk(p.x + reach);
+        int minCy = YardWorldBounds.TileToChunk(p.y - reach);
+        int maxCy = YardWorldBounds.TileToChunk(p.y + reach);
+        if (bounded)
         {
-            for (int gx = minX; gx <= maxX; gx++)
+            minCx = Mathf.Max(minCx, YardWorldBounds.LoadedMinChunk);
+            minCy = Mathf.Max(minCy, YardWorldBounds.LoadedMinChunk);
+            maxCx = Mathf.Min(maxCx, YardWorldBounds.LoadedMaxChunk);
+            maxCy = Mathf.Min(maxCy, YardWorldBounds.LoadedMaxChunk);
+        }
+
+        for (int cy = minCy; cy <= maxCy; cy++)
+        {
+            float baseY = ChunkMinTile(cy);
+            int y0 = Mathf.Clamp(Mathf.FloorToInt((p.y - reach - baseY) / cell), 0, n - 1);
+            int y1 = Mathf.Clamp(Mathf.FloorToInt((p.y + reach - baseY) / cell), 0, n - 1);
+            for (int cx = minCx; cx <= maxCx; cx++)
             {
-                float dx = (gx + 0.5f) * cell - p.x;
-                float dy = (gy + 0.5f) * cell - p.y;
-                if (dx * dx + dy * dy > reach * reach) continue;
-                if (YardWorldBounds.Enabled)
+                float baseX = ChunkMinTile(cx);
+                int x0 = Mathf.Clamp(Mathf.FloorToInt((p.x - reach - baseX) / cell), 0, n - 1);
+                int x1 = Mathf.Clamp(Mathf.FloorToInt((p.x + reach - baseX) / cell), 0, n - 1);
+                FogChunk fc = FogFor(cx, cy, false);
+                for (int ly = y0; ly <= y1; ly++)
                 {
-                    // Nothing beyond the outer ocean edge is ever shown.
-                    float cx = (gx + 0.5f) * cell;
-                    float cy = (gy + 0.5f) * cell;
-                    if (cx < YardWorldBounds.OuterMinTile || cx >= YardWorldBounds.OuterMaxTile) continue;
-                    if (cy < YardWorldBounds.OuterMinTile || cy >= YardWorldBounds.OuterMaxTile) continue;
+                    float top = Mathf.Min(chunkSize, (ly + 1) * cell);
+                    float ty = baseY + (ly * cell + top) * 0.5f;
+                    if (ty < outerMin || ty >= outerMax) continue;
+                    float dy = ty - p.y;
+                    for (int lx = x0; lx <= x1; lx++)
+                    {
+                        if (fc != null && GetBit(fc.bits, ly * n + lx)) continue;
+                        float right = Mathf.Min(chunkSize, (lx + 1) * cell);
+                        float tx = baseX + (lx * cell + right) * 0.5f;
+                        if (tx < outerMin || tx >= outerMax) continue;
+                        float dx = tx - p.x;
+                        if (dx * dx + dy * dy > reachSq) continue;
+                        MarkLocal(cx, cy, lx, ly);
+                        if (fc == null) fc = FogFor(cx, cy, false);
+                    }
                 }
-                SetExploredCell(gx, gy);
             }
         }
     }
@@ -512,9 +603,42 @@ public class YardWorldMap : MonoBehaviour
     void BuildTerrainStep()
     {
         if (terrainTexture == null) return;
+        if (cachedTerrainPixels != terrainChunkPixels || cachedChunkTiles != ChunkTiles)
+        {
+            terrain.Clear();
+            cachedTerrainPixels = terrainChunkPixels;
+            cachedChunkTiles = ChunkTiles;
+            terrainDrawn = false;
+            newlyBuilt.Clear();
+            buildQueue.Clear();
+            foreach (var key in fog.Keys) buildQueue.Enqueue(key);
+        }
+
         int budget = Mathf.Max(1, T.mapChunksPerFrame);
         int minCx, minCy, maxCx, maxCy;
         ViewChunkRange(out minCx, out minCy, out maxCx, out maxCy);
+
+        // Opaque fog hides everything unexplored, so build only chunks the player has explored.
+        if (T.fogColor.a >= 1f)
+        {
+            int visits = buildQueue.Count;
+            while (visits-- > 0 && budget > 0)
+            {
+                ChunkKey key = buildQueue.Dequeue();
+                if (!fog.ContainsKey(key) || terrain.ContainsKey(key)) continue;
+                if (key.x < minCx || key.x > maxCx || key.y < minCy || key.y > maxCy)
+                {
+                    buildQueue.Enqueue(key);
+                    continue;
+                }
+                terrain[key] = BuildChunkTerrain(key);
+                newlyBuilt.Add(key);
+                budget--;
+                terrainDirty = true;
+            }
+            return;
+        }
+
         for (int cy = minCy; cy <= maxCy && budget > 0; cy++)
         {
             for (int cx = minCx; cx <= maxCx && budget > 0; cx++)
@@ -522,6 +646,7 @@ public class YardWorldMap : MonoBehaviour
                 var key = new ChunkKey(cx, cy);
                 if (terrain.ContainsKey(key)) continue;
                 terrain[key] = BuildChunkTerrain(key);
+                newlyBuilt.Add(key);
                 budget--;
                 terrainDirty = true;
             }
@@ -557,6 +682,16 @@ public class YardWorldMap : MonoBehaviour
             // Square view around the explored area so the map keeps its shape.
             float minX = exploredMinX * cell, maxX = exploredMaxX * cell;
             float minY = exploredMinY * cell, maxY = exploredMaxY * cell;
+            // Include revealed locations so their icons remain visible over the fog.
+            float markerMargin = Mathf.Max(1, T.exploredMarginCells) * cell;
+            for (int i = 0; i < markers.Count; i++)
+            {
+                Vector2 m = YardWorldBounds.WorldToTile(markers[i].position);
+                minX = Mathf.Min(minX, m.x - markerMargin);
+                maxX = Mathf.Max(maxX, m.x + markerMargin);
+                minY = Mathf.Min(minY, m.y - markerMargin);
+                maxY = Mathf.Max(maxY, m.y + markerMargin);
+            }
             float size = Mathf.Max(maxX - minX, maxY - minY);
             size = Mathf.Max(size, ChunkTiles);
             float cx = (minX + maxX) * 0.5f;
@@ -576,7 +711,7 @@ public class YardWorldMap : MonoBehaviour
         terrainChunkPixels = Mathf.Clamp(Mathf.RoundToInt(ChunkTiles / SampleTiles), 4, 64);
     }
 
-    void RebuildView()
+    void PrepareView()
     {
         viewDirty = false;
         float oldMinX = viewMinX, oldMinY = viewMinY, oldMaxX = viewMaxX, oldMaxY = viewMaxY;
@@ -595,11 +730,13 @@ public class YardWorldMap : MonoBehaviour
                 if (terrainImage != null) terrainImage.texture = terrainTexture;
                 if (fogImage != null) fogImage.texture = fogTexture;
             }
-            terrainPixels = new Color[texW * texH];
-            fogPixels = new Color[texW * texH];
+            if (terrainPixels == null || terrainPixels.Length != texW * texH)
+            {
+                terrainPixels = new Color[texW * texH];
+                fogPixels = new Color[texW * texH];
+            }
             terrainDrawn = false;
         }
-        RefreshTextures();
         LayoutMapRect();
     }
 
@@ -611,51 +748,100 @@ public class YardWorldMap : MonoBehaviour
         return t;
     }
 
+    Color TerrainPixel(float tx, float ty, int cx, int cy, Color[] chunk)
+    {
+        if (chunk == null) return T.unbuiltColor;
+        int n = cachedTerrainPixels;
+        if (n <= 0 || chunk.Length != n * n) return T.unbuiltColor;
+        float size = cachedChunkTiles;
+        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - (cx - 0.5f) * size) / size * n), 0, n - 1);
+        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - (cy - 0.5f) * size) / size * n), 0, n - 1);
+        return chunk[ly * n + lx];
+    }
+
     void RefreshTextures()
     {
-        if (terrainTexture == null || terrainPixels == null) return;
-        int n = terrainChunkPixels;
-        Color missing = T.unbuiltColor;
+        if (terrainTexture == null || fogTexture == null || terrainPixels == null) return;
         Color fogColor = T.fogColor;
-        float cell = FogCellTiles;
-        bool wantTerrain = terrainDirty || terrainDrawn == false;
-        for (int y = 0; y < texH; y++)
+        float stepX = (viewMaxX - viewMinX) / texW;
+        float stepY = (viewMaxY - viewMinY) / texH;
+        bool full = !terrainDrawn;
+        bool writeTerrain = full || terrainDirty;
+        bool writeFog = full || fogDirty;
+
+        if (full || writeFog)
         {
-            float ty = viewMinY + (y + 0.5f) * tilesPerPixel;
-            int cy = YardWorldBounds.TileToChunk(ty);
-            int gy = Mathf.FloorToInt(ty / cell);
-            for (int x = 0; x < texW; x++)
+            for (int y = 0; y < texH; y++)
             {
-                float tx = viewMinX + (x + 0.5f) * tilesPerPixel;
-                int i = y * texW + x;
-                if (wantTerrain)
+                float ty = viewMinY + (y + 0.5f) * stepY;
+                int cy = YardWorldBounds.TileToChunk(ty);
+                bool haveChunk = false;
+                int lastCx = 0, cx = 0;
+                Color[] chunk = null;
+                FogChunk fc = null;
+                for (int x = 0; x < texW; x++)
                 {
-                    int cx = YardWorldBounds.TileToChunk(tx);
-                    Color[] chunk;
-                    if (terrain.TryGetValue(new ChunkKey(cx, cy), out chunk))
+                    float tx = viewMinX + (x + 0.5f) * stepX;
+                    int i = y * texW + x;
+                    int nextCx = YardWorldBounds.TileToChunk(tx);
+                    if (!haveChunk || nextCx != lastCx)
                     {
-                        int lx = Mathf.Clamp(Mathf.FloorToInt((tx - ChunkMinTile(cx)) / ChunkTiles * n), 0, n - 1);
-                        int ly = Mathf.Clamp(Mathf.FloorToInt((ty - ChunkMinTile(cy)) / ChunkTiles * n), 0, n - 1);
-                        terrainPixels[i] = chunk[ly * n + lx];
+                        cx = nextCx;
+                        lastCx = cx;
+                        haveChunk = true;
+                        var key = new ChunkKey(cx, cy);
+                        terrain.TryGetValue(key, out chunk);
+                        fog.TryGetValue(key, out fc);
                     }
-                    else terrainPixels[i] = missing;
+                    if (full) terrainPixels[i] = TerrainPixel(tx, ty, cx, cy, chunk);
+                    fogPixels[i] = fc != null && IsExploredIn(fc, cx, cy, tx, ty) ? Color.clear : fogColor;
                 }
-                int gx = Mathf.FloorToInt(tx / cell);
-                fogPixels[i] = IsExploredCell(gx, gy) ? Color.clear : fogColor;
             }
         }
-        if (wantTerrain)
+
+        if (!full && terrainDirty)
+        {
+            // Only repaint the rectangles of chunks built since the last upload.
+            for (int k = 0; k < newlyBuilt.Count; k++)
+            {
+                ChunkKey key = newlyBuilt[k];
+                Color[] chunk;
+                if (!terrain.TryGetValue(key, out chunk)) continue;
+                float minX = ChunkMinTile(key.x), minY = ChunkMinTile(key.y);
+                float size = ChunkTiles;
+                int x0 = Mathf.Clamp(Mathf.FloorToInt((minX - viewMinX) / stepX) - 1, 0, texW);
+                int x1 = Mathf.Clamp(Mathf.CeilToInt((minX + size - viewMinX) / stepX) + 1, 0, texW);
+                int y0 = Mathf.Clamp(Mathf.FloorToInt((minY - viewMinY) / stepY) - 1, 0, texH);
+                int y1 = Mathf.Clamp(Mathf.CeilToInt((minY + size - viewMinY) / stepY) + 1, 0, texH);
+                for (int y = y0; y < y1; y++)
+                {
+                    float ty = viewMinY + (y + 0.5f) * stepY;
+                    if (YardWorldBounds.TileToChunk(ty) != key.y) continue;
+                    for (int x = x0; x < x1; x++)
+                    {
+                        float tx = viewMinX + (x + 0.5f) * stepX;
+                        if (YardWorldBounds.TileToChunk(tx) != key.x) continue;
+                        terrainPixels[y * texW + x] = TerrainPixel(tx, ty, key.x, key.y, chunk);
+                    }
+                }
+            }
+        }
+
+        if (writeTerrain)
         {
             terrainTexture.SetPixels(terrainPixels);
             terrainTexture.Apply();
             terrainDrawn = true;
         }
-        fogTexture.SetPixels(fogPixels);
-        fogTexture.Apply();
+        if (writeFog)
+        {
+            fogTexture.SetPixels(fogPixels);
+            fogTexture.Apply();
+        }
+        newlyBuilt.Clear();
         terrainDirty = false;
         fogDirty = false;
     }
-    bool terrainDrawn;
 
     // ---------------------------------------------------------------- UI
 
@@ -673,6 +859,7 @@ public class YardWorldMap : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
 
         RectTransform bg = MakeRect("Background", canvasGo.transform);
         Stretch(bg, 0f);
@@ -810,6 +997,7 @@ public class YardWorldMap : MonoBehaviour
 
         // Revealed locations, drawn above the fog.
         float markerSize = Mathf.Max(4f, T.markerSizePixels);
+        bool reorder = false;
         for (int i = 0; i < markers.Count; i++)
         {
             Marker m = markers[i];
@@ -817,13 +1005,14 @@ public class YardWorldMap : MonoBehaviour
             {
                 m.rect = MakeIcon("Marker " + m.id, m.icon != null ? m.icon : PlaceholderIcon(), markerSize, Color.white);
                 m.image = m.rect.GetComponent<Image>();
+                reorder = true;
             }
             if (m.image != null) m.image.sprite = m.icon != null ? m.icon : PlaceholderIcon();
             Vector2 t = YardWorldBounds.WorldToTile(m.position);
             m.rect.anchoredPosition = TileToMapLocal(t.x, t.y);
             bool inside = t.x >= viewMinX && t.x <= viewMaxX && t.y >= viewMinY && t.y <= viewMaxY;
             if (m.rect.gameObject.activeSelf != inside) m.rect.gameObject.SetActive(inside);
-            m.rect.SetAsLastSibling();
+            if (reorder) m.rect.SetAsLastSibling();
         }
 
         // Player arrow on top, showing position and facing.
@@ -839,7 +1028,11 @@ public class YardWorldMap : MonoBehaviour
             float angle = Mathf.Atan2(face.y, face.x) / Mathf.Deg2Rad - 90f;
             arrowRect.localRotation = Quaternion.Euler(0f, 0f, angle);
         }
-        arrowRect.SetAsLastSibling();
+        if (reorder || arrowRect == null || !arrowOnTop)
+        {
+            arrowRect.SetAsLastSibling();
+            arrowOnTop = true;
+        }
 
         if (hintText != null)
         {
@@ -918,9 +1111,192 @@ public class YardWorldMap : MonoBehaviour
 
     // ---------------------------------------------------------------- saving
 
+    // Converts explored data between grid sizes, preserving every overlapping explored cell.
+    void TransferFog(int cx, int cy, byte[] bits, int savedChunkTiles, float savedCell, Dictionary<ChunkKey, FogChunk> destination)
+    {
+        int savedCells = Mathf.Max(1, Mathf.CeilToInt(savedChunkTiles / savedCell));
+        float cell = FogCellTiles;
+        int chunkSize = ChunkTiles;
+        int n = FogCellsPerChunk;
+        for (int ly = 0; ly < savedCells; ly++)
+        {
+            float y0 = (cy - 0.5f) * savedChunkTiles + ly * savedCell;
+            float y1 = Mathf.Min((cy + 0.5f) * savedChunkTiles, y0 + savedCell);
+            for (int lx = 0; lx < savedCells; lx++)
+            {
+                if (!GetBit(bits, ly * savedCells + lx)) continue;
+                float x0 = (cx - 0.5f) * savedChunkTiles + lx * savedCell;
+                float x1 = Mathf.Min((cx + 0.5f) * savedChunkTiles, x0 + savedCell);
+
+                // Mark the cell containing the center of the saved cell.
+                float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+                TransferPoint(destination, YardWorldBounds.TileToChunk(mx), YardWorldBounds.TileToChunk(my), mx, my, n, cell, chunkSize);
+
+                // If the new cells are smaller, fill all new cells whose centers lie in the saved cell.
+                if (cell >= savedCell && chunkSize == savedChunkTiles) continue;
+                int minCy = YardWorldBounds.TileToChunk(y0), maxCy = YardWorldBounds.TileToChunk(y1 - 0.0001f);
+                int minCx = YardWorldBounds.TileToChunk(x0), maxCx = YardWorldBounds.TileToChunk(x1 - 0.0001f);
+                for (int tyChunk = minCy; tyChunk <= maxCy; tyChunk++)
+                {
+                    float by = (tyChunk - 0.5f) * chunkSize;
+                    int aY = Mathf.Clamp(Mathf.FloorToInt((y0 - by) / cell), 0, n - 1);
+                    int bY = Mathf.Clamp(Mathf.FloorToInt((y1 - by) / cell), 0, n - 1);
+                    for (int txChunk = minCx; txChunk <= maxCx; txChunk++)
+                    {
+                        float bx = (txChunk - 0.5f) * chunkSize;
+                        int aX = Mathf.Clamp(Mathf.FloorToInt((x0 - bx) / cell), 0, n - 1);
+                        int bX = Mathf.Clamp(Mathf.FloorToInt((x1 - bx) / cell), 0, n - 1);
+                        for (int yy = aY; yy <= bY; yy++)
+                        {
+                            float yyCenter = by + (yy * cell + Mathf.Min(chunkSize, (yy + 1) * cell)) * 0.5f;
+                            if (yyCenter < y0 || yyCenter >= y1) continue;
+                            for (int xx = aX; xx <= bX; xx++)
+                            {
+                                float xxCenter = bx + (xx * cell + Mathf.Min(chunkSize, (xx + 1) * cell)) * 0.5f;
+                                if (xxCenter < x0 || xxCenter >= x1) continue;
+                                FogChunk fc = Destination(destination, new ChunkKey(txChunk, tyChunk), n, cell, chunkSize);
+                                int index = yy * n + xx;
+                                fc.bits[index >> 3] |= (byte)(1 << (index & 7));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static FogChunk Destination(Dictionary<ChunkKey, FogChunk> destination, ChunkKey key, int n, float cell, int chunkSize)
+    {
+        FogChunk fc;
+        if (!destination.TryGetValue(key, out fc))
+        {
+            fc = new FogChunk { cells = n, cellTiles = cell, chunkTiles = chunkSize, bits = new byte[(n * n + 7) / 8] };
+            destination[key] = fc;
+        }
+        return fc;
+    }
+
+    static void TransferPoint(Dictionary<ChunkKey, FogChunk> destination, int cx, int cy, float x, float y, int n, float cell, int chunkSize)
+    {
+        FogChunk fc = Destination(destination, new ChunkKey(cx, cy), n, cell, chunkSize);
+        int lx = Mathf.Clamp(Mathf.FloorToInt((x - (cx - 0.5f) * chunkSize) / cell), 0, n - 1);
+        int ly = Mathf.Clamp(Mathf.FloorToInt((y - (cy - 0.5f) * chunkSize) / cell), 0, n - 1);
+        int index = ly * n + lx;
+        fc.bits[index >> 3] |= (byte)(1 << (index & 7));
+    }
+
+    void ImportFog(Dictionary<ChunkKey, FogChunk> destination, int cx, int cy, byte[] bits, int savedChunkTiles, float savedCell)
+    {
+        if (savedChunkTiles == ChunkTiles && savedCell == FogCellTiles)
+        {
+            FogChunk fc = Destination(destination, new ChunkKey(cx, cy), FogCellsPerChunk, FogCellTiles, ChunkTiles);
+            int count = Math.Min(bits.Length, fc.bits.Length);
+            for (int i = 0; i < count; i++) fc.bits[i] |= bits[i];
+            int used = (fc.cells * fc.cells) & 7;
+            if (used != 0 && fc.bits.Length > 0)
+                fc.bits[fc.bits.Length - 1] &= (byte)((1 << used) - 1);
+            return;
+        }
+        TransferFog(cx, cy, bits, savedChunkTiles, savedCell, destination);
+    }
+
+    // If fog or chunk size is changed in the Inspector during Play, convert before reading or saving.
+    void SyncFogGrid()
+    {
+        bool changed = false;
+        foreach (var kvp in fog)
+        {
+            FogChunk fc = kvp.Value;
+            if (fc.chunkTiles != ChunkTiles || fc.cellTiles != FogCellTiles) { changed = true; break; }
+        }
+        if (!changed) return;
+        var converted = new Dictionary<ChunkKey, FogChunk>();
+        foreach (var kvp in fog)
+            ImportFog(converted, kvp.Key.x, kvp.Key.y, kvp.Value.bits, kvp.Value.chunkTiles, kvp.Value.cellTiles);
+        ReplaceFog(converted);
+    }
+
+    void ReplaceFog(Dictionary<ChunkKey, FogChunk> replacement)
+    {
+        var copy = new List<KeyValuePair<ChunkKey, FogChunk>>(replacement);
+        fog.Clear();
+        buildQueue.Clear();
+        hasExplored = false;
+        foreach (var kvp in copy)
+        {
+            FogChunk fc = kvp.Value;
+            int n = fc.cells;
+            bool any = false;
+            for (int ly = 0; ly < n; ly++)
+            {
+                for (int lx = 0; lx < n; lx++)
+                {
+                    if (!GetBit(fc.bits, ly * n + lx)) continue;
+                    any = true;
+                    // Only the bounding cells are needed for the legacy view.
+                    float x0 = (kvp.Key.x - 0.5f) * fc.chunkTiles + lx * fc.cellTiles;
+                    float y0 = (kvp.Key.y - 0.5f) * fc.chunkTiles + ly * fc.cellTiles;
+                    if (!boundedWorld)
+                    {
+                        NoteExplored(FogCellOf(x0), FogCellOf(y0));
+                        float x1 = Mathf.Min((kvp.Key.x + 0.5f) * fc.chunkTiles, x0 + fc.cellTiles) - 0.001f;
+                        float y1 = Mathf.Min((kvp.Key.y + 0.5f) * fc.chunkTiles, y0 + fc.cellTiles) - 0.001f;
+                        NoteExplored(FogCellOf(x1), FogCellOf(y1));
+                    }
+                }
+            }
+            if (!any) continue;
+            fog[kvp.Key] = fc;
+            if (!terrain.ContainsKey(kvp.Key)) buildQueue.Enqueue(kvp.Key);
+        }
+        // Keep an explored extent for bounded worlds too.
+        if (boundedWorld)
+        {
+            foreach (var kvp in fog)
+            {
+                FogChunk fc = kvp.Value;
+                for (int ly = 0; ly < fc.cells; ly++)
+                    for (int lx = 0; lx < fc.cells; lx++)
+                        if (GetBit(fc.bits, ly * fc.cells + lx))
+                            NoteExplored(FogCellOf((kvp.Key.x - 0.5f) * fc.chunkTiles + lx * fc.cellTiles),
+                                         FogCellOf((kvp.Key.y - 0.5f) * fc.chunkTiles + ly * fc.cellTiles));
+            }
+        }
+        fogDirty = true;
+        viewDirty = true;
+    }
+
+    bool boundedWorld { get { return YardWorldBounds.Enabled; } }
+
+    Sprite RestoreIcon(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        Sprite icon = Resources.Load<Sprite>(name);
+        if (icon != null) return icon;
+        // Most existing sprites live in Resources subfolders, such as Items/Sword.
+        if (resourceIcons == null)
+        {
+            resourceIcons = new Dictionary<string, Sprite>();
+            Sprite[] all = Resources.LoadAll<Sprite>("");
+            if (all != null)
+            {
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Sprite sp = all[i];
+                    if (sp != null && !string.IsNullOrEmpty(sp.name) && !resourceIcons.ContainsKey(sp.name))
+                        resourceIcons.Add(sp.name, sp);
+                }
+            }
+        }
+        resourceIcons.TryGetValue(name, out icon);
+        return icon;
+    }
+
     public void CaptureToSave(YardSave.Slot slot)
     {
         if (slot == null) return;
+        SyncFogGrid();
+        RevealAroundPlayer();
         slot.hasMap = true;
         slot.mapFogChunkTiles = ChunkTiles;
         slot.mapFogCellTiles = FogCellTiles;
@@ -954,18 +1330,26 @@ public class YardWorldMap : MonoBehaviour
     {
         restored = true;
         fog.Clear();
+        buildQueue.Clear();
+        newlyBuilt.Clear();
+        terrain.Clear();
         for (int i = markers.Count - 1; i >= 0; i--)
             if (markers[i].rect != null) Destroy(markers[i].rect.gameObject);
         markers.Clear();
         hasExplored = false;
         fogDirty = true;
+        terrainDrawn = false;
         viewDirty = true;
 
         if (slot != null && slot.hasMap)
         {
             int savedChunkTiles = slot.mapFogChunkTiles > 0 ? slot.mapFogChunkTiles : ChunkTiles;
-            float savedCell = slot.mapFogCellTiles > 0f ? slot.mapFogCellTiles : FogCellTiles;
-            if (slot.mapFog != null)
+            float savedCell = slot.mapFogCellTiles > 0f && Finite(slot.mapFogCellTiles) ? slot.mapFogCellTiles : FogCellTiles;
+            var loaded = new Dictionary<ChunkKey, FogChunk>();
+            bool validGrid = savedChunkTiles <= 4096 && savedCell >= 0.5f && savedChunkTiles / savedCell <= 4096f;
+            if (!validGrid)
+                Debug.LogWarning("World map: saved fog grid is invalid. Starting with unexplored fog.");
+            if (validGrid && slot.mapFog != null)
             {
                 for (int i = 0; i < slot.mapFog.Count; i++)
                 {
@@ -973,66 +1357,37 @@ public class YardWorldMap : MonoBehaviour
                     if (d == null || string.IsNullOrEmpty(d.bits)) continue;
                     byte[] bits;
                     try { bits = Convert.FromBase64String(d.bits); }
-                    catch (FormatException) { continue; }
-                    RestoreFogChunk(d.cx, d.cy, bits, savedChunkTiles, savedCell);
+                    catch (FormatException)
+                    {
+                        Debug.LogWarning("World map: skipped unreadable fog for chunk (" + d.cx + ", " + d.cy + ").");
+                        continue;
+                    }
+                    ImportFog(loaded, d.cx, d.cy, bits, savedChunkTiles, savedCell);
                 }
             }
+            ReplaceFog(loaded);
+
             if (slot.mapMarkers != null)
             {
                 for (int i = 0; i < slot.mapMarkers.Count; i++)
                 {
                     YardSave.MapMarkerData d = slot.mapMarkers[i];
                     if (d == null) continue;
-                    Sprite icon = null;
-                    if (!string.IsNullOrEmpty(d.icon)) icon = Resources.Load<Sprite>(d.icon);
-                    SetMarker(d.id, new Vector2(d.x, d.y), icon);
-                    if (icon == null && !string.IsNullOrEmpty(d.icon))
-                        markers[markers.Count - 1].iconName = d.icon;
+                    Sprite icon = RestoreIcon(d.icon);
+                    Marker m = SetMarker(d.id, new Vector2(d.x, d.y), icon);
+                    if (m != null && icon == null && !string.IsNullOrEmpty(d.icon))
+                        m.iconName = d.icon;
                 }
             }
         }
+
+        for (int i = 0; i < earlyMarkers.Count; i++)
+        {
+            Marker m = earlyMarkers[i];
+            SetMarker(m.id, m.position, m.icon);
+        }
+        earlyMarkers.Clear();
         RevealAroundPlayer();
-    }
-
-    // Restores one saved chunk. If the fog cell or chunk size changed since the save,
-    // the explored cells are re-marked by their tile positions.
-    void RestoreFogChunk(int cx, int cy, byte[] bits, int savedChunkTiles, float savedCell)
-    {
-        int savedCells = Mathf.Max(1, Mathf.CeilToInt(savedChunkTiles / Mathf.Max(0.01f, savedCell)));
-        bool sameGrid = savedChunkTiles == ChunkTiles && Mathf.Abs(savedCell - FogCellTiles) < 0.0001f;
-        if (sameGrid)
-        {
-            int n = FogCellsPerChunk;
-            var key = new ChunkKey(cx, cy);
-            var fc = new FogChunk { cells = n, cellTiles = FogCellTiles, chunkTiles = ChunkTiles, bits = new byte[(n * n + 7) / 8] };
-            Array.Copy(bits, fc.bits, Math.Min(bits.Length, fc.bits.Length));
-            fog[key] = fc;
-            float cell = FogCellTiles;
-            for (int ly = 0; ly < n; ly++)
-            {
-                for (int lx = 0; lx < n; lx++)
-                {
-                    int index = ly * n + lx;
-                    if ((index >> 3) >= fc.bits.Length || (fc.bits[index >> 3] & (1 << (index & 7))) == 0) continue;
-                    float tx = ChunkMinTile(cx) + (lx + 0.5f) * cell;
-                    float ty = ChunkMinTile(cy) + (ly + 0.5f) * cell;
-                    NoteExplored(Mathf.FloorToInt(tx / cell), Mathf.FloorToInt(ty / cell));
-                }
-            }
-            return;
-        }
-
-        for (int ly = 0; ly < savedCells; ly++)
-        {
-            for (int lx = 0; lx < savedCells; lx++)
-            {
-                int index = ly * savedCells + lx;
-                if ((index >> 3) >= bits.Length || (bits[index >> 3] & (1 << (index & 7))) == 0) continue;
-                float tx = (cx - 0.5f) * savedChunkTiles + (lx + 0.5f) * savedCell;
-                float ty = (cy - 0.5f) * savedChunkTiles + (ly + 0.5f) * savedCell;
-                SetExploredCell(FogCellOf(tx), FogCellOf(ty));
-            }
-        }
     }
 
     // Called by YardSave. The map may not exist yet when a Continue load restores the scene,

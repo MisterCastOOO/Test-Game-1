@@ -414,7 +414,16 @@ public static class YardSave
             YardChunks.Current.RestoreFromSave(slot, minutes);
         }
 
-        // Saves from before version 4 have no map data and start with unexplored fog.
+        // Migrate saves from before version 4. The original fields are kept as they are;
+        // the map starts unexplored except around the player, and the next save writes version 4.
+        if (slot.version < 4 && !slot.hasMap)
+        {
+            slot.mapFog = new List<MapFogData>();
+            slot.mapMarkers = new List<MapMarkerData>();
+            slot.mapFogChunkTiles = 0;
+            slot.mapFogCellTiles = 0f;
+            Debug.Log("Save v" + slot.version + ": migrated to v4 world map with no previously explored fog.");
+        }
         YardWorldMap.RestoreSave(slot);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
