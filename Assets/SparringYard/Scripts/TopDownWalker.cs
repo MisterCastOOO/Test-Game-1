@@ -176,6 +176,7 @@ public class TopDownWalker : MonoBehaviour
     float hurt;
     bool pixel;
     float zoom = 5.5f;
+    YardPack carryPack;
     PracticeDummy cachedDummy;
     YardChest cachedChest;
     readonly List<YardChunks.LoadedChunk> nearbyChunks = new List<YardChunks.LoadedChunk>(4);
@@ -384,12 +385,17 @@ public class TopDownWalker : MonoBehaviour
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
         bool blocking = Defense.Blocking;
-        bool running = moving && !blocking && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        if (carryPack == null) carryPack = Object.FindObjectOfType<YardPack>();
+        int carryLevel = carryPack != null ? carryPack.CarryLoadLevel : 0;
+        bool running = moving && !blocking && carryLevel < 2 && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         Vector3 beforeMove = transform.position;
         if (moving)
         {
-            float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
-            if (blocking) pace = speed * YardTuning.Current.defense.blockMoveFraction;
+            // Combine all movement slowdowns here; multiply any other slowdown into this value.
+            float movementMultiplier = 1f - YardPack.CarrySlowdown(carryLevel);
+            float pace = speed * movementMultiplier;
+            if (blocking) pace *= YardTuning.Current.defense.blockMoveFraction;
+            else if (running) pace *= YardTuning.Current.movement.runMultiplier;
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
