@@ -978,6 +978,89 @@ public class YardTuning : ScriptableObject
         public float messageSeconds = 3f;
     }
 
+    [System.Serializable]
+    public class HuntingArea
+    {
+        [Tooltip("Rabbits per chunk in this area (0 to 50). Applies to chunks where animals have not been saved yet.")]
+        public int rabbits;
+        [Tooltip("Deer per chunk in this area (0 to 50). Applies to chunks where animals have not been saved yet.")]
+        public int deer;
+
+        public HuntingArea() {}
+        public HuntingArea(int rabbits, int deer)
+        {
+            this.rabbits = rabbits;
+            this.deer = deer;
+        }
+    }
+
+    [System.Serializable]
+    public class HuntingGroup
+    {
+        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
+        public HuntingArea forest = new HuntingArea(3, 2);
+
+        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
+        public HuntingArea deepWoods = new HuntingArea(2, 3);
+
+        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
+        public HuntingArea plains = new HuntingArea(4, 1);
+
+        [Tooltip("Animals per chunk. Old worlds without biomes use Forest. No animals spawn in water.")]
+        public HuntingArea hills = new HuntingArea(1, 1);
+
+        [Tooltip("Place the first rabbit and deer of the starting chunk near the starting clearing.")]
+        public bool animalsNearStart = true;
+
+        [Tooltip("Game days until a killed animal returns at full health to its starting spot. 0 or less means killed animals never return.")]
+        public float respawnGameDays = 1.0f;
+
+        [Tooltip("Rabbit health.")]
+        public int rabbitHealth = 20;
+
+        [Tooltip("Deer health.")]
+        public int deerHealth = 40;
+
+        [Tooltip("Speed while wandering, in tiles per real second.")]
+        public float wanderSpeed = 0.4f;
+
+        [Tooltip("Distance from the player, in tiles, at which rabbits start to flee.")]
+        public float rabbitFleeDistance = 2.5f;
+
+        [Tooltip("Distance from the player, in tiles, at which deer start to flee.")]
+        public float deerFleeDistance = 3.5f;
+
+        [Tooltip("Distance from the player, in tiles, at which fleeing animals calm down.")]
+        public float calmDistance = 7.0f;
+
+        [Tooltip("Rabbit fleeing speed, in tiles per real second. The player walks at 1.6 and runs at 2.88 by default.")]
+        public float rabbitFleeSpeed = 1.9f;
+
+        [Tooltip("Deer fleeing speed, in tiles per real second.")]
+        public float deerFleeSpeed = 1.85f;
+
+        [Tooltip("Deer fleeing speed multiplier after the deer has been hurt.")]
+        public float hurtDeerSpeedMultiplier = 1.35f;
+
+        [Tooltip("Raw meat dropped by a rabbit.")]
+        public int rabbitMeat = 1;
+
+        [Tooltip("Raw meat dropped by a deer.")]
+        public int deerMeat = 2;
+
+        [Tooltip("Hides dropped by a rabbit.")]
+        public int rabbitHides = 1;
+
+        [Tooltip("Hides dropped by a deer.")]
+        public int deerHides = 2;
+
+        [Tooltip("XP for killing a rabbit, in addition to XP for landing hits.")]
+        public int rabbitKillXp = 20;
+
+        [Tooltip("XP for killing a deer, in addition to XP for landing hits.")]
+        public int deerKillXp = 40;
+    }
+
     public SurvivalGroup survival = new SurvivalGroup();
     public ConsumablesGroup consumables = new ConsumablesGroup();
     public CombatGroup combat = new CombatGroup();
@@ -1008,6 +1091,8 @@ public class YardTuning : ScriptableObject
     public SeedMenuGroup seedMenu = new SeedMenuGroup();
 
     public MapGroup map = new MapGroup();
+
+    public HuntingGroup hunting = new HuntingGroup();
 
     static YardTuning current;
 

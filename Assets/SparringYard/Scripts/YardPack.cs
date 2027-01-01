@@ -537,6 +537,7 @@ public partial class YardPack : MonoBehaviour
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
         YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;
         if (bookTuning == null) bookTuning = new YardTuning.SkillBooksGroup();
+        defs["hide"] = new Def { name = "Hide", kind = "material", color = new Color(0.78f, 0.61f, 0.40f), mark = "Hi", stack = true, sprite = YardAnimal.HideSprite() };
         defs["leather"] = new Def { name = "Leather", kind = "material", color = new Color(0.60f, 0.38f, 0.20f), mark = "Le", stack = true };
         defs["bowstring"] = new Def { name = "Bowstring", kind = "material", color = new Color(0.72f, 0.70f, 0.58f), mark = "Bs", stack = true };
         defs["heartyMeal"] = new Def { name = "Hearty campfire meal", kind = "food", food = bookTuning.heartyMealHunger, color = new Color(0.70f, 0.30f, 0.16f), mark = "Hm", stack = true, usable = true };
