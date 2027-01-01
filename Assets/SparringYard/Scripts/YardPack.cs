@@ -535,6 +535,8 @@ public partial class YardPack : MonoBehaviour
         defs["shield"] = new Def { name = "Shield", kind = "shield", color = new Color(0.62f, 0.45f, 0.26f), mark = "Sh" };
         defs["shield"].sprite = Resources.Load<Sprite>("Items/Shield");
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
+        defs["workbench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.62f, 0.42f, 0.22f), mark = "W", stack = true };
+        defs["chest"] = new Def { name = "Chest", kind = "place", color = new Color(0.52f, 0.34f, 0.16f), mark = "CH", stack = true };
         YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;
         if (bookTuning == null) bookTuning = new YardTuning.SkillBooksGroup();
         defs["leather"] = new Def { name = "Leather", kind = "material", color = new Color(0.60f, 0.38f, 0.20f), mark = "Le", stack = true };
@@ -583,6 +585,14 @@ public partial class YardPack : MonoBehaviour
         defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
         defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
         defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
+        Sprite benchArt = Resources.Load<Sprite>("World/Workbench");
+        defs["workbench"].sprite = benchArt != null ? benchArt : YardWorkbench.PlaceholderSprite();
+        Sprite[] chestFrames = Resources.LoadAll<Sprite>("ChestOpen/south");
+        if (chestFrames != null && chestFrames.Length > 0)
+        {
+            System.Array.Sort(chestFrames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+            defs["chest"].sprite = chestFrames[0];
+        }
         YardTuning.CookingGroup cook = YardTuning.Current.cooking;
         defs["rawmeat"] = new Def { name = "Raw meat", kind = "food", food = cook.rawMeatHunger, color = new Color(0.80f, 0.30f, 0.30f), mark = "r", stack = true, usable = true };
         defs["cookedmeat"] = new Def { name = "Cooked meat", kind = "food", food = cook.cookedMeatHunger, color = new Color(0.47f, 0.26f, 0.14f), mark = "c", stack = true, usable = true };

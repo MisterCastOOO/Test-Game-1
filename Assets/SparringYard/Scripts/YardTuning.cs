@@ -238,6 +238,22 @@ public class YardTuning : ScriptableObject
         // Sticks collected from one branch lying on the ground.
         [Tooltip("Sticks collected from one branch lying on the ground.")]
         public int branchSticks = 1;
+
+        // Logs needed to craft a workbench.
+        [Tooltip("Logs needed to craft a workbench.")]
+        public int workbenchLogs = 10;
+
+        // Logs needed to craft a chest at a workbench.
+        [Tooltip("Logs needed to craft a chest at a workbench.")]
+        public int chestLogs = 8;
+
+        // How close the player must stand to a workbench, in tiles, to unlock workbench recipes.
+        [Tooltip("How close the player must stand to a workbench, in tiles, to unlock workbench recipes.")]
+        public float workbenchStationRangeTiles = 4.0f;
+
+        // How close the player must stand to a lit campfire, in tiles, to unlock campfire craft-list recipes.
+        [Tooltip("How close the player must stand to a lit campfire, in tiles, to unlock campfire craft-list recipes.")]
+        public float campfireStationRangeTiles = 4.0f;
     }
 
     [System.Serializable]

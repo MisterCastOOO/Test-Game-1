@@ -73,6 +73,21 @@ public static class YardSave
     }
 
     [Serializable]
+    public class PlacedBenchData
+    {
+        public float x;
+        public float y;
+    }
+
+    [Serializable]
+    public class PlacedChestData
+    {
+        public float x;
+        public float y;
+        public List<SlotItem> items = new List<SlotItem>();
+    }
+
+    [Serializable]
     public class CampData
     {
         public float x;
@@ -170,6 +185,8 @@ public static class YardSave
 
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();
+        public List<PlacedBenchData> placedWorkbenches = new List<PlacedBenchData>();
+        public List<PlacedChestData> placedChests = new List<PlacedChestData>();
 
         // Legacy v2 single-yard world fields (kept for migrating old saves gracefully).
         public bool hasWorld;
@@ -322,15 +339,17 @@ public static class YardSave
             pack.CapturePack(slot);
         }
 
-        YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Starter();
         if (chest != null)
         {
             slot.hasChest = true;
             slot.chest = chest.CaptureLoot();
+        }
+        slot.placedWorkbenches = YardWorkbench.CapturePlaced();
+        slot.placedChests = YardChest.CapturePlaced();
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
-        }
 
         if (YardChunks.Current != null)
         {
@@ -375,12 +394,14 @@ public static class YardSave
 
         if (slot.hasChest)
         {
-            YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+            YardChest chest = YardChest.Starter();
             if (chest != null) chest.RestoreLoot(slot.chest);
+        }
+        YardWorkbench.RestorePlaced(slot.placedWorkbenches);
+        YardChest.RestorePlaced(slot.placedChests);
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
-        }
 
         if (YardChunks.Current != null)
         {

@@ -406,16 +406,20 @@ public class TopDownWalker : MonoBehaviour
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick)
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
-            if (pack != null && pack.Holding && pack.HeldId == "camp")
+            if (pack != null && pack.Holding && (pack.HeldId == "camp" || pack.HeldId == "workbench" || pack.HeldId == "chest"))
             {
-                if (YardCamp.TryPlace(this)) pack.ConsumeHeldOne();
+                bool placed = pack.HeldId == "camp" ? YardCamp.TryPlace(this)
+                    : (pack.HeldId == "workbench" ? YardWorkbench.TryPlace(this) : YardChest.TryPlace(this));
+                if (placed) pack.ConsumeHeldOne();
             }
             else
             {
                 string held = pack != null ? pack.SelectedItemId() : null;
-                if (held == "camp")
+                if (held == "camp" || held == "workbench" || held == "chest")
                 {
-                    if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+                    bool placed = held == "camp" ? YardCamp.TryPlace(this)
+                        : (held == "workbench" ? YardWorkbench.TryPlace(this) : YardChest.TryPlace(this));
+                    if (placed) pack.ConsumeSelectedOne();
                 }
                 else if (pack != null && pack.UseSelected()) attackPressed = true;
             }

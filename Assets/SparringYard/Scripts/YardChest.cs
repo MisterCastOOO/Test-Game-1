@@ -12,6 +12,8 @@ public class YardChest : MonoBehaviour, IYardStore
 
     enum Phase { Idle, Opening, Open, Closing }
 
+    static readonly List<YardChest> activeChests = new List<YardChest>();
+    public bool isStarter = true;
     SpriteRenderer body;
     Sprite[] frames;
     TopDownWalker player;
@@ -116,6 +118,97 @@ public class YardChest : MonoBehaviour, IYardStore
         go.AddComponent<YardChest>();
     }
 
+    void OnEnable()
+    {
+        if (!activeChests.Contains(this)) activeChests.Add(this);
+    }
+
+    void OnDisable()
+    {
+        activeChests.Remove(this);
+    }
+
+    public static YardChest Starter()
+    {
+        foreach (YardChest c in activeChests)
+            if (c != null && c.isStarter) return c;
+        return Object.FindObjectOfType<YardChest>();
+    }
+
+    public static bool TryPlace(TopDownWalker walker)
+    {
+        if (walker == null) return false;
+        Vector2 at;
+        if (!YardCamp.CursorTile(out at)) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
+        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) return false;
+        foreach (YardChest other in activeChests)
+        {
+            if (other != null && Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
+        }
+        SpawnPlaced(at, null);
+        return true;
+    }
+
+    public static YardChest SpawnPlaced(Vector2 at, List<YardSave.SlotItem> savedItems)
+    {
+        var go = new GameObject("PlacedChest");
+        go.transform.position = new Vector3(at.x, at.y, 0f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 5;
+        var chest = go.AddComponent<YardChest>();
+        chest.isStarter = false;
+        if (savedItems != null) chest.RestoreLoot(savedItems);
+        return chest;
+    }
+
+    public static List<YardSave.PlacedChestData> CapturePlaced()
+    {
+        var list = new List<YardSave.PlacedChestData>();
+        foreach (YardChest c in activeChests)
+        {
+            if (c == null || c.isStarter) continue;
+            list.Add(new YardSave.PlacedChestData
+            {
+                x = c.transform.position.x,
+                y = c.transform.position.y,
+                items = c.CaptureLoot()
+            });
+        }
+        return list;
+    }
+
+    public static void RestorePlaced(List<YardSave.PlacedChestData> items)
+    {
+        var existing = new List<YardChest>(activeChests);
+        foreach (YardChest c in existing)
+        {
+            if (c != null && !c.isStarter) Destroy(c.gameObject);
+        }
+        if (items == null) return;
+        for (int i = 0; i < items.Count; i++)
+        {
+            YardSave.PlacedChestData d = items[i];
+            if (d == null) continue;
+            SpawnPlaced(new Vector2(d.x, d.y), d.items);
+        }
+    }
+
+    bool IsNearestNear()
+    {
+        if (player == null) return false;
+        float myD = Vector2.Distance(transform.position, player.Feet());
+        foreach (YardChest other in activeChests)
+        {
+            if (other == null || other == this) continue;
+            if (other.IsOpen) return false;
+            float d = Vector2.Distance(other.transform.position, player.Feet());
+            if (d < myD - 0.001f) return false;
+        }
+        return true;
+    }
+
     void Start()
     {
         body = GetComponent<SpriteRenderer>();
@@ -124,11 +217,20 @@ public class YardChest : MonoBehaviour, IYardStore
             System.Array.Sort(frames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
-        // Always keep the starter chest in the origin chunk (0, 0).
-        transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        if (isStarter)
+        {
+            // Always keep the starter chest in the origin chunk (0, 0).
+            transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        }
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
+
+        if (!isStarter)
+        {
+            BuildUi();
+            return;
+        }
 
         lootId[0] = "tonic";
         lootCount[0] = 2;
@@ -210,7 +312,7 @@ public class YardChest : MonoBehaviour, IYardStore
         if (YardDeath.InDeath) return;
         if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput)
         {
-            if (phase == Phase.Idle && near) BeginOpen();
+            if (phase == Phase.Idle && near && IsNearestNear()) BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
         }
 

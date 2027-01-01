@@ -39,8 +39,8 @@ public class YardGhost : MonoBehaviour
         bool placing = false;
         if (pack != null)
         {
-            if (pack.Holding) placing = pack.HeldId == "camp";
-            else placing = pack.SelectedItemId() == "camp";
+            string id = pack.Holding ? pack.HeldId : pack.SelectedItemId();
+            placing = id == "camp" || id == "workbench" || id == "chest";
         }
         bool show = (placing || YardCamp.IsMoving) && !overUi && !YardAct.IsOpen;
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
