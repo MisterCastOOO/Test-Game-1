@@ -27,6 +27,8 @@ public class YardBush : MonoBehaviour
         shake = gameObject.AddComponent<YardShake>();
         if (body != null) fullSprite = body.sprite;
         pickedSprite = Resources.Load<Sprite>("World/BushPicked");
+        // Native size at 64 pixels per unit. The bottom-center pivot keeps the base planted.
+        transform.localScale = Vector3.one;
     }
 
     public bool Dying { get { return dying; } }
@@ -136,13 +138,11 @@ public class YardBush : MonoBehaviour
 
     protected virtual void ShowPickedLook()
     {
-        transform.localScale = Vector3.one;
         if (body != null && picks > 0 && pickedSprite != null) body.sprite = pickedSprite;
     }
 
     protected virtual void ShowFullLook()
     {
-        transform.localScale = Vector3.one;
         if (body != null && fullSprite != null) body.sprite = fullSprite;
     }
 
