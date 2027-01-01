@@ -25,6 +25,7 @@ public partial class YardTwig : MonoBehaviour
 
     public string ItemId { get { return itemId; } }
     public string SpritePath { get { return spritePath; } }
+    public int DroppedFill { get { return droppedFill; } }
 
     public bool IsCollected { get { return collected; } }
     public Vector2 GroundPos { get { return ground; } }

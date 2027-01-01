@@ -150,6 +150,7 @@ public class YardDeath : MonoBehaviour
     void Awake()
     {
         instance = this;
+        YardCozyArt.AttachProp(gameObject, "deathBag");
         BuildUi();
     }
 

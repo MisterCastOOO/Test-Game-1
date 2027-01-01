@@ -31,6 +31,15 @@ public class YardActor : MonoBehaviour
     YardChunks areaWorld;
     YardSave.AreaEnemyData areaSpawn;
     public bool IsAreaEnemy { get { return areaSpawn != null; } }
+    public bool IsMoving { get { return Time.time - lastMoveTime < 0.12f; } }
+    public bool IsHitFlashing { get { return flash > 0f; } }
+    public float AttackVisualTime { get { return attackVisualTime; } }
+    public Vector2 FacingDir { get { return facingDir; } }
+    float lastMoveTime = -10f;
+    float attackVisualTime;
+    Vector2 facingDir = Vector2.down;
+
+    public void NotifyAttackVisual() { attackVisualTime = 0.35f; }
 
     public void AttachAreaSpawn(YardChunks world, YardSave.AreaEnemyData data)
     {
@@ -82,6 +91,7 @@ public class YardActor : MonoBehaviour
         col.radius = world * 0.45f;
         BuildLabel();
         BuildBar();
+        if (kind == YardActorKind.Chaser) YardCozyArt.AttachWolf(gameObject, this);
     }
 
     public static Color KindColor(YardActorKind k)
@@ -200,7 +210,7 @@ public class YardActor : MonoBehaviour
         if (dist <= stop || dist < 0.0001f) return;
         Vector2 step = to / dist * tilesPerSecond * tile * Time.deltaTime * YardTraps.SpeedMultiplier(here);
         if (step.magnitude > dist - stop) step = to / dist * (dist - stop);
-        if (CanStep(here, here + step)) transform.position = here + step;
+        if (CanStep(here, here + step)) { transform.position = here + step; lastMoveTime = Time.time; facingDir = to.normalized; }
     }
 
     public void MoveAway(Vector2 threat, float tilesPerSecond)
@@ -209,11 +219,12 @@ public class YardActor : MonoBehaviour
         Vector2 away = here - threat;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.right;
         Vector2 next = here + away.normalized * tilesPerSecond * tile * Time.deltaTime * YardTraps.SpeedMultiplier(here);
-        if (CanStep(here, next)) transform.position = next;
+        if (CanStep(here, next)) { transform.position = next; lastMoveTime = Time.time; facingDir = away.normalized; }
     }
 
     void Update()
     {
+        if (attackVisualTime > 0f) attackVisualTime -= Time.deltaTime;
         if (flash > 0f)
         {
             flash -= Time.deltaTime;
@@ -278,6 +289,7 @@ public abstract class YardBehavior : MonoBehaviour
         if (DistanceToPlayerTiles() > T.attackReachTiles) return;
         if (actor.IsAreaEnemy && YardChunks.Current != null && YardChunks.Current.SpawnAreaExcluded(player.Feet(), true)) return;
         attackCooldown = Mathf.Max(0.1f, T.attackCooldownSeconds);
+        if (actor != null) actor.NotifyAttackVisual();
         player.CombatHit(damage, transform.position);
     }
 

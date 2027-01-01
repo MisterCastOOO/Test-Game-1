@@ -360,7 +360,22 @@ public class YardWeather : MonoBehaviour
             streakSpeeds.Add(780f + (i % 5) * 95f);
         }
         streaksRoot.gameObject.SetActive(false);
+
+        var cozyGo = new GameObject("CozyRain");
+        cozyGo.transform.SetParent(canvasGo.transform, false);
+        cozyRain = cozyGo.AddComponent<Image>();
+        cozyRain.raycastTarget = false;
+        cozyRain.type = Image.Type.Tiled;
+        cozyRain.color = new Color(1f, 1f, 1f, 0.55f);
+        var crt = cozyRain.rectTransform;
+        crt.anchorMin = Vector2.zero;
+        crt.anchorMax = Vector2.one;
+        crt.offsetMin = new Vector2(-128f, -128f);
+        crt.offsetMax = new Vector2(128f, 128f);
+        cozyGo.SetActive(false);
     }
+
+    Image cozyRain;
 
     void ApplyVisuals()
     {
@@ -403,6 +418,23 @@ public class YardWeather : MonoBehaviour
 
     void AnimateOverlay()
     {
+        bool wet = kind == YardWeatherKind.Rain || kind == YardWeatherKind.Storm;
+        Sprite cozySprite = wet && YardCozyArt.Enabled
+            ? YardCozyArt.RainFrame(Mathf.FloorToInt(Time.time * (kind == YardWeatherKind.Storm ? 14f : 10f)))
+            : null;
+        if (cozyRain != null)
+        {
+            bool useCozy = cozySprite != null;
+            if (cozyRain.gameObject.activeSelf != useCozy) cozyRain.gameObject.SetActive(useCozy);
+            if (useCozy)
+            {
+                cozyRain.sprite = cozySprite;
+                cozyRain.color = new Color(1f, 1f, 1f, kind == YardWeatherKind.Storm ? 0.68f : 0.48f);
+                if (streaksRoot != null && streaksRoot.gameObject.activeSelf) streaksRoot.gameObject.SetActive(false);
+                return;
+            }
+        }
+        if (wet && streaksRoot != null && !streaksRoot.gameObject.activeSelf) streaksRoot.gameObject.SetActive(true);
         if (streaksRoot == null || !streaksRoot.gameObject.activeSelf) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;

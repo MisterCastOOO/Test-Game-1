@@ -254,7 +254,9 @@ public partial class YardHud : MonoBehaviour
             var iconGo = new GameObject("Wound" + (YardWounds.Wound)i);
             iconGo.transform.SetParent(canvasGo.transform, false);
             var icon = iconGo.AddComponent<Image>();
-            icon.sprite = Resources.Load<Sprite>(woundArt[i]);
+            Sprite oldWound = Resources.Load<Sprite>(woundArt[i]);
+            Sprite cozyWound = YardCozyArt.WoundIcon(i);
+            icon.sprite = cozyWound != null ? cozyWound : oldWound;
             icon.color = Color.white;
             icon.preserveAspect = true;
             icon.raycastTarget = false;
@@ -262,7 +264,9 @@ public partial class YardHud : MonoBehaviour
             irt.anchorMin = new Vector2(1f, 1f);
             irt.anchorMax = new Vector2(1f, 1f);
             irt.pivot = new Vector2(1f, 1f);
-            if (icon.sprite != null)
+            if (cozyWound != null)
+                irt.sizeDelta = new Vector2(48f, 48f);
+            else if (icon.sprite != null)
                 irt.sizeDelta = new Vector2(icon.sprite.rect.width, icon.sprite.rect.height);
             woundIcons[i] = icon;
             iconGo.SetActive(false);

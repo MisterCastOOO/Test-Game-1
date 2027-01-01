@@ -2133,7 +2133,8 @@ public partial class YardPack : MonoBehaviour
     {
         Def def;
         if (string.IsNullOrEmpty(id) || !defs.TryGetValue(id, out def)) return null;
-        return def.sprite;
+        Sprite cozy = YardCozyArt.Icon(id);
+        return cozy != null ? cozy : def.sprite;
     }
 
     // True if the pack grid has room for this item, without changing anything.

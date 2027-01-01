@@ -116,6 +116,7 @@ public class YardBow : MonoBehaviour
         float s = tile * Mathf.Max(0.05f, T.arrowLengthTiles) / Mathf.Max(0.0001f, world);
         go.transform.localScale = new Vector3(s, s, 1f);
         go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+        YardCozyArt.AttachProp(go, "arrowFlight");
         var flight = go.AddComponent<YardArrowFlight>();
         flight.Begin(start, dir, damage, tile);
         flying.Add(flight);

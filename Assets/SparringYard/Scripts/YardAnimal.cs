@@ -47,6 +47,14 @@ public class YardAnimal : MonoBehaviour
     static Sprite hideSprite;
 
     bool IsDeer { get { return state.kind == Deer; } }
+    public bool IsDeerKind { get { return IsDeer; } }
+    public bool IsDead { get { return state != null && state.dead; } }
+    public bool IsMoving { get { return cozyMoving; } }
+    public bool IsFleeing { get { return cozyFleeing; } }
+    public Vector2 FacingDir { get { return cozyFacing; } }
+    bool cozyMoving;
+    bool cozyFleeing;
+    Vector2 cozyFacing = Vector2.down;
     public bool Alive { get { return !retired && state != null && !state.dead; } }
     public YardSave.AnimalData State { get { return state; } }
 
@@ -78,6 +86,7 @@ public class YardAnimal : MonoBehaviour
         visual.transform.localPosition = new Vector3(0f, -tile, 0f);
         animal.body = visual.AddComponent<SpriteRenderer>();
         animal.body.sprite = AnimalSprite(state.kind);
+        YardCozyArt.AttachAnimal(visual, animal);
         visual.transform.localScale = new Vector3(tile, tile, 1f);
         animal.wanderTimer = Random.Range(1f, 5f);
         animal.wanderLeft = Random.Range(0, 2) == 0;
@@ -283,6 +292,8 @@ public class YardAnimal : MonoBehaviour
                 }
             }
         }
+        cozyMoving = moved;
+        cozyFleeing = fleeing;
         if (moved) bob += Time.deltaTime * (fleeing ? 12f : 6f);
         float hop = moved && !IsDeer ? Mathf.Abs(Mathf.Sin(bob)) * tile * 0.12f : 0f;
         body.transform.localPosition = new Vector3(0f, -tile + hop, 0f);
@@ -293,6 +304,7 @@ public class YardAnimal : MonoBehaviour
     {
         state.x += dir.x * step;
         state.y += dir.y * step;
+        if (dir.sqrMagnitude > 0.0001f) cozyFacing = dir;
         if (Mathf.Abs(dir.x) > 0.05f) body.flipX = dir.x < 0f;
     }
 

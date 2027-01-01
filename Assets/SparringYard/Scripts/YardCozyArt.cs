@@ -237,8 +237,10 @@ public static partial class YardCozyArt
         return t;
     }
 
-    public static string DropSprite(string id, string spritePath)
+    public static string DropSprite(string id, string spritePath, int fill = -1)
     {
+        if (id == "skin") return fill == 0 ? "Resources/waterskin_empty_pickup" : "Resources/waterskin_full_pickup";
+        if (id == "arrow") return "Resources/arrow_flight";
         if (id == "flint") return "Resources/flint_pickup";
         if (id == "stone") return "Resources/stone_pickup";
         if (id == "twig") return "Resources/twigs";
@@ -271,7 +273,8 @@ public static partial class YardCozyArt
         else if (id == "hide") name = "hide";
         else if (id == "starter") name = "starter";
         else if (id == "skin") name = "waterskin";
-        return name == null ? null : Load("Items/" + name + "_icon");
+        if (name != null) return Load("Items/" + name + "_icon");
+        return Phase1Icon(id);
     }
 
     // Pixel-perfect camera: exact 4x (or 5x) at 1080p, integer scale at other heights.
@@ -325,6 +328,9 @@ public class YardCozyProp : MonoBehaviour
     YardBoulder boulder;
     YardTwig drop;
     YardStone pickup;
+    YardCamp camp;
+    YardChest chest;
+    YardBuild build;
     string treeArt;
     bool burstDone;
     SpriteRenderer treeShadow;
@@ -344,6 +350,9 @@ public class YardCozyProp : MonoBehaviour
         boulder = GetComponent<YardBoulder>();
         drop = GetComponent<YardTwig>();
         pickup = GetComponent<YardStone>();
+        camp = GetComponent<YardCamp>();
+        chest = GetComponent<YardChest>();
+        build = GetComponent<YardBuild>();
     }
 
     void LateUpdate()
@@ -437,9 +446,27 @@ public class YardCozyProp : MonoBehaviour
         if (kind == "stick") return YardCozyArt.Load("Resources/fallen_branch");
         if (kind == "drop" && drop != null)
         {
-            string path = YardCozyArt.DropSprite(drop.ItemId, drop.SpritePath);
+            string path = YardCozyArt.DropSprite(drop.ItemId, drop.SpritePath, drop.DroppedFill);
             return path == null ? null : YardCozyArt.Load(path);
         }
+        if (kind == "camp" && camp != null)
+        {
+            if (camp.IsLit)
+            {
+                int frame = Mathf.FloorToInt(Time.time * 6f) % 4 + 1;
+                return YardCozyArt.Load("Camp/campfire_lit_0" + frame);
+            }
+            return YardCozyArt.Load(camp.IsBurnt ? "Camp/campfire_burnt" : "Camp/campfire_fresh");
+        }
+        if (kind == "workbench") return YardCozyArt.Load("Camp/workbench");
+        if (kind == "chest" && chest != null)
+            return YardCozyArt.Load((chest.IsOpen || chest.AnimFrame > 0) ? "Camp/chest_open" : "Camp/chest_closed");
+        if (kind == "campWall" && build != null) return YardCozyArt.Load(build.CozyWallPath());
+        if (kind == "campDoor" && build != null) return YardCozyArt.Load(build.IsOpen ? "Camp/camp_door_open" : "Camp/camp_door_closed");
+        if (kind == "campBed") return YardCozyArt.Load("Camp/camp_bed");
+        if (kind == "campRoof") return YardCozyArt.Load("Camp/camp_roof_tile");
+        if (kind == "deathBag") return YardCozyArt.Load("Resources/death_bag");
+        if (kind == "arrowFlight") return YardCozyArt.Load("Resources/arrow_flight");
         return null;
     }
 }

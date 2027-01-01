@@ -307,6 +307,7 @@ public class YardCamp : MonoBehaviour
         burnt = Resources.Load<Sprite>("World/CampBurnt");
         body = gameObject.AddComponent<SpriteRenderer>();
         body.sprite = fresh;
+        YardCozyArt.AttachProp(gameObject, "camp");
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (fresh != null)
         {
@@ -592,6 +593,7 @@ public class YardCamp : MonoBehaviour
     }
 
     public bool IsLit { get { return stage == Stage.Lit; } }
+    public bool IsBurnt { get { return stage == Stage.Burnt; } }
     public float FuelMinutesLeft { get { return TotalFuel(); } }
     // Applies fuel burned since the last check. Used by smoke tests and the autoplay bot.
     public void ApplyBurn() { Burn(); }

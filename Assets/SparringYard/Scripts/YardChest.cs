@@ -31,6 +31,7 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
 
     public bool isPlaced;
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
+    public int AnimFrame { get { return frame; } }
     public bool IsEmpty()
     {
         EnsureGrid();
@@ -331,6 +332,7 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
+        YardCozyArt.AttachProp(gameObject, "chest");
 
         if (isStarter && !isPlaced)
         {

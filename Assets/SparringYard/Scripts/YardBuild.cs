@@ -193,6 +193,8 @@ public class YardBuild : MonoBehaviour
             body = gameObject.AddComponent<SpriteRenderer>();
             transform.localScale = new Vector3(tile, tile, 1f);
             Paint();
+            string cozyKind = kind == PieceKind.Wall ? "campWall" : kind == PieceKind.Door ? "campDoor" : kind == PieceKind.Bed ? "campBed" : null;
+            if (cozyKind != null) YardCozyArt.AttachProp(gameObject, cozyKind);
         }
 
         if (kind == PieceKind.Door || kind == PieceKind.Bed)
@@ -228,6 +230,26 @@ public class YardBuild : MonoBehaviour
         int order = YardFit.FootOrder(transform.position.y);
         if (kind == PieceKind.Bed) order -= 5;
         body.sortingOrder = order;
+    }
+
+    public string CozyWallPath()
+    {
+        TileCoord self = WorldToTile(transform.position);
+        bool horiz = false, vert = false;
+        for (int i = 0; i < ActivePieces.Count; i++)
+        {
+            YardBuild other = ActivePieces[i];
+            if (other == null || other == this) continue;
+            if (other.kind != PieceKind.Wall && other.kind != PieceKind.Door) continue;
+            TileCoord o = WorldToTile(other.transform.position);
+            int dx = Mathf.Abs(o.x - self.x);
+            int dy = Mathf.Abs(o.y - self.y);
+            if (dx == 1 && dy == 0) horiz = true;
+            else if (dx == 0 && dy == 1) vert = true;
+        }
+        if (horiz && vert) return "Camp/camp_wall_post";
+        if (vert && !horiz) return "Camp/camp_wall_v";
+        return "Camp/camp_wall_h";
     }
 
     void Update()
@@ -772,6 +794,7 @@ public class YardBuild : MonoBehaviour
                 var sr = tileGo.AddComponent<SpriteRenderer>();
                 sr.sprite = roofTileSprite;
                 sr.sortingOrder = 5000;
+                YardCozyArt.AttachProp(tileGo, "campRoof");
                 region.roofRenderers.Add(sr);
             }
             int roofOrder = YardFit.FootOrder(TileToWorld(start).y);

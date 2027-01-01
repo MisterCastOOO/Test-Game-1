@@ -58,6 +58,7 @@ public class YardWorkbench : MonoBehaviour
         graphic.transform.localScale = new Vector3(scale, scale, 1f);
         // Sort by the workbench's base, like trees and bushes, so lower objects draw in front.
         body.sortingOrder = YardFit.FootOrder(body.bounds.min.y);
+        YardCozyArt.AttachProp(graphic, "workbench");
 
         var label = new GameObject("Label");
         label.transform.SetParent(transform, false);
