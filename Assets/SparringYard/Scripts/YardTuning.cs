@@ -241,6 +241,14 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class DebugGroup
+    {
+        // TESTING ONLY. Turn off before moving this branch to main-test.
+        [Tooltip("TESTING ONLY. Spawns one skeleton near the player when the yard starts, which walks over and attacks. Turn off before moving to main-test. Normal skeleton spawning stays disabled.")]
+        public bool debugSpawnTestSkeleton = true;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -272,6 +280,7 @@ public class YardTuning : ScriptableObject
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
     public DeathGroup death = new DeathGroup();
+    public DebugGroup debug = new DebugGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

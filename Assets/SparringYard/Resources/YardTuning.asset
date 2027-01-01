@@ -77,3 +77,5 @@ MonoBehaviour:
     fadeOutSeconds: 1.2
     deadMessageSeconds: 1.5
     fadeInSeconds: 1.2
+  debug:
+    debugSpawnTestSkeleton: 1

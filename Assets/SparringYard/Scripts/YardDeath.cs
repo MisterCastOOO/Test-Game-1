@@ -34,6 +34,7 @@ public class YardDeath : MonoBehaviour
     Phase phase = Phase.Alive;
     float t;
     TopDownWalker player;
+    SkeletonEnemy testSkeleton;
     Vector3 startSpot;
     bool startKnown;
     Image fade;
@@ -60,7 +61,22 @@ public class YardDeath : MonoBehaviour
         instance = null;
         if (YardSave.InMenu()) return;
         if (Object.FindObjectOfType<YardDeath>() != null) return;
-        new GameObject("YardDeath").AddComponent<YardDeath>();
+        YardDeath death = new GameObject("YardDeath").AddComponent<YardDeath>();
+        // Testing only. Normal skeleton spawning stays off (SkeletonEnemy.Spawn is empty).
+        SpawnTestSkeleton(death);
+    }
+
+    static void SpawnTestSkeleton(YardDeath death)
+    {
+        if (YardTuning.Current.debug != null && YardTuning.Current.debug.debugSpawnTestSkeleton
+            && Object.FindObjectOfType<SkeletonEnemy>() == null)
+        {
+            var go = new GameObject("Skeleton (test)");
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = 10;
+            go.AddComponent<CircleCollider2D>();
+            death.testSkeleton = go.AddComponent<SkeletonEnemy>();
+        }
     }
 
     // Called by YardCamp.Light. The most recently lit campfire is the respawn point,
@@ -133,6 +149,14 @@ public class YardDeath : MonoBehaviour
     {
         phase = Phase.FadeOut;
         t = 0f;
+        // The test is over once the player dies. Remove only the test skeleton so the
+        // respawned player can recover the death bag without being attacked again.
+        if (testSkeleton != null)
+        {
+            testSkeleton.gameObject.SetActive(false);
+            Destroy(testSkeleton.gameObject);
+            testSkeleton = null;
+        }
         CloseMenus();
         DropBag();
         if (message != null) message.gameObject.SetActive(true);
