@@ -21,6 +21,7 @@ public static class YardEnter
         YardFit.Reset();
         if (scene.name != YardSave.YardScene) return;
         if (Object.FindObjectOfType<TopDownWalker>() != null) return;
+        YardFit.ResetTileWorld();
 
         Camera cam = Camera.main;
         if (cam != null)

@@ -78,6 +78,12 @@ public static class YardFit
         cachedTileWorld = -1f;
     }
 
+    // Same cache as Reset: the chunk world remembers its own tile size.
+    public static void ResetTileWorld()
+    {
+        Reset();
+    }
+
     public static float TileWorld()
     {
         if (cachedTileWorld > 0.0001f) return cachedTileWorld;
@@ -120,6 +126,28 @@ public static class YardFit
     public static int FootOrder(float footY)
     {
         return 5000 + Mathf.RoundToInt(-footY * 100f);
+    }
+}
+
+// Live lists of the solid scatter objects, kept up to date as they appear and disappear.
+// Walking and pickup checks used to search the whole scene every frame, which gets slow
+// once hundreds of trees, bushes, rocks and stones are loaded.
+public static class YardSolids
+{
+    public static readonly System.Collections.Generic.List<YardTree> Trees = new System.Collections.Generic.List<YardTree>();
+    public static readonly System.Collections.Generic.List<YardBush> Bushes = new System.Collections.Generic.List<YardBush>();
+    public static readonly System.Collections.Generic.List<YardBoulder> Boulders = new System.Collections.Generic.List<YardBoulder>();
+    public static readonly System.Collections.Generic.List<YardStump> Stumps = new System.Collections.Generic.List<YardStump>();
+    public static readonly System.Collections.Generic.List<YardStone> Stones = new System.Collections.Generic.List<YardStone>();
+
+    public static void Add<T>(System.Collections.Generic.List<T> list, T item) where T : class
+    {
+        if (item != null && !list.Contains(item)) list.Add(item);
+    }
+
+    public static void Remove<T>(System.Collections.Generic.List<T> list, T item) where T : class
+    {
+        list.Remove(item);
     }
 }
 
@@ -443,8 +471,9 @@ public class TopDownWalker : MonoBehaviour
         }
         else
         {
-            foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
+            foreach (YardTree tree in YardSolids.Trees)
             {
+                if (tree == null) continue;
                 SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
                 if (tree.Down)
@@ -455,22 +484,25 @@ public class TopDownWalker : MonoBehaviour
                 Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
                 at = PushCircle(at, trunk, span * 0.72f);
             }
-            foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
+            foreach (YardBush bush in YardSolids.Bushes)
             {
+                if (bush == null) continue;
                 SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
                 Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
                 at = PushCircle(at, stump, span * 0.32f);
             }
-            foreach (YardBoulder rock in Object.FindObjectsOfType<YardBoulder>())
+            foreach (YardBoulder rock in YardSolids.Boulders)
             {
+                if (rock == null) continue;
                 SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
                 Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
                 at = PushCircle(at, foot, span * 0.42f);
             }
-            foreach (YardStump stump in Object.FindObjectsOfType<YardStump>())
+            foreach (YardStump stump in YardSolids.Stumps)
             {
+                if (stump == null) continue;
                 SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
                 if (sr == null || sr.sprite == null) continue;
                 Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);

@@ -2,6 +2,16 @@ using UnityEngine;
 
 public class YardBoulder : MonoBehaviour
 {
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Boulders, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Boulders, this);
+    }
+
     int left;
     float flash;
     float die;
