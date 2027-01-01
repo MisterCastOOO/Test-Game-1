@@ -123,6 +123,7 @@ public class YardWarmth : MonoBehaviour
             if (drain > 0f)
             {
                 if (WearingWarmCloak()) drain *= Mathf.Clamp01(g.cloakDrainMultiplier);
+                drain *= YardWetClothing.HeatLossMultiplier;
                 deltaPerHour = -drain;
             }
             else

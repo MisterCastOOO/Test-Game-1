@@ -839,3 +839,13 @@ MonoBehaviour:
     axeMaterialId: stick
     pickMaterialId: stone
     metalToolMaterials: 2
+  wetClothing:
+    enabled: 1
+    wetPerHour: 1.5
+    openAirDryPerHour: 0.25
+    shelterDryPerHour: 1
+    fireDryPerHour: 3
+    fireRangeTiles: 3
+    maxExtraHeatLoss: 1
+    showAbove: 0.05
+    labelPosition: {x: 20, y: -390}

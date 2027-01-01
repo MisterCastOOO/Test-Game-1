@@ -385,6 +385,7 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public float wetness;
         public string pinnedRecipe;
         public float notoriety;
         public List<string> emptiedTownContainers = new List<string>();
@@ -622,6 +623,7 @@ public static class YardSave
         slot.learnedRecipes = YardKnownRecipes.Capture();
         YardNotoriety.Capture(slot);
         slot.pinnedRecipe = YardCraft.PinnedRecipe;
+        slot.wetness = YardWetClothing.Wetness;
         }
         slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
         YardDeath.CaptureRespawnBed(slot);
@@ -729,6 +731,7 @@ public static class YardSave
         YardKnownRecipes.Restore(slot.learnedRecipes);
         YardNotoriety.Restore(slot);
         YardCraft.SetPinned(slot.pinnedRecipe);
+        YardWetClothing.SetWetness(slot.wetness);
         }
         YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
         YardDeath.RestoreRespawnBed(slot);

@@ -2216,6 +2216,24 @@ public class PickingGroup
 
     public SalvageGroup salvage = new SalvageGroup();
 
+    [System.Serializable]
+    public class WetClothingGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Wetness gained per game hour while standing in rain or a storm.")]
+        public float wetPerHour = 1.5f;
+        public float openAirDryPerHour = 0.25f;
+        public float shelterDryPerHour = 1f;
+        public float fireDryPerHour = 3f;
+        public float fireRangeTiles = 3f;
+        [Tooltip("Extra heat loss when fully soaked. 1 means heat is lost twice as fast.")]
+        public float maxExtraHeatLoss = 1f;
+        public float showAbove = 0.05f;
+        public Vector2 labelPosition = new Vector2(20f, -390f);
+    }
+
+    public WetClothingGroup wetClothing = new WetClothingGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
