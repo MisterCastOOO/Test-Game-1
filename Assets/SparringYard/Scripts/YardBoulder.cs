@@ -27,16 +27,17 @@ public class YardBoulder : MonoBehaviour
         shake = gameObject.AddComponent<YardShake>();
     }
 
-    public void Hit()
+    public bool Hit()
     {
-        if (dying || left <= 0) return;
+        if (dying || left <= 0) return false;
         left--;
         YardSkills.Gain(YardSkill.Mining);
         flash = 0.12f;
         if (shake != null) shake.Kick();
-        if (left > 0) return;
+        if (left > 0) return true;
         dying = true;
         die = 0.14f;
+        return true;
     }
 
     void DropStones()

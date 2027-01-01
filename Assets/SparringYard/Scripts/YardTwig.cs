@@ -71,6 +71,7 @@ public class YardTwig : MonoBehaviour
         twig.itemId = data.id;
         twig.spritePath = path;
         twig.lengthTiles = len;
+        twig.durability = data.hasDurability ? data.durability : -1;
         twig.BeginSettled(new Vector2(data.x, data.y), t, sr);
         return twig;
     }
@@ -93,12 +94,15 @@ public class YardTwig : MonoBehaviour
         return 0.55f;
     }
 
+    // Kept if a used tool is dropped on the ground.
+    public int durability = -1;
+
     public static void Spawn(Vector2 origin, Vector2 dir)
     {
         Spawn(origin, dir, "twig", "Items/Twig", 0.55f);
     }
 
-    public static void Spawn(Vector2 origin, Vector2 dir, string id, string path, float lenTiles)
+    public static void Spawn(Vector2 origin, Vector2 dir, string id, string path, float lenTiles, int durability = -1)
     {
         Sprite sprite = Resources.Load<Sprite>(path);
         if (sprite == null) sprite = Fallback();
@@ -116,6 +120,7 @@ public class YardTwig : MonoBehaviour
         twig.itemId = id;
         twig.spritePath = path;
         twig.lengthTiles = lenTiles;
+        twig.durability = durability;
         twig.Begin(origin, dir, tile, sr);
     }
 
@@ -191,7 +196,7 @@ public class YardTwig : MonoBehaviour
             if (Vector2.Distance(ground, target) <= tile * 0.18f)
             {
                 if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
-                if (cachedPack != null && cachedPack.Give(itemId, 1))
+                if (cachedPack != null && (YardDurability.IsTool(itemId) ? cachedPack.GiveDurable(itemId, 1, durability) : cachedPack.Give(itemId, 1)))
                 {
                     collected = true;
                     Destroy(gameObject);

@@ -68,6 +68,8 @@ public static class YardSave
         public int count;
         public bool hasFill;
         public int fill;
+        public bool hasDurability;
+        public int durability;
     }
 
     [Serializable]
@@ -106,6 +108,8 @@ public static class YardSave
         public float x;
         public float y;
         public int count = 1;
+        public bool hasDurability;
+        public int durability;
     }
 
     [Serializable]
@@ -151,6 +155,8 @@ public static class YardSave
         public List<SlotItem> hot = new List<SlotItem>();
         public string weaponId;
         public int weaponCount;
+        public bool hasWeaponDurability;
+        public int weaponDurability;
         public string armorId;
         public int armorCount;
         public int selectedHot;
@@ -159,6 +165,8 @@ public static class YardSave
         public int heldCount;
         public bool hasHeldFill;
         public int heldFill;
+        public bool hasHeldDurability;
+        public int heldDurability;
 
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();

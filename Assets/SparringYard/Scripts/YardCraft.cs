@@ -6,10 +6,11 @@ using UnityEngine.UI;
 
 // Terraria-style list. Sits under the pack, or under the chest when that is open.
 [DefaultExecutionOrder(200)]
-public class YardCraft : MonoBehaviour
+public partial class YardCraft : MonoBehaviour
 {
     class Recipe
     {
+        public YardRepairChoice repair;
         public string id;
         public string[] needs;
         public int[] counts;
@@ -149,7 +150,7 @@ public class YardCraft : MonoBehaviour
             string state = Can(pack, r) ? "1" : (HasIngredients(pack, r) && SkillLocked(r) ? "2" : "0");
             parts.Add(state + (r.requiredLevel > 0 ? ":" + (int)r.requiredSkill + ":" + r.requiredLevel + ";" : ""));
         }
-        return string.Join("", parts);
+        return string.Join("", parts) + RepairSignature(pack);
     }
 
     void Rebuild(YardPack pack)
@@ -164,6 +165,7 @@ public class YardCraft : MonoBehaviour
             rows.Add(Row(pack, i, n));
             n++;
         }
+        n = AddRepairRows(pack, n);
         if (n == 0)
         {
             Text empty = Label(root.transform, "Nothing you can craft", 18, new Vector2(16f, -52f), new Vector2(360f, 28f), TextAnchor.MiddleLeft);
@@ -174,11 +176,16 @@ public class YardCraft : MonoBehaviour
             rows.Add(empty.gameObject);
         }
         rootRt.sizeDelta = new Vector2(Mathf.Max(360f, 16f + n * 250f), 150f);
+        WrapCraftRows(n);
     }
 
     GameObject Row(YardPack pack, int recipe, int slot)
     {
-        Recipe r = recipes[recipe];
+        return BuildRow(pack, recipes[recipe], recipe, slot);
+    }
+
+    GameObject BuildRow(YardPack pack, Recipe r, int recipe, int slot)
+    {
         var go = new GameObject("Recipe" + recipe);
         go.transform.SetParent(root.transform, false);
         var rt = go.AddComponent<RectTransform>();
@@ -189,8 +196,16 @@ public class YardCraft : MonoBehaviour
         rt.sizeDelta = new Vector2(230f, 96f);
         var hit = go.AddComponent<Image>();
         hit.color = new Color(0.227f, 0.227f, 0.227f, 1f);
-        var click = go.AddComponent<YardCraftClick>();
-        click.index = recipe;
+        if (r.repair != null)
+        {
+            var repairClick = go.AddComponent<YardRepairClick>();
+            repairClick.choice = r.repair;
+        }
+        else
+        {
+            var click = go.AddComponent<YardCraftClick>();
+            click.index = recipe;
+        }
 
         var iconGo = new GameObject("Icon");
         iconGo.transform.SetParent(go.transform, false);
@@ -217,6 +232,12 @@ public class YardCraft : MonoBehaviour
         name.rectTransform.anchorMin = new Vector2(0f, 1f);
         name.rectTransform.anchorMax = new Vector2(0f, 1f);
         name.rectTransform.pivot = new Vector2(0f, 1f);
+        if (r.repair != null)
+        {
+            name.text = "Repair " + pack.ItemName(r.id);
+            name.fontSize = YardTuning.Current.durability.repairTitleFontSize;
+            name.rectTransform.sizeDelta = new Vector2(160f, 24f);
+        }
         Text cost = Label(go.transform, Cost(pack, r), 14, new Vector2(68f, r.needs.Length > 2 ? -30f : -34f), new Vector2(154f, r.needs.Length > 2 ? 64f : 48f), TextAnchor.UpperLeft);
         cost.rectTransform.anchorMin = new Vector2(0f, 1f);
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
@@ -233,6 +254,11 @@ public class YardCraft : MonoBehaviour
 
     string Cost(YardPack pack, Recipe r)
     {
+        if (r.repair != null)
+        {
+            return r.repair.location + " (" + r.repair.remaining + "/" + r.repair.max + ")\n"
+                + r.counts[0] + " Stone, " + r.counts[1] + " Thatch";
+        }
         var bits = new List<string>();
         for (int i = 0; i < r.needs.Length; i++)
             bits.Add(r.counts[i] + " " + pack.ItemName(r.needs[i]));

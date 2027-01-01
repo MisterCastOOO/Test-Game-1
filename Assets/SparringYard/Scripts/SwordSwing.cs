@@ -79,9 +79,13 @@ public class SwordSwing : MonoBehaviour
         }
         // One award per swing that lands, even if several colliders are touched.
         if (combatHit) YardSkills.Gain(YardSkill.Combat);
-        ChopTree(aim);
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        YardPack pack = cachedPack;
+        string used = pack != null ? pack.SelectedItemId() : null;
+        bool chopped = ChopTree(aim);
         HitBush(aim);
-        HitBoulder(aim);
+        bool mined = HitBoulder(aim);
+        if (pack != null && (chopped || mined)) pack.WearSelectedTool(used);
     }
 
     // Classify the swing before it starts so its stamina cost is charged only once.
@@ -93,10 +97,10 @@ public class SwordSwing : MonoBehaviour
         return FindBoulder(aim) != null;
     }
 
-    void ChopTree(Vector2 aim)
+    bool ChopTree(Vector2 aim)
     {
         YardTree best = FindTree(aim);
-        if (best != null) best.Chop();
+        return best != null && best.Chop();
     }
 
     YardTree FindTree(Vector2 aim)
@@ -195,10 +199,10 @@ public class SwordSwing : MonoBehaviour
         best = bush;
     }
 
-    void HitBoulder(Vector2 aim)
+    bool HitBoulder(Vector2 aim)
     {
         YardBoulder best = FindBoulder(aim);
-        if (best != null) best.Hit();
+        return best != null && best.Hit();
     }
 
     YardBoulder FindBoulder(Vector2 aim)
