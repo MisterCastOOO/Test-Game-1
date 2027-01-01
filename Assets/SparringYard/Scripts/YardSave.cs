@@ -489,6 +489,7 @@ public static class YardSave
     {
         get
         {
+            YardSaveMigration.Ensure();
             return Path.Combine(Application.persistentDataPath,
                 isolatedSave ? "sparring-yard-save-autoplay.json" : "sparring-yard-save.json");
         }
@@ -502,12 +503,14 @@ public static class YardSave
 
     public static void ApplyVolume()
     {
+        YardSaveMigration.Ensure();
         if (!PlayerPrefs.HasKey("yard-volume")) return;
         AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("yard-volume"));
     }
 
     public static void SetVolume(float volume)
     {
+        YardSaveMigration.Ensure();
         volume = Mathf.Clamp01(volume);
         AudioListener.volume = volume;
         PlayerPrefs.SetFloat("yard-volume", volume);
@@ -516,6 +519,7 @@ public static class YardSave
 
     public static float Volume()
     {
+        YardSaveMigration.Ensure();
         return PlayerPrefs.HasKey("yard-volume") ? PlayerPrefs.GetFloat("yard-volume") : 1f;
     }
 

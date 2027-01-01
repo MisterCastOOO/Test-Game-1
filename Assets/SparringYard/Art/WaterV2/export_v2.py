@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export Parynochia water tileset v2 review assets. Does not commit or push."""
+"""Export Wanderhold water tileset v2 review assets. Does not commit or push."""
 import json
 import math
 from pathlib import Path
@@ -283,7 +283,7 @@ def main():
     sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.NEAREST).save(OUT / "flow_sheet_2x.png")
 
     meta = {
-        "name": "Parynochia water tileset v2",
+        "name": "Wanderhold water tileset v2",
         "review_only": True,
         "cell_px": 32,
         "world_tile_px": 64,

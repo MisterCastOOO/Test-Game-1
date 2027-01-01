@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parynochia water tileset v2 chunk renderer. Review only; does not touch git."""
+"""Wanderhold water tileset v2 chunk renderer. Review only; does not touch git."""
 import math
 from collections import deque
 from pathlib import Path

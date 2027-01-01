@@ -66,7 +66,7 @@ public class YardMainMenu : MonoBehaviour
         homeRt.anchorMin = homeRt.anchorMax = new Vector2(0.5f, 0.5f);
         homeRt.sizeDelta = new Vector2(560f, 640f);
 
-        Label(home.transform, "Parynochia", 64, Gold, new Vector2(0f, 230f), new Vector2(560f, 80f), FontStyle.Bold);
+        Label(home.transform, "Wanderhold", 64, Gold, new Vector2(0f, 230f), new Vector2(560f, 80f), FontStyle.Bold);
         Label(home.transform, "A new game replaces the saved slot.", 22, Ink, new Vector2(0f, 160f), new Vector2(560f, 36f), FontStyle.Normal);
         if (YardSave.HasSave())
         {

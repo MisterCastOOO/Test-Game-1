@@ -1,4 +1,4 @@
-# Parynochia water tileset v2 (review only)
+# Wanderhold water tileset v2 (review only)
 
 Polish pass on v1: smoother river banks, a thicker muddy bank, and flow that follows the current. v1 stays in `../tileset/`. Nothing here is committed or pushed.
 
