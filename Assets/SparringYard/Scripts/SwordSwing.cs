@@ -119,6 +119,7 @@ public class SwordSwing : MonoBehaviour
             hits = Physics2D.OverlapCircleAll(from + aim * (tile * stats.hitAheadTiles), tile * stats.hitRadiusTiles);
         var seenDummy = new System.Collections.Generic.List<PracticeDummy>();
         var seenBone = new System.Collections.Generic.List<SkeletonEnemy>();
+        var seenActor = new System.Collections.Generic.List<YardActor>();
         foreach (var hit in hits)
         {
             if (hit == null) continue;
@@ -136,6 +137,14 @@ public class SwordSwing : MonoBehaviour
                 seenBone.Add(bone);
                 if (bone.Alive) { living = true; anyCombatHit = true; }
                 bone.Hit(hitDamage);
+            }
+            // Debug enemies and anything else that uses the reusable behaviors.
+            var actor = hit.GetComponent<YardActor>();
+            if (actor != null && !seenActor.Contains(actor))
+            {
+                seenActor.Add(actor);
+                if (actor.Alive) { living = true; anyCombatHit = true; }
+                actor.Hit(hitDamage);
             }
         }
         return living;
