@@ -63,6 +63,8 @@ public class YardPack : MonoBehaviour
     int originIndex;
     bool fromChest;
     int chestIndex;
+    // The chest or death bag the held stack came from, while fromChest is true.
+    IYardStore loot;
     RectTransform panelRt;
 
     public bool IsOpen { get { return open; } }
@@ -232,8 +234,12 @@ public class YardPack : MonoBehaviour
 
     public void ShiftFromChest(int index)
     {
+        ShiftFromStore(Object.FindObjectOfType<YardChest>(), index);
+    }
+
+    public void ShiftFromStore(IYardStore chest, int index)
+    {
         if (hand != null) return;
-        YardChest chest = Object.FindObjectOfType<YardChest>();
         string id;
         int count;
         if (chest == null || !chest.Peek(index, out id, out count)) return;
@@ -259,18 +265,24 @@ public class YardPack : MonoBehaviour
 
     public void ClickChest(int index)
     {
-        if (hand == null) TakeAllChest(index);
-        else
-        {
-            YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null) DropOnChest(chest, index);
-        }
+        ClickStore(Object.FindObjectOfType<YardChest>(), index);
+    }
+
+    public void ClickStore(IYardStore chest, int index)
+    {
+        if (chest == null) return;
+        if (hand == null) TakeAllChest(chest, index);
+        else DropOnChest(chest, index);
         Refresh();
     }
 
     public void AltClickChest(int index)
     {
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        AltClickStore(Object.FindObjectOfType<YardChest>(), index);
+    }
+
+    public void AltClickStore(IYardStore chest, int index)
+    {
         if (chest == null) return;
         if (CanTakeAnotherChest(chest, index)) TakeOneChest(chest, index);
         else PlaceOneChest(chest, index);
@@ -285,18 +297,19 @@ public class YardPack : MonoBehaviour
         originArea = area;
         originIndex = index;
         fromChest = false;
+        loot = null;
         dragging = true;
         Set(area, index, null);
     }
 
-    void TakeAllChest(int index)
+    void TakeAllChest(IYardStore chest, int index)
     {
-        YardChest chest = Object.FindObjectOfType<YardChest>();
         string id;
         int count;
         if (chest == null || !chest.Lift(index, out id, out count)) return;
         hand = new Stack { id = id, count = count };
         fromChest = true;
+        loot = chest;
         chestIndex = index;
         dragging = true;
     }
@@ -310,13 +323,13 @@ public class YardPack : MonoBehaviour
         return hand.id == slot.id;
     }
 
-    bool CanTakeAnotherChest(YardChest chest, int index)
+    bool CanTakeAnotherChest(IYardStore chest, int index)
     {
         string id;
         int count;
         if (!chest.Peek(index, out id, out count)) return false;
         if (hand == null) return true;
-        if (!fromChest || index != chestIndex) return false;
+        if (!fromChest || loot != chest || index != chestIndex) return false;
         return hand.id == id;
     }
 
@@ -338,7 +351,7 @@ public class YardPack : MonoBehaviour
         if (slot.count <= 0) Set(area, index, null);
     }
 
-    void TakeOneChest(YardChest chest, int index)
+    void TakeOneChest(IYardStore chest, int index)
     {
         string id;
         if (!chest.LiftOne(index, out id)) return;
@@ -351,6 +364,7 @@ public class YardPack : MonoBehaviour
         {
             hand = new Stack { id = id, count = 0 };
             fromChest = true;
+            loot = chest;
             chestIndex = index;
             dragging = true;
         }
@@ -364,7 +378,7 @@ public class YardPack : MonoBehaviour
         if (hand.count <= 0) ClearHand();
     }
 
-    void PlaceOneChest(YardChest chest, int index)
+    void PlaceOneChest(IYardStore chest, int index)
     {
         if (hand == null || !chest.PlaceOne(index, hand.id)) return;
         hand.count--;
@@ -509,7 +523,7 @@ public class YardPack : MonoBehaviour
 
     void Update()
     {
-        if (YardSkills.BlocksInput) return;
+        if (YardDeath.InDeath || YardSkills.BlocksInput) return;
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             YardCamp fire = YardCamp.Opened();
@@ -522,6 +536,12 @@ public class YardPack : MonoBehaviour
             if (chest != null && chest.IsOpen)
             {
                 chest.CloseFromKey();
+                return;
+            }
+            YardDeathBag deathBag = YardDeathBag.Opened();
+            if (deathBag != null)
+            {
+                deathBag.CloseStore();
                 return;
             }
             SetOpen(!open);
@@ -839,14 +859,15 @@ public class YardPack : MonoBehaviour
         Set(area, index, hand);
         if (fromChest)
         {
-            YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null) chest.Restore(chestIndex, displaced.id, displaced.count);
+            IYardStore source = LiveStore();
+            if (source != null) source.Restore(chestIndex, displaced.id, displaced.count);
+            else Give(displaced.id, displaced.count);
         }
         else Set(originArea, originIndex, displaced);
         ClearHand();
     }
 
-    void DropOnChest(YardChest chest, int index)
+    void DropOnChest(IYardStore chest, int index)
     {
         string displacedId;
         int displacedCount;
@@ -857,7 +878,9 @@ public class YardPack : MonoBehaviour
         }
         if (!string.IsNullOrEmpty(displacedId))
         {
-            if (fromChest) chest.Restore(chestIndex, displacedId, displacedCount);
+            IYardStore source = LiveStore();
+            if (fromChest && source != null) source.Restore(chestIndex, displacedId, displacedCount);
+            else if (fromChest) Give(displacedId, displacedCount);
             else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount });
         }
         ClearHand();
@@ -873,8 +896,8 @@ public class YardPack : MonoBehaviour
         }
         if (fromChest)
         {
-            YardChest chest = Object.FindObjectOfType<YardChest>();
-            if (chest != null) chest.Restore(chestIndex, hand.id, hand.count);
+            IYardStore source = LiveStore();
+            if (source != null) source.Restore(chestIndex, hand.id, hand.count);
             else Give(hand.id, hand.count);
         }
         else
@@ -970,6 +993,50 @@ public class YardPack : MonoBehaviour
         hand = null;
         dragging = false;
         fromChest = false;
+    }
+
+    // The chest or death bag the held stack came from, or null if it came from the pack.
+    public IYardStore HeldFrom { get { return hand != null && fromChest ? loot : null; } }
+
+    // Puts a stack held on the cursor back where it came from (used when the player dies).
+    public void ReturnHeldToOrigin()
+    {
+        if (hand != null) ReturnHeld();
+        Refresh();
+    }
+
+    // Death penalty. Picks floor(occupied pack slots * share) of the occupied slots in the
+    // 5x4 pack at random and removes those whole stacks, handing them back in ids/counts.
+    // A stack held on the cursor goes back to its slot first. Hotbar and equipment are not touched.
+    public void TakeDeathDrop(float share, List<string> ids, List<int> counts)
+    {
+        ReturnHeldToOrigin();
+        var occupied = new List<int>();
+        for (int i = 0; i < bag.Length; i++)
+            if (bag[i] != null && bag[i].count > 0) occupied.Add(i);
+        int take = Mathf.FloorToInt(occupied.Count * Mathf.Clamp01(share) + 0.0001f);
+        take = Mathf.Clamp(take, 0, occupied.Count);
+        for (int i = 0; i < take; i++)
+        {
+            int j = Random.Range(i, occupied.Count);
+            int tmp = occupied[i];
+            occupied[i] = occupied[j];
+            occupied[j] = tmp;
+            int slot = occupied[i];
+            ids.Add(bag[slot].id);
+            counts.Add(bag[slot].count);
+            bag[slot] = null;
+        }
+        Refresh();
+    }
+
+    // The store the held stack came from, or null if it is gone (for example an expired bag).
+    IYardStore LiveStore()
+    {
+        if (loot == null) return null;
+        UnityEngine.Object obj = loot as UnityEngine.Object;
+        if (obj == null) return null;
+        return loot;
     }
 
     public bool Holding { get { return hand != null; } }

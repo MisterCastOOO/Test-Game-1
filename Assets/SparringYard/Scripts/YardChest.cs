@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [DefaultExecutionOrder(100)]
-public class YardChest : MonoBehaviour
+public class YardChest : MonoBehaviour, IYardStore
 {
     const float OpenTime = 0.9f;
     const int LootSlots = 20;
@@ -55,6 +55,10 @@ public class YardChest : MonoBehaviour
         }
         PaintLoot();
     }
+
+    public bool StoreOpen { get { return IsOpen; } }
+    public RectTransform StorePanel { get { return PanelRoot; } }
+    public void CloseStore() { CloseFromKey(); }
 
     public void CloseFromKey()
     {
@@ -119,7 +123,8 @@ public class YardChest : MonoBehaviour
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardSkills.BlocksInput)
+        if (YardDeath.InDeath) return;
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput)
         {
             if (phase == Phase.Idle && near) BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();

@@ -156,3 +156,15 @@ MonoBehaviour:
     shieldTwigs: 2
     shieldThatch: 2
     blockTint: {r: 0.62, g: 0.8, b: 1, a: 1}
+  death:
+    respawnHealth: 50
+    respawnThirst: 50
+    respawnHunger: 50
+    respawnSkipHours: 6
+    packDropShare: 0.5
+    bagLifetimeDays: 3
+    fadeOutSeconds: 1.2
+    deadMessageSeconds: 1.5
+    fadeInSeconds: 1.2
+  debug:
+    debugSpawnTestSkeleton: 0
