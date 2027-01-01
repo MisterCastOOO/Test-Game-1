@@ -921,7 +921,25 @@ public class YardTuning : ScriptableObject
 
     public StaminaGroup stamina = new StaminaGroup();
 
+    [System.Serializable]
+    public class RoutineGroup
+    {
+        public float wakeHour = 6f;
+        public float workStartHour = 8f;
+        public float lunchStartHour = 12f;
+        public float lunchEndHour = 13f;
+        public float workEndHour = 18f;
+        public float supperEndHour = 19.5f;
+        public float sleepHour = 20f;
+        public float maxStaggerMinutes = 15f;
+        public float walkTilesPerSecond = 1.3f;
+        public float wanderRadiusTiles = 2.0f;
+        public float timeSkipSnapMinutes = 20f;
+        public Vector2 townOriginOffsetTiles = new Vector2(10f, 0f);
+    }
+
     public DefenseGroup defense = new DefenseGroup();
+    public RoutineGroup routines = new RoutineGroup();
 
     static YardTuning current;
 

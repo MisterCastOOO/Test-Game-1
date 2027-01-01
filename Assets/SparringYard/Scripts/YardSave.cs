@@ -61,6 +61,17 @@ public static class YardSave
     }
 
     [Serializable]
+    public class NpcRoutineData
+    {
+        public string npcId;
+        public float x;
+        public float y;
+        public int activity;
+        public float staggerMinutes;
+        public bool hiddenAtHome;
+    }
+
+    [Serializable]
     public class SlotItem
     {
         public int slot;
@@ -188,6 +199,7 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public List<NpcRoutineData> npcRoutines = new List<NpcRoutineData>();
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -330,6 +342,7 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        slot.npcRoutines = YardRoutineTown.CaptureAll();
         }
 
         if (YardChunks.Current != null)
@@ -380,6 +393,7 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        YardRoutineTown.RestoreAll(slot.npcRoutines, minutes);
         }
 
         if (YardChunks.Current != null)

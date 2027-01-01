@@ -267,3 +267,16 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  routines:
+    wakeHour: 6
+    workStartHour: 8
+    lunchStartHour: 12
+    lunchEndHour: 13
+    workEndHour: 18
+    supperEndHour: 19.5
+    sleepHour: 20
+    maxStaggerMinutes: 15
+    walkTilesPerSecond: 1.3
+    wanderRadiusTiles: 2
+    timeSkipSnapMinutes: 20
+    townOriginOffsetTiles: {x: 10, y: 0}
