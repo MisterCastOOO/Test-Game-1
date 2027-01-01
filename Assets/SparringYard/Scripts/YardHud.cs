@@ -15,6 +15,7 @@ public class YardHud : MonoBehaviour
     string woundsShown = "";
     readonly Image[] woundIcons = new Image[3];
     Text woundTip;
+    TopDownWalker player;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -285,7 +286,7 @@ public class YardHud : MonoBehaviour
     {
         if (woundsText != null) UpdateWounds();
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
-        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
         float thirst = 0.5f;
         float hunger = 1f;
