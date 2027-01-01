@@ -15,8 +15,11 @@ public class YardSleep : MonoBehaviour
     Image fade;
     TopDownWalker player;
 
+    bool safeInShelter;
     // True from choosing Sleep until the screen has faded back in.
     public static bool IsSleeping { get { return Current != null && Current.sleeping; } }
+    // True while sleeping inside a finished camp shelter (safe from enemies).
+    public static bool IsSafeInShelter { get { return Current != null && Current.sleeping && Current.safeInShelter; } }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -69,7 +72,23 @@ public class YardSleep : MonoBehaviour
     {
         if (!CanSleepAt(camp) || Current == null) return;
         Current.sleeping = true;
+        Current.safeInShelter = false;
         Current.player = Object.FindObjectOfType<TopDownWalker>();
+        Current.BuildFade();
+        Current.phase = Phase.Out;
+        Current.phaseT = 0f;
+    }
+
+    public static void BeginAtBed(YardBuild bed)
+    {
+        if (bed == null || Current == null || IsSleeping || !IsNight()) return;
+        if (!YardBuild.IsBedSheltered(bed)) return;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null || !walker.Alive) return;
+        YardDeath.RememberBed(bed);
+        Current.sleeping = true;
+        Current.safeInShelter = true;
+        Current.player = walker;
         Current.BuildFade();
         Current.phase = Phase.Out;
         Current.phaseT = 0f;
@@ -113,6 +132,7 @@ public class YardSleep : MonoBehaviour
             {
                 if (fade != null) fade.gameObject.SetActive(false);
                 sleeping = false;
+                safeInShelter = false;
             }
         }
     }

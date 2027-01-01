@@ -189,7 +189,7 @@ public class YardSkills : MonoBehaviour
         YardAct.Hide();
         YardCamp fire = YardCamp.Opened();
         if (fire != null) fire.Close();
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Relevant();
         if (chest != null && chest.IsOpen) chest.CloseFromKey();
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack != null && pack.IsOpen) pack.SetOpen(false);

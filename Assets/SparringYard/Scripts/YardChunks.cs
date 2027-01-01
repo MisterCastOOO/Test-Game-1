@@ -454,6 +454,14 @@ public partial class YardChunks : MonoBehaviour
                     if (fp != null) YardFarmPlot.Restore(fp, minutes, chunk.root.transform);
                 }
             }
+            if (saved.buildPieces != null)
+            {
+                for (int i = 0; i < saved.buildPieces.Count; i++)
+                {
+                    YardSave.BuildPieceData bp = saved.buildPieces[i];
+                    if (bp != null) YardBuild.Restore(bp, chunk.root.transform);
+                }
+            }
         }
 
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
@@ -622,6 +630,15 @@ public partial class YardChunks : MonoBehaviour
                 Destroy(plot.gameObject);
             }
         }
+        for (int i = YardBuild.ActivePieces.Count - 1; i >= 0; i--)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece != null && WorldToChunk(piece.transform.position) == chunk.coord)
+            {
+                YardBuild.ActivePieces.RemoveAt(i);
+                Destroy(piece.gameObject);
+            }
+        }
 
         ReleaseBiomeGround(chunk);
         if (chunk.root != null) Destroy(chunk.root);
@@ -713,6 +730,14 @@ public partial class YardChunks : MonoBehaviour
                 data.farmPlots.Add(plot.Capture());
         }
 
+        // 7. Player-built camp pieces in this chunk
+        for (int i = 0; i < YardBuild.ActivePieces.Count; i++)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece != null && WorldToChunk(piece.transform.position) == chunk.coord)
+                data.buildPieces.Add(piece.Capture());
+        }
+
         if (data.HasChanges()) savedChunks[chunk.coord] = data;
         else savedChunks.Remove(chunk.coord);
     }
@@ -731,6 +756,27 @@ public partial class YardChunks : MonoBehaviour
                 camp.fuelSavedBeforeZero = camp.fuelSavedAt < 0f;
             }
         }
+    }
+
+
+    // Saved pieces and campfires in chunks that are not currently loaded.
+    public void AddUnloadedBuildingData(List<YardSave.BuildPieceData> pieces, List<YardSave.CampData> fires)
+    {
+        foreach (var kvp in savedChunks)
+        {
+            if (loadedChunks.ContainsKey(kvp.Key) || kvp.Value == null) continue;
+            if (kvp.Value.buildPieces != null)
+                foreach (YardSave.BuildPieceData p in kvp.Value.buildPieces)
+                    if (p != null) pieces.Add(p);
+            if (kvp.Value.campfires != null)
+                foreach (YardSave.CampData c in kvp.Value.campfires)
+                    if (c != null) fires.Add(c);
+        }
+    }
+
+    public bool IsPositionLoaded(Vector3 position)
+    {
+        return loadedChunks.ContainsKey(WorldToChunk(new Vector2(position.x, position.y)));
     }
 
     public void CaptureAllChunks(YardSave.Slot slot)
@@ -781,6 +827,12 @@ public partial class YardChunks : MonoBehaviour
             YardFarmPlot plot = YardFarmPlot.ActivePlots[i];
             YardFarmPlot.ActivePlots.RemoveAt(i);
             if (plot != null) Destroy(plot.gameObject);
+        }
+        for (int i = YardBuild.ActivePieces.Count - 1; i >= 0; i--)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            YardBuild.ActivePieces.RemoveAt(i);
+            if (piece != null) Destroy(piece.gameObject);
         }
 
         int restoredSeed;

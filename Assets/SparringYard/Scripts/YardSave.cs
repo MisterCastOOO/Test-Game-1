@@ -176,6 +176,16 @@ public static class YardSave
     }
 
     [Serializable]
+    public class BuildPieceData
+    {
+        public float x;
+        public float y;
+        public int kind;
+        public bool isOpen;
+        public List<SlotItem> chestItems = new List<SlotItem>();
+    }
+
+    [Serializable]
     public class ChunkData
     {
         public int cx;
@@ -188,6 +198,7 @@ public static class YardSave
         public List<DropData> drops = new List<DropData>();
         public List<AnimalData> animals = new List<AnimalData>();
         public List<FarmPlotData> farmPlots = new List<FarmPlotData>();
+        public List<BuildPieceData> buildPieces = new List<BuildPieceData>();
 
         public bool HasChanges()
         {
@@ -198,7 +209,8 @@ public static class YardSave
                 || (campfires != null && campfires.Count > 0)
                 || (drops != null && drops.Count > 0)
                 || (animals != null && animals.Count > 0)
-                || (farmPlots != null && farmPlots.Count > 0);
+                || (farmPlots != null && farmPlots.Count > 0)
+                || (buildPieces != null && buildPieces.Count > 0);
         }
     }
 
@@ -274,6 +286,10 @@ public static class YardSave
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
         public int farmWaterCharges;
+        public bool hasRespawnBed;
+        public float respawnBedX;
+        public float respawnBedY;
+        public bool useBedRespawn;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
 
@@ -361,6 +377,7 @@ public static class YardSave
         if (!WriteSlot(slot)) return false;
         savedCreated = slot.created;
         YardFarmPlot.WaterChargesLeft = 0;
+        YardDeath.RestoreRespawnBed(null);
         pendingNewWorld = true;
         pendingNewSeed = seed;
         LoadFailed = false;
@@ -425,7 +442,7 @@ public static class YardSave
             pack.CapturePack(slot);
         }
 
-        YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+        YardChest chest = YardChest.Starter();
         if (chest != null)
         {
             slot.hasChest = true;
@@ -436,6 +453,7 @@ public static class YardSave
         slot.learnedRecipes = YardKnownRecipes.Capture();
         }
         slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
+        YardDeath.CaptureRespawnBed(slot);
 
         if (YardChunks.Current != null)
         {
@@ -482,13 +500,14 @@ public static class YardSave
 
         if (slot.hasChest)
         {
-            YardChest chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+            YardChest chest = YardChest.Starter();
             if (chest != null) chest.RestoreFromSlot(slot);
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
         }
         YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
+        YardDeath.RestoreRespawnBed(slot);
 
         if (YardChunks.Current != null)
         {

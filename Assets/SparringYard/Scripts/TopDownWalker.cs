@@ -297,7 +297,7 @@ public class TopDownWalker : MonoBehaviour
     bool MenusOpen()
     {
         if (YardSkills.BlocksInput || YardWorldMap.BlocksInput) return true;
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Relevant();
         if (cachedChest != null && cachedChest.IsOpen) return true;
         return YardCamp.Opened() != null;
     }
@@ -411,12 +411,20 @@ public class TopDownWalker : MonoBehaviour
             {
                 if (YardCamp.TryPlace(this)) pack.ConsumeHeldOne();
             }
+            else if (pack != null && pack.Holding && YardBuild.IsBuildItem(pack.HeldId))
+            {
+                if (YardBuild.TryPlace(this, pack.HeldId)) pack.ConsumeHeldOne();
+            }
             else
             {
                 string held = pack != null ? pack.SelectedItemId() : null;
                 if (held == "camp")
                 {
                     if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+                }
+                else if (YardBuild.IsBuildItem(held))
+                {
+                    if (YardBuild.TryPlace(this, held)) pack.ConsumeSelectedOne();
                 }
                 else if (pack != null && pack.UseSelected()) attackPressed = true;
             }
@@ -625,7 +633,7 @@ public class TopDownWalker : MonoBehaviour
                 at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
             }
         }
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Starter();
         YardChest chest = cachedChest;
         if (chest != null)
         {
@@ -640,6 +648,12 @@ public class TopDownWalker : MonoBehaviour
                     new Vector3(wood.max.x + span * gap, wood.max.y, wood.max.z));
                 at = PushRect(at, wider, span * 0.02f);
             }
+        }
+        for (int i = 0; i < YardBuild.ActivePieces.Count; i++)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece == null || !piece.BlocksMovement) continue;
+            at = PushRect(at, piece.SolidBounds(), span * 0.04f);
         }
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)
@@ -813,7 +827,7 @@ public class TopDownWalker : MonoBehaviour
     // Returns the damage that remains after blocking, for wounds to check.
     public int CombatHit(int amount, Vector2 attackerPosition)
     {
-        if (Health <= 0) return 0;
+        if (Health <= 0 || YardSleep.IsSafeInShelter) return 0;
         int remaining = EnsureDefense().ResolveCombat(amount, attackerPosition);
         if (remaining > 0 || (amount > 0 && remaining == amount)) Hit(remaining);
         if (!Alive) EnsureDefense().Refresh();

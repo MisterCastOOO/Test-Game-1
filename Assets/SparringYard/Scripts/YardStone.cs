@@ -70,7 +70,7 @@ public class YardStone : MonoBehaviour
         bool near = player != null && Vector2.Distance(transform.position, player.transform.position) <= tile * 1.15f;
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
         if (prompt != null) prompt.gameObject.SetActive(show);
-        if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || YardSkills.BlocksInput || YardWorldMap.BlocksInput) return;
+        if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardBuild.HasPriorityE()) return;
 
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         int amount = itemId == "stick" ? Mathf.Max(1, YardTuning.Current.crafting.branchSticks) : 1;
@@ -122,7 +122,7 @@ public class YardStone : MonoBehaviour
     bool ChestClaims(float tile)
     {
         if (player == null) return false;
-        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        cachedChest = YardChest.Relevant();
         if (cachedChest == null) return false;
         if (cachedChest.IsOpen) return true;
         return Vector2.Distance(cachedChest.transform.position, player.transform.position) <= tile * 1.25f;

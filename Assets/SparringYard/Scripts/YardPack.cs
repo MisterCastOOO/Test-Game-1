@@ -963,7 +963,7 @@ public partial class YardPack : MonoBehaviour
 
     public void ShiftFromChest(int index)
     {
-        ShiftFromStore(Object.FindObjectOfType<YardChest>(), index);
+        ShiftFromStore(YardChest.Relevant(), index);
     }
 
     public void ShiftFromStore(IYardStore store, int index)
@@ -982,7 +982,7 @@ public partial class YardPack : MonoBehaviour
 
     public void ClickChest(int index)
     {
-        ClickStore(Object.FindObjectOfType<YardChest>(), index);
+        ClickStore(YardChest.Relevant(), index);
     }
 
     public void ClickStore(IYardStore store, int index)
@@ -1024,7 +1024,7 @@ public partial class YardPack : MonoBehaviour
 
     public void AltClickChest(int index)
     {
-        AltClickStore(Object.FindObjectOfType<YardChest>(), index);
+        AltClickStore(YardChest.Relevant(), index);
     }
 
     public void AltClickStore(IYardStore store, int index)
@@ -1218,6 +1218,11 @@ public partial class YardPack : MonoBehaviour
         defs["shield"] = new Def { name = "Shield", kind = "shield", color = new Color(0.62f, 0.45f, 0.26f), mark = "Sh" };
         defs["shield"].sprite = Resources.Load<Sprite>("Items/Shield");
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
+        defs["campWall"] = new Def { name = "Wood wall", kind = "place", color = new Color(0.46f, 0.30f, 0.16f), mark = "Wl", stack = true };
+        defs["campDoor"] = new Def { name = "Wood door", kind = "place", color = new Color(0.58f, 0.40f, 0.22f), mark = "Dr", stack = true };
+        defs["campBed"] = new Def { name = "Camp bed", kind = "place", color = new Color(0.56f, 0.24f, 0.20f), mark = "Bd", stack = true };
+        defs["campChest"] = new Def { name = "Storage chest", kind = "place", color = new Color(0.52f, 0.36f, 0.18f), mark = "Ch", stack = true };
+        defs["campBench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.48f, 0.34f, 0.20f), mark = "Wb", stack = true };
         YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;
         if (bookTuning == null) bookTuning = new YardTuning.SkillBooksGroup();
         defs["hide"] = new Def { name = "Hide", kind = "material", color = new Color(0.78f, 0.61f, 0.40f), mark = "Hi", stack = true, sprite = YardAnimal.HideSprite() };
@@ -1336,7 +1341,7 @@ public partial class YardPack : MonoBehaviour
                 fire.Close();
                 return;
             }
-            YardChest chest = Object.FindObjectOfType<YardChest>();
+            YardChest chest = YardChest.Relevant();
             if (chest != null && chest.IsOpen)
             {
                 chest.CloseFromKey();

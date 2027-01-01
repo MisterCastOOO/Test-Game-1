@@ -72,6 +72,7 @@ public class SkeletonEnemy : MonoBehaviour
             return;
         }
 
+        if (YardSleep.IsSafeInShelter) return;
         Vector2 to = player != null ? (Vector2)player.transform.position - (Vector2)transform.position : Vector2.down;
         float dist = to.magnitude;
         if (to.sqrMagnitude > 0.0001f) facing = PixelLibrary.Facing(to);
@@ -103,6 +104,7 @@ public class SkeletonEnemy : MonoBehaviour
             float room = dist - reach;
             if (step.magnitude > room) step = to / dist * room;
             transform.position += (Vector3)step;
+            transform.position = YardBuild.PushOutOfBuildings(transform.position, tile * 0.04f);
             anim = run ? "run" : "walk";
             animT += Time.deltaTime;
             cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);

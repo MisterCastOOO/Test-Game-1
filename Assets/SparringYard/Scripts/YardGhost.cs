@@ -36,13 +36,15 @@ public class YardGhost : MonoBehaviour
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool placing = false;
+        bool placingCamp = false;
+        bool placingBuild = false;
         if (pack != null)
         {
-            if (pack.Holding) placing = pack.HeldId == "camp";
-            else placing = pack.SelectedItemId() == "camp";
+            string id = pack.Holding ? pack.HeldId : pack.SelectedItemId();
+            placingCamp = id == "camp";
+            placingBuild = YardBuild.IsBuildItem(id);
         }
-        bool show = (placing || YardCamp.IsMoving) && !overUi && !YardAct.IsOpen;
+        bool show = (placingCamp || placingBuild || YardCamp.IsMoving) && !overUi && !YardAct.IsOpen;
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
         if (walker != null && !walker.Alive) show = false;
         box.enabled = show;
@@ -52,9 +54,17 @@ public class YardGhost : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         transform.position = new Vector3(at.x, at.y, 0f);
         transform.localScale = new Vector3(tile, tile, 1f);
-        bool near = walker == null || Vector2.Distance(walker.Feet(), at) <= tile * YardTuning.Current.fire.placementRangeTiles;
-        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) near = false;
-        box.color = near ? Color.white : new Color(1f, 0.4f, 0.4f, 0.85f);
+        bool valid;
+        if (placingBuild)
+        {
+            valid = YardBuild.CanPlaceAt(walker, at);
+        }
+        else
+        {
+            valid = walker == null || Vector2.Distance(walker.Feet(), at) <= tile * YardTuning.Current.fire.placementRangeTiles;
+            if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at)) valid = false;
+        }
+        box.color = valid ? Color.white : new Color(1f, 0.4f, 0.4f, 0.85f);
     }
 
     static Sprite MakeBorder()

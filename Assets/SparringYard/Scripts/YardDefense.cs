@@ -117,7 +117,7 @@ public class YardDefense : MonoBehaviour
     bool SceneMenusOpen()
     {
         if (Pack != null && Pack.IsOpen) return true;
-        if (chest == null) chest = UnityEngine.Object.FindObjectOfType<YardChest>();
+        chest = YardChest.Relevant();
         if (chest != null && chest.IsOpen) return true;
         return YardCamp.Opened() != null;
     }

@@ -23,10 +23,65 @@ public class YardChest : MonoBehaviour, IYardStore
     YardGrid chestGrid;
     YardGridWidget chestWidget;
     GameObject panel;
+    GameObject uiCanvas;
     Text prompt;
     Font font;
 
+    public bool isPlaced;
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
+    public bool IsEmpty()
+    {
+        EnsureGrid();
+        return chestGrid.Items.Count == 0;
+    }
+
+    static readonly List<YardChest> chests = new List<YardChest>();
+
+    void OnEnable()
+    {
+        if (!chests.Contains(this)) chests.Add(this);
+    }
+
+    void OnDisable()
+    {
+        chests.Remove(this);
+    }
+
+    void OnDestroy()
+    {
+        if (uiCanvas != null) Destroy(uiCanvas);
+    }
+
+    public static YardChest Starter()
+    {
+        foreach (YardChest c in chests)
+            if (c != null && !c.isPlaced) return c;
+        return null;
+    }
+
+    // Prefer the chest whose window is open, otherwise the one nearest the player.
+    public static YardChest Relevant()
+    {
+        TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+        YardChest best = null;
+        float bestD = float.MaxValue;
+        foreach (YardChest c in chests)
+        {
+            if (c == null) continue;
+            if (c.phase == Phase.Opening || c.phase == Phase.Open) return c;
+            float d = p != null ? Vector2.Distance(c.transform.position, p.transform.position) : 0f;
+            if (best == null || d < bestD) { best = c; bestD = d; }
+        }
+        return best;
+    }
+
+    public static bool AnyBusy()
+    {
+        foreach (YardChest c in chests)
+            if (c != null && (c.phase == Phase.Opening || c.phase == Phase.Open)) return true;
+        return false;
+    }
+
     public RectTransform PanelRoot { get { return panel != null ? panel.GetComponent<RectTransform>() : null; } }
     public YardGrid Grid { get { EnsureGrid(); return chestGrid; } }
 
@@ -169,6 +224,7 @@ public class YardChest : MonoBehaviour, IYardStore
         if (chestWidget != null) chestWidget.RebuildItems();
     }
 
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
     {
@@ -196,11 +252,14 @@ public class YardChest : MonoBehaviour, IYardStore
             System.Array.Sort(frames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
-        transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        // Always keep the starter chest in the origin chunk (0, 0).
+        if (!isPlaced) transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
 
+        if (!isPlaced)
+        {
         AddStartingLoot("tonic", 2);
         AddStartingLoot("axe", 1);
         AddStartingLoot("pick", 1);
@@ -215,6 +274,7 @@ public class YardChest : MonoBehaviour, IYardStore
         AddStartingLoot("twig", 6);
         AddStartingLoot("flint", 2);
         AddStartingLoot("thatch", 4);
+        }
         AddSkillBookLoot();
         BuildUi();
     }
@@ -255,9 +315,10 @@ public class YardChest : MonoBehaviour, IYardStore
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
         if (YardDeath.InDeath) return;
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput)
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
         {
-            if (phase == Phase.Idle && near) BeginOpen();
+            if (phase == Phase.Idle && near && this == Relevant() && YardCamp.Opened() == null && YardDeathBag.Opened() == null)
+                BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
         }
 
@@ -289,7 +350,7 @@ public class YardChest : MonoBehaviour, IYardStore
         }
 
         if (prompt != null)
-            prompt.gameObject.SetActive(phase == Phase.Idle && near);
+            prompt.gameObject.SetActive(phase == Phase.Idle && near && this == Relevant() && !AnyBusy());
     }
 
     void LateUpdate()
@@ -368,6 +429,7 @@ public class YardChest : MonoBehaviour, IYardStore
         }
 
         var canvasGo = new GameObject("ChestCanvas");
+        uiCanvas = canvasGo;
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 115;
