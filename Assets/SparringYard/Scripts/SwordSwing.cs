@@ -59,7 +59,7 @@ public class SwordSwing : MonoBehaviour
         if (hitThis || Time.time - swingStart < stats.hitContactSeconds / walker.AttackSpeed) return;
 
         hitThis = true;
-        Vector2 aim = walker.AimDirection();
+        Vector2 aim = YardMind.ApplyAimDeviation(walker.AimDirection());
         int hitDamage;
         if (stats.IsWeaponSkill)
         {

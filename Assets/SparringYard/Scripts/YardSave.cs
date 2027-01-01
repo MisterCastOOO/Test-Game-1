@@ -289,6 +289,8 @@ public static class YardSave
         public float cleanliness = 100f;
         public float illnessMinutesLeft;
         public int lastCleanCheckDay;
+        public bool hasMentalState;
+        public float mentalState = 100f;
 
         public bool hasPlayerPos;
         public float playerX;
@@ -574,6 +576,11 @@ public static class YardSave
             slot.illnessMinutesLeft = YardClean.Current.IllnessMinutesLeft;
             slot.lastCleanCheckDay = YardClean.Current.LastCheckedDay;
         }
+        if (YardMind.Current != null)
+        {
+            slot.hasMentalState = true;
+            slot.mentalState = YardMind.Current.Value;
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -707,6 +714,11 @@ public static class YardSave
         {
             if (slot.hasCleanliness) YardClean.Current.Restore(slot.cleanliness, slot.illnessMinutesLeft, slot.lastCleanCheckDay);
             else YardClean.Current.ResetToStart();
+        }
+        if (YardMind.Current != null)
+        {
+            if (slot.hasMentalState) YardMind.Current.SetValue(slot.mentalState);
+            else YardMind.Current.ResetToStart();
         }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");

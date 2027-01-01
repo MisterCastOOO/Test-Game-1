@@ -1606,6 +1606,71 @@ public class PickingGroup
 
     public CleanlinessGroup cleanliness = new CleanlinessGroup();
 
+    public class MentalStateGroup
+    {
+        [Tooltip("Maximum mental state value.")]
+        public float maxMentalState = 100f;
+
+        [Tooltip("Mental state at the start of a new game.")]
+        public float startMentalState = 100f;
+
+        [Tooltip("Below this value (down to lowThreshold), HUD shows Uneasy.")]
+        public float uneasyThreshold = 60f;
+
+        [Tooltip("Below this value, HUD shows Shaken, aim deviates, and stamina drains faster.")]
+        public float lowThreshold = 30f;
+
+        [Tooltip("Game hour when night starts for mental state (24h clock, no lighting change).")]
+        public int nightStartHour = 20;
+
+        [Tooltip("Game hour when night ends for mental state (24h clock, no lighting change).")]
+        public int nightEndHour = 5;
+
+        [Tooltip("Hunger at or below which mental state drains.")]
+        public int starvingThreshold = 10;
+
+        [Tooltip("Mental state lost per game hour while starving.")]
+        public float starvingDrainPerHour = 2f;
+
+        [Tooltip("Health at or below which mental state drains.")]
+        public int hurtThreshold = 40;
+
+        [Tooltip("Mental state lost per game hour while hurt.")]
+        public float hurtDrainPerHour = 2f;
+
+        [Tooltip("Mental state lost per game hour while alone at night outside campfire range.")]
+        public float nightAloneDrainPerHour = 2f;
+
+        [Tooltip("Mental state lost when killing an animal.")]
+        public float animalKillDrop = 1f;
+
+        [Tooltip("Mental state lost when killing a skeleton.")]
+        public float skeletonKillDrop = 2f;
+
+        [Tooltip("Mental state lost when killing a person.")]
+        public float personKillDrop = 8f;
+
+        [Tooltip("Distance in tiles within which a lit campfire calms the player.")]
+        public float campfireRangeTiles = 3f;
+
+        [Tooltip("Mental state recovered per game hour near a lit campfire.")]
+        public float campfireRecoverPerHour = 3f;
+
+        [Tooltip("Mental state recovered per eaten portion of cooked food.")]
+        public float cookedFoodRecover = 5f;
+
+        [Tooltip("Mental state recovered after sleeping until morning.")]
+        public float sleepRecover = 20f;
+
+        [Tooltip("Maximum random aim deviation in degrees (left or right) when Shaken.")]
+        public float maxAimDeviationDegrees = 20f;
+
+        [Tooltip("Stamina drain multiplier when Shaken (1.25 = 25% faster drain).")]
+        public float lowStaminaDrainMultiplier = 1.25f;
+    }
+
+    public MentalStateGroup mentalState = new MentalStateGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

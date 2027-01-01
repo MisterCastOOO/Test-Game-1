@@ -288,6 +288,7 @@ public class SkeletonEnemy : MonoBehaviour
             attackT = 0f;
             var col = GetComponent<CircleCollider2D>();
             if (col != null) col.enabled = false;
+            YardMind.OnKillSkeleton();
         }
     }
 
