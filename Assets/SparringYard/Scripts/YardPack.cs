@@ -336,7 +336,11 @@ public partial class YardPack : MonoBehaviour
                     YardSave.EquipSlotData eq = slot.equip[i];
                     if (eq == null || string.IsNullOrEmpty(eq.id) || eq.count <= 0 || !defs.ContainsKey(eq.id)) continue;
                     YardEquipSlot es = YardItemShapes.ParseSlot(eq.slot);
-                    if (es == YardEquipSlot.None || !YardItemShapes.Accepts(es, eq.id)) continue;
+                    if (es == YardEquipSlot.None || !YardItemShapes.Accepts(es, eq.id) || GetEquip(es) != null)
+                    {
+                        packGrid.TryAutoPlace(eq.id, eq.count, eq.hasFill ? eq.fill : -1, eq.hasDurability ? eq.durability : -1, Stacks(eq.id), StackLimit);
+                        continue;
+                    }
                     SetEquip(es, new Stack
                     {
                         id = eq.id,
@@ -708,6 +712,15 @@ public partial class YardPack : MonoBehaviour
         if (stacks)
         {
             int left = count;
+            int room = 0;
+            for (int i = 0; i < HotCount; i++)
+            {
+                if (hot[i] != null && hot[i].id == id && hot[i].count < StackLimit)
+                    room += StackLimit - hot[i].count;
+                else if (hot[i] == null)
+                    room += StackLimit;
+            }
+            if (room < count) return false;
             for (int i = 0; i < HotCount && left > 0; i++)
             {
                 if (hot[i] != null && hot[i].id == id && hot[i].count < StackLimit)
@@ -1826,6 +1839,12 @@ public partial class YardPack : MonoBehaviour
         }
 
         YardChest oc = originChest;
+        // Keep the item on the cursor if there is nowhere to put it, instead of deleting it.
+        if (!placed)
+        {
+            RefreshAll(oc);
+            return;
+        }
         ClearHand();
         RefreshAll(oc);
     }
@@ -2230,6 +2249,17 @@ public partial class YardPack : MonoBehaviour
     void PaintSlotFrame(SlotView view, bool over)
     {
         if (view == null || view.frame == null) return;
+        if (view.area == "hot")
+        {
+            string hotArt = view.index == selectedHot ? "grid/cell_selected" : (over ? "grid/cell_hover" : "grid/cell_normal");
+            if (YardInventoryArt.Apply(view.frame, hotArt, false))
+            {
+                view.artSlot = "hot";
+                return;
+            }
+            view.frame.color = FrameColor(view.area, view.index, over);
+            return;
+        }
         if (string.IsNullOrEmpty(view.artSlot))
         {
             view.frame.color = FrameColor(view.area, view.index, over);
