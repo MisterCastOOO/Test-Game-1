@@ -628,7 +628,7 @@ public partial class YardPack : MonoBehaviour
 
     void Update()
     {
-        if (YardDeath.InDeath || YardSkills.BlocksInput) return;
+        if (YardDeath.InDeath || YardSkills.BlocksInput || YardWorldMap.BlocksInput) return;
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             YardCamp fire = YardCamp.Opened();

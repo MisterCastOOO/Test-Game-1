@@ -352,7 +352,7 @@ public class YardCamp : MonoBehaviour
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         Burn();
         if (YardDeath.InDeath) return;
-        if (moving == this && !YardSkills.BlocksInput) DriveMove();
+        if (moving == this && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput) DriveMove();
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         if (prompt != null)
         {
@@ -363,14 +363,14 @@ public class YardCamp : MonoBehaviour
             if (show)
                 prompt.text = (canOpen ? "E\n" : "") + FuelLabel();
         }
-        if (!YardSkills.BlocksInput && Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
+        if (!YardSkills.BlocksInput && !YardWorldMap.BlocksInput && Input.GetMouseButtonDown(1) && !YardDefense.SuppressesMenus && !overUi && moving != this && this == UnderCursor())
             OpenMenu();
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
         if (YardDeathBag.ClaimedE) return;
         if (!Input.GetKeyDown(KeyCode.E)) return;
-        if (YardSkills.BlocksInput)
+        if (YardSkills.BlocksInput || YardWorldMap.BlocksInput)
         {
             claimed = true;
             claimFrame = Time.frameCount;

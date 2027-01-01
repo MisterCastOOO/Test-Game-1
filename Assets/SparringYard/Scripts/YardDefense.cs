@@ -179,7 +179,7 @@ public class YardDefense : MonoBehaviour
         if (Blocking)
         {
             bool shield;
-            if (unfocused || AnyMenuOpen() || YardCamp.IsMoving || !AvailableDefense(out shield))
+            if (unfocused || AnyMenuOpen() || YardWorldMap.BlocksInput || YardCamp.IsMoving || !AvailableDefense(out shield))
                 ReleaseBlock();
             else
             {
@@ -192,6 +192,11 @@ public class YardDefense : MonoBehaviour
     void Decide()
     {
         ReleaseBlock();
+        if (YardWorldMap.BlocksInput)
+        {
+            action = RightAction.Ui;
+            return;
+        }
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 

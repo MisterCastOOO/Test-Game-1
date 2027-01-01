@@ -239,7 +239,7 @@ public partial class YardCraft : MonoBehaviour
     void LateUpdate()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        bool show = pack != null && pack.IsOpen && root != null && !YardSkills.IsOpen;
+        bool show = pack != null && pack.IsOpen && root != null && !YardSkills.IsOpen && !YardWorldMap.IsOpen;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
         if (!show) return;
@@ -414,7 +414,7 @@ public partial class YardCraft : MonoBehaviour
     {
         if (index < 0 || index >= recipes.Length) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.Holding || YardSkills.BlocksInput) return;
+        if (pack == null || pack.Holding || YardSkills.BlocksInput || YardWorldMap.BlocksInput) return;
         Recipe r = recipes[index];
         if (!IsKnown(r)) return;
         if (!Can(pack, r)) return;

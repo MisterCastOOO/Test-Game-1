@@ -315,6 +315,54 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class MapGroup
+    {
+        // World map (M). Distances are in tiles.
+        [Tooltip("How far around the player the map fog clears, in tiles.")]
+        public float fogRevealRadiusTiles = 14f;
+
+        [Tooltip("Size of one fog cell, in tiles. Smaller shows finer fog edges but saves more data.")]
+        public float fogCellTiles = 2f;
+
+        [Tooltip("Real seconds between fog updates while walking.")]
+        public float fogUpdateSeconds = 0.2f;
+
+        [Tooltip("Map terrain detail: tiles per map pixel. 2 means one pixel per 2x2 tiles.")]
+        public float mapTilesPerPixel = 2f;
+
+        [Tooltip("Largest map texture side, in pixels. Bigger worlds use fewer pixels per tile.")]
+        public int mapMaxTextureSize = 1024;
+
+        [Tooltip("Map terrain chunks built per frame when the map opens (spreads the work to avoid a hitch).")]
+        public int mapChunksPerFrame = 6;
+
+        [Tooltip("Without a world edge (old saves), extra fog cells shown around the explored area.")]
+        public int exploredMarginCells = 6;
+
+        [Tooltip("Size of the player arrow on the map, in UI pixels (1920x1080 reference).")]
+        public float playerArrowSizePixels = 28f;
+
+        [Tooltip("Size of revealed location icons on the map, in UI pixels (1920x1080 reference).")]
+        public float markerSizePixels = 26f;
+
+        [Tooltip("DEBUG F10: how far from the player the test location is revealed, in tiles.")]
+        public float debugRevealDistanceTiles = 20f;
+
+        [Tooltip("Drawing order of the map screen. Higher draws on top of other interface.")]
+        public int mapCanvasOrder = 300;
+
+        public Color grassColor = new Color(0.36f, 0.58f, 0.20f, 1f);
+        public Color deepWaterColor = new Color(0.10f, 0.28f, 0.48f, 1f);
+        public Color legacyGroundColor = new Color(0.36f, 0.58f, 0.20f, 1f);
+        public Color fogColor = new Color(0.07f, 0.07f, 0.09f, 0.94f);
+        public Color unbuiltColor = new Color(0.20f, 0.22f, 0.20f, 1f);
+        public Color backgroundColor = new Color(0.05f, 0.04f, 0.03f, 0.96f);
+        public Color borderColor = new Color(0.55f, 0.42f, 0.24f, 1f);
+        public Color textColor = new Color(0.98f, 0.94f, 0.80f, 1f);
+        public Color playerArrowColor = new Color(1f, 0.35f, 0.25f, 1f);
+    }
+
+    [System.Serializable]
     public class BiomeGroup
     {
         [Tooltip("Approximate size of biome patches, in tiles. Smaller values make biomes change more often.")]
@@ -460,6 +508,10 @@ public class YardTuning : ScriptableObject
         // DEBUG ONLY. Lets F6 jump to the world edge and F9 jump back to spawn, for testing the world border.
         [Tooltip("DEBUG ONLY. F6 jumps to the east, north, west or south edge of the world in turn; F9 jumps back to spawn. Turn off before release.")]
         public bool debugWorldEdgeTeleport = true;
+
+        // DEBUG ONLY. F10 reveals a test location on the world map, to test RevealLocation icons on top of the fog.
+        [Tooltip("DEBUG ONLY. F10 reveals a test location on the world map (M), shown as a marker even on fog. Turn off before release.")]
+        public bool debugMapRevealLocation = true;
     }
 
     [System.Serializable]
@@ -954,6 +1006,8 @@ public class YardTuning : ScriptableObject
     public DefenseGroup defense = new DefenseGroup();
 
     public SeedMenuGroup seedMenu = new SeedMenuGroup();
+
+    public MapGroup map = new MapGroup();
 
     static YardTuning current;
 

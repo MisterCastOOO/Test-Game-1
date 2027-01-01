@@ -8,7 +8,7 @@ public static class YardSave
 {
     public const string MenuScene = "MainMenu";
     public const string YardScene = "SampleScene";
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     // Set by YardMainMenu.ContinueGame before loading SampleScene.
     public static bool PendingLoad;
@@ -141,7 +141,25 @@ public static class YardSave
         }
     }
 
-    [Serializable]
+    // One chunk's explored fog cells, packed 8 cells per byte and written as base64.
+    [System.Serializable]
+    public class MapFogData
+    {
+        public int cx;
+        public int cy;
+        public string bits;
+    }
+
+    [System.Serializable]
+    public class MapMarkerData
+    {
+        public string id;
+        public float x;
+        public float y;
+        public string icon;
+    }
+
+    [System.Serializable]
     public class Slot
     {
         public int version = CurrentVersion;
@@ -196,6 +214,13 @@ public static class YardSave
         public List<string> learnedRecipes = new List<string>();
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
+
+        // Version 4: world map fog of war and revealed map locations.
+        public bool hasMap;
+        public int mapFogChunkTiles;
+        public float mapFogCellTiles;
+        public List<MapFogData> mapFog = new List<MapFogData>();
+        public List<MapMarkerData> mapMarkers = new List<MapMarkerData>();
     }
 
     public static bool InMenu()
@@ -343,6 +368,8 @@ public static class YardSave
             YardChunks.Current.CaptureAllChunks(slot);
         }
 
+        YardWorldMap.CaptureSave(slot);
+
         return WriteSlot(slot);
     }
 
@@ -392,6 +419,18 @@ public static class YardSave
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
         }
+
+        // Migrate saves from before version 4. The original fields are kept as they are;
+        // the map starts unexplored except around the player, and the next save writes version 4.
+        if (slot.version < 4 && !slot.hasMap)
+        {
+            slot.mapFog = new List<MapFogData>();
+            slot.mapMarkers = new List<MapMarkerData>();
+            slot.mapFogChunkTiles = 0;
+            slot.mapFogCellTiles = 0f;
+            Debug.Log("Save v" + slot.version + ": migrated to v4 world map with no previously explored fog.");
+        }
+        YardWorldMap.RestoreSave(slot);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;

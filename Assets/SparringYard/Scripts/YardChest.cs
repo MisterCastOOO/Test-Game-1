@@ -208,7 +208,7 @@ public class YardChest : MonoBehaviour, IYardStore
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
         if (YardDeath.InDeath) return;
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput)
+        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput)
         {
             if (phase == Phase.Idle && near) BeginOpen();
             else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();

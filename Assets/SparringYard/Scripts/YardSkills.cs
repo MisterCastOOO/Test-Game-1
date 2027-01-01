@@ -176,6 +176,7 @@ public class YardSkills : MonoBehaviour
     {
         if (YardPauseMenu.BlocksInput) return;
         if (!Input.GetKeyDown(KeyCode.K)) return;
+        if (YardWorldMap.BlocksInput) return;
         if (open)
         {
             SetOpen(false);
