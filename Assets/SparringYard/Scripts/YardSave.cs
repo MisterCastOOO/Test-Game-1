@@ -190,6 +190,9 @@ public static class YardSave
         public List<string> learnedRecipes = new List<string>();
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
+
+        // Sneaking (card/sneaking). Missing in older saves, which load as not sneaking.
+        public bool sneaking;
     }
 
     public static bool InMenu()
@@ -337,6 +340,8 @@ public static class YardSave
             YardChunks.Current.CaptureAllChunks(slot);
         }
 
+        slot.sneaking = YardSneak.Capture();
+
         return WriteSlot(slot);
     }
 
@@ -386,6 +391,8 @@ public static class YardSave
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
         }
+
+        YardSneak.Restore(slot.sneaking);
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;

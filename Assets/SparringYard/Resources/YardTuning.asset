@@ -267,3 +267,9 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  sneak:
+    sneakKey: 99
+    sneakMoveFraction: 0.5
+    sneakDetectionFraction: 0.5
+    skeletonDetectionTiles: 6
+    skeletonLoseInterestTiles: 9
