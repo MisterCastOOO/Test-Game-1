@@ -68,7 +68,7 @@ public class YardTime : MonoBehaviour
     void Update()
     {
         // The bracket keys do nothing while the player is asleep.
-        if (YardSleep.IsSleeping) return;
+        if (YardSleep.IsSleeping || YardWorldMap.BlocksInput) return;
         if (Input.GetKeyDown(KeyCode.LeftBracket)) AddMinutes(-YardTuning.Current.time.skipMinutes);
         if (Input.GetKeyDown(KeyCode.RightBracket)) AddMinutes(YardTuning.Current.time.skipMinutes);
         if (realSecondsPerGameMinute <= 0f) return;

@@ -175,6 +175,7 @@ public class YardSkills : MonoBehaviour
     void Update()
     {
         if (!Input.GetKeyDown(KeyCode.K)) return;
+        if (YardWorldMap.BlocksInput) return;
         if (open)
         {
             SetOpen(false);

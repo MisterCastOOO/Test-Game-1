@@ -280,7 +280,7 @@ public class YardChunks : MonoBehaviour
     {
         YardTuning.DebugGroup debug = YardTuning.Current.debug;
         if (debug == null || !debug.debugWorldEdgeTeleport || !UsesBiomes || player == null) return;
-        if (YardDeath.InDeath) return;
+        if (YardDeath.InDeath || YardWorldMap.BlocksInput) return;
         bool toEdge = Input.GetKeyDown(KeyCode.F8);
         bool toSpawn = Input.GetKeyDown(KeyCode.F9);
         if (!toEdge && !toSpawn) return;

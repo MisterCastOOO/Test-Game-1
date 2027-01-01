@@ -74,7 +74,7 @@ public class YardAct : MonoBehaviour
 
     void Update()
     {
-        if (YardSkills.BlocksInput || YardDeath.InDeath) return;
+        if (YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardDeath.InDeath) return;
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         if (Input.GetMouseButtonDown(1) && YardDefense.SuppressesMenus)
         {

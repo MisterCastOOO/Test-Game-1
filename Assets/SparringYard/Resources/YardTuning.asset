@@ -249,6 +249,7 @@ MonoBehaviour:
   debug:
     debugSpawnTestSkeleton: 0
     debugWorldEdgeTeleport: 1
+    debugMapRevealLocation: 1
   cooking:
     rawMeatHunger: 15
     cookedMeatHunger: 45
@@ -270,3 +271,24 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  map:
+    fogRevealRadiusTiles: 14
+    fogCellTiles: 2
+    fogUpdateSeconds: 0.2
+    mapTilesPerPixel: 2
+    mapMaxTextureSize: 1024
+    mapChunksPerFrame: 6
+    exploredMarginCells: 6
+    playerArrowSizePixels: 28
+    markerSizePixels: 26
+    debugRevealDistanceTiles: 20
+    mapCanvasOrder: 300
+    grassColor: {r: 0.36, g: 0.58, b: 0.2, a: 1}
+    deepWaterColor: {r: 0.1, g: 0.28, b: 0.48, a: 1}
+    legacyGroundColor: {r: 0.36, g: 0.58, b: 0.2, a: 1}
+    fogColor: {r: 0.07, g: 0.07, b: 0.09, a: 0.94}
+    unbuiltColor: {r: 0.2, g: 0.22, b: 0.2, a: 1}
+    backgroundColor: {r: 0.05, g: 0.04, b: 0.03, a: 0.96}
+    borderColor: {r: 0.55, g: 0.42, b: 0.24, a: 1}
+    textColor: {r: 0.98, g: 0.94, b: 0.8, a: 1}
+    playerArrowColor: {r: 1, g: 0.35, b: 0.25, a: 1}

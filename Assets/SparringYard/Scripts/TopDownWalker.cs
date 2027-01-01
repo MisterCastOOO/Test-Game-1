@@ -296,7 +296,7 @@ public class TopDownWalker : MonoBehaviour
 
     bool MenusOpen()
     {
-        if (YardSkills.BlocksInput) return true;
+        if (YardSkills.BlocksInput || YardWorldMap.BlocksInput) return true;
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
         if (cachedChest != null && cachedChest.IsOpen) return true;
         return YardCamp.Opened() != null;
@@ -400,9 +400,9 @@ public class TopDownWalker : MonoBehaviour
 
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         float wheel = Input.mouseScrollDelta.y;
-        if (!overUi && Mathf.Abs(wheel) > 0.01f)
+        if (!overUi && !YardWorldMap.BlocksInput && Mathf.Abs(wheel) > 0.01f)
             zoom = Mathf.Clamp(zoom - wheel * 0.45f, 3.2f, 9f);
-        bool attackPressed = !YardSkills.BlocksInput && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J));
+        bool attackPressed = !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.J));
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick)
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
