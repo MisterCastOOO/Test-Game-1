@@ -277,6 +277,9 @@ public static class YardSave
         public string created;
         public float volume = 1f;
         public float minutes = 360f;
+        public bool hasWeather;
+        public int weatherKind;
+        public int weatherHighestSlot = -1;
         public float health = 100f;
         public float thirst = 50f;
         public float hunger = 100f;
@@ -547,6 +550,12 @@ public static class YardSave
         slot.placedWorkbenches = YardWorkbench.CapturePlaced();
         slot.placedChests = YardChest.CapturePlaced();
 
+        if (YardWeather.Current != null)
+        {
+            slot.hasWeather = true;
+            slot.weatherKind = YardWeather.Current.CaptureKind();
+            slot.weatherHighestSlot = YardWeather.Current.CaptureHighestSlot();
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -647,6 +656,15 @@ public static class YardSave
         if (YardChunks.Current != null)
         {
             YardChunks.Current.RestoreFromSave(slot, minutes);
+        }
+        if (YardWeather.Current != null)
+        {
+            if (slot.hasWeather)
+            {
+                YardWeather.Current.SetSavedHighestSlot(slot.weatherHighestSlot);
+                YardWeather.Current.RestoreKind(slot.weatherKind);
+            }
+            else YardWeather.Current.RefreshFromClock();
         }
 
         // Migrate saves from before version 4. The original fields are kept as they are;
