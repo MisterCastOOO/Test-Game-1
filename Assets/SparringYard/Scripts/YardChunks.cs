@@ -443,7 +443,7 @@ public partial class YardChunks : MonoBehaviour
                     if (YardWorldBounds.IsDeepOceanBorder(new Vector2(dd.x, dd.y)))
                         chunk.hiddenOceanDrops.Add(dd);
                     else
-                        YardTwig.Restore(dd, chunk.root.transform);
+                        YardTwig.Restore(dd, dd.droppedByPlayer ? null : chunk.root.transform);
                 }
             }
         }

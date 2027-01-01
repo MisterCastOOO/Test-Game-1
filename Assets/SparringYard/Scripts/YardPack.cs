@@ -290,6 +290,7 @@ public partial class YardPack : MonoBehaviour
 
     public void RestorePack(YardSave.Slot slot)
     {
+        ResetDropPicker();
         EnsureGrid();
         if (hand != null) ClearHand();
         packGrid.Clear();
@@ -404,6 +405,8 @@ public partial class YardPack : MonoBehaviour
 
     public void SetOpen(bool value)
     {
+        if (dropPending) CancelDropPicker();
+        dropDragItem = null;
         if (hand != null) ReturnHeld();
         open = value;
         if (sheet != null) sheet.SetActive(open);
@@ -1294,6 +1297,8 @@ public partial class YardPack : MonoBehaviour
     void Update()
     {
         if (YardDeath.InDeath || YardSkills.BlocksInput || YardWorldMap.BlocksInput) return;
+        bool pickerWasOpen = dropPending;
+        UpdateDropInput();
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             YardCamp fire = YardCamp.Opened();
@@ -1317,7 +1322,7 @@ public partial class YardPack : MonoBehaviour
             SetOpen(!open);
         }
 
-        if (hand != null)
+        if (hand != null && !dropPending && !pickerWasOpen)
         {
             if (Input.GetKeyDown(KeyCode.R))
                 RotateHeld();
@@ -1327,7 +1332,7 @@ public partial class YardPack : MonoBehaviour
                 ReturnHeld();
         }
 
-        for (int i = 0; i < HotCount; i++)
+        for (int i = 0; i < HotCount && !dropPending && !pickerWasOpen; i++)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
             {
@@ -1522,7 +1527,7 @@ public partial class YardPack : MonoBehaviour
         if (!YardInventoryArt.Apply(orn, "extras/divider_ornament", false))
             orn.color = Color.clear;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  1-5 Hotbar", 13, TextAnchor.LowerRight);
+        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  Ctrl + Right-click or drag outside to drop  |  1-5 Hotbar", 13, TextAnchor.LowerRight);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(1f, 0f);
@@ -2087,6 +2092,7 @@ public partial class YardPack : MonoBehaviour
 
     void LateUpdate()
     {
+        CheckDropLifecycle();
         TickBrokenMessage();
         UpdateWeightUi();
     }
@@ -2411,12 +2417,15 @@ public class PackSlot : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (pack == null) return;
+        if (pack == null || pack.DropPickerOpen) return;
+        if (eventData.button == PointerEventData.InputButton.Right && pack.DropSlotRightClick(area, index)) return;
         if (eventData.button == PointerEventData.InputButton.Left)
         {
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool wasEmpty = !pack.Holding;
             if (shift) pack.ShiftClick(area, index);
             else pack.Click(area, index);
+            pack.BeginDropGesture(wasEmpty);
         }
         else if (eventData.button == PointerEventData.InputButton.Right)
             pack.AltClick(area, index);

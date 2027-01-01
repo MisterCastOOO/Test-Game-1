@@ -1119,6 +1119,43 @@ public class YardTuning : ScriptableObject
 
 
     [System.Serializable]
+    public class DropItemsGroup
+    {
+        [Tooltip("Distance from the player's feet to a dropped item, in tiles.")]
+        public float distanceTiles = 0.9f;
+        [Tooltip("Preferred spacing between dropped items, in tiles.")]
+        public float separationTiles = 0.4f;
+        [Tooltip("Size of a dropped item's icon on the ground, in tiles.")]
+        public float iconLengthTiles = 0.5f;
+        [Tooltip("Pickup distance in tiles. Matches the existing pickup flow.")]
+        public float pickupRadiusTiles = 1.5f;
+        [Tooltip("Mouse movement in pixels needed for a press-and-release drag.")]
+        public float dragThresholdPixels = 8f;
+
+        public int canvasOrder = 240;
+        public float uiScale = 1f;
+        public float panelWidth = 360f;
+        public float panelHeight = 190f;
+        public float titleY = 60f;
+        public float amountY = 10f;
+        public float errorY = -75f;
+        public float actionY = -43f;
+        public float minusX = -110f;
+        public float plusX = 110f;
+        public float leftActionX = -112f;
+        public float rightActionX = 112f;
+        public float smallButtonWidth = 44f;
+        public float actionWidth = 100f;
+        public float buttonHeight = 36f;
+        public int fontSize = 18;
+        public int placeholderPixels = 16;
+        public float placeholderPixelsPerUnit = 16f;
+        public Color shadeColor = new Color(0f, 0f, 0f, 0.35f);
+        public Color panelColor = new Color(0.10f, 0.11f, 0.09f, 0.98f);
+        public Color buttonColor = new Color(0.28f, 0.29f, 0.24f, 1f);
+    }
+
+    [System.Serializable]
     public class GridInventoryGroup
     {
         [Tooltip("Interior width and height of one inventory cell in pixels (locked with Picasso at 48).")]
@@ -1268,6 +1305,8 @@ public class YardTuning : ScriptableObject
     public MapGroup map = new MapGroup();
 
     public HuntingGroup hunting = new HuntingGroup();
+
+    public DropItemsGroup dropItems = new DropItemsGroup();
 
     public GridInventoryGroup gridInventory = new GridInventoryGroup();
 
