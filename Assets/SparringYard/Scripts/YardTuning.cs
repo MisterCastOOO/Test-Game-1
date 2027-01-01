@@ -151,25 +151,9 @@ public class YardTuning : ScriptableObject
     [System.Serializable]
     public class PickingGroup
     {
-        // Real seconds one hand pick takes.
-        [Tooltip("Real seconds one hand pick takes. A progress bar shows above the bush.")]
+        // Real seconds one berry pick takes.
+        [Tooltip("Real seconds one berry pick takes. A progress bar shows above the berry bush.")]
         public float pickSeconds = 3f;
-
-        // How many times a bush can be picked by hand before it has to regrow.
-        [Tooltip("How many times a bush can be picked by hand before it has to regrow. A depleted bush can still be broken.")]
-        public int picksPerGrowth = 2;
-
-        // Twigs dropped by the first hand pick of a bush.
-        [Tooltip("Twigs dropped by the first hand pick of a bush.")]
-        public int firstPickTwigs = 1;
-
-        // Thatch dropped by the second (and any later) hand pick of a bush.
-        [Tooltip("Thatch dropped by the second (and any later) hand pick of a bush.")]
-        public int laterPickThatch = 1;
-
-        // Game days until a picked bush grows back, counted from its first pick.
-        [Tooltip("Game days until a picked bush grows back, counted from its first pick. 1 game day is 24 game hours.")]
-        public float bushRegrowDays = 1f;
     }
 
     [System.Serializable]

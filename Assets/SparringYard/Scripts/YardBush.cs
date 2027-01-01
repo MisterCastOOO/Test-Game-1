@@ -20,16 +20,14 @@ public class YardBush : MonoBehaviour
     SpriteRenderer body;
     YardShake shake;
 
-    // Hand picking. picks counts finished picks since the bush last grew back.
-    // regrowAt is the clock time (game minutes) when it grows back, or -1 if no timer runs.
+    // Berry picking. picks counts finished berry picks since the berries last grew back.
+    // regrowAt is the clock time (game minutes) when they grow back, or -1 if no timer runs.
     int picks;
     float regrowAt = -1f;
-    Sprite fullSprite;
-    Sprite pickedSprite;
 
-    // Berry bushes (about 1 in 3). A berry bush gives berries when picked, once per growth,
-    // and then looks bare. After that it can still be picked for twigs and thatch like a
-    // normal bush. It stays in place and grows its berries back when its regrow timer ends.
+    // Berry bushes (about 1 in 3). A berry bush gives berries when picked or broken.
+    // After picking it looks bare and grows its berries back when its regrow timer ends.
+    // Both kinds of bush give twigs and thatch only when broken.
     bool berry;
     Sprite berrySprite;
     Sprite bareSprite;
@@ -37,37 +35,27 @@ public class YardBush : MonoBehaviour
     // How close the player must stand to pick, in tiles (feet to the bush's base).
     public const float ReachTiles = 1.8f;
 
-    protected virtual void Awake()
+    void Awake()
     {
         left = YardTuning.Current.gathering.bushHits;
         body = GetComponent<SpriteRenderer>();
         shake = gameObject.AddComponent<YardShake>();
-        if (body != null) fullSprite = body.sprite;
-        pickedSprite = Resources.Load<Sprite>("World/BushPicked");
         // Native size at 64 pixels per unit. The bottom-center pivot keeps the base planted.
         transform.localScale = Vector3.one;
     }
 
     public bool Dying { get { return dying; } }
-    public int Picks { get { return picks; } }
 
-    // A depleted bush cannot be picked until it regrows, but it can still be broken.
-    public virtual bool CanPick
+    // Only a berry bush that still has berries can be picked.
+    public bool CanPick
     {
         get
         {
-            if (dying) return false;
-            // A berry bush gives its berries first, then can be picked for twigs and thatch
-            // the same way as a normal bush (the same number of picks per growth).
-            if (berry) return picks < BerryPicks() + MaterialPicks();
-            return picks < MaterialPicks();
+            return !dying && berry && picks < Mathf.Max(1, YardTuning.Current.berries.berryPicksPerGrowth);
         }
     }
 
     public bool IsBerry { get { return berry; } }
-
-    static int BerryPicks() { return Mathf.Max(1, YardTuning.Current.berries.berryPicksPerGrowth); }
-    static int MaterialPicks() { return Mathf.Max(1, YardTuning.Current.picking.picksPerGrowth); }
 
     // Called by YardScatter when the bush is placed.
     public void MakeBerry()
@@ -75,7 +63,7 @@ public class YardBush : MonoBehaviour
         berry = true;
         berrySprite = Resources.Load<Sprite>("World/BerryBush");
         bareSprite = Resources.Load<Sprite>("World/BerryBushBare");
-        ShowFullLook();
+        if (body != null && berrySprite != null) body.sprite = berrySprite;
     }
 
     public void Hit()
@@ -87,6 +75,7 @@ public class YardBush : MonoBehaviour
         if (left > 0) return;
         dying = true;
         die = 0.14f;
+        regrowAt = -1f;
         YardPick.CancelIf(this);
     }
 
@@ -108,9 +97,10 @@ public class YardBush : MonoBehaviour
             Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             YardTwig.Spawn(origin, dir, "thatch", "Items/Thatch", 0.45f);
         }
+        if (berry && picks == 0) DropBerries();
     }
 
-    // Right-click menu. Only offers Pick while the bush can still be picked.
+    // Right-click menu. Only offers Pick while the berry bush can still be picked.
     public void OpenMenu()
     {
         if (!CanPick)
@@ -140,84 +130,39 @@ public class YardBush : MonoBehaviour
         return transform.position;
     }
 
-    // The pick finished. Give this pick's yield and count it.
+    // The pick finished. Give the berries and leave the bush bare until they regrow.
     public void FinishPick()
     {
         if (!CanPick) return;
-        GivePicked(picks);
+        DropBerries();
         picks++;
         // The regrow timer starts at the first pick of a growth cycle.
         if (regrowAt < 0f && YardTime.Current != null)
-            regrowAt = YardTime.Current.GameMinutes + RegrowDays * 1440f;
-        ShowPickedLook();
+            regrowAt = YardTime.Current.GameMinutes + YardTuning.Current.berries.berryRegrowDays * 1440f;
+        if (body != null && bareSprite != null) body.sprite = bareSprite;
     }
 
-    protected virtual float RegrowDays
+    void DropBerries()
     {
-        get { return berry ? YardTuning.Current.berries.berryRegrowDays : YardTuning.Current.picking.bushRegrowDays; }
-    }
-
-    // First pick gives twigs, every later pick in the cycle gives thatch.
-    protected virtual void GivePicked(int pickIndex)
-    {
-        if (berry && pickIndex >= BerryPicks())
-        {
-            // Berries are gone: the next picks give twigs, then thatch, like a normal bush.
-            pickIndex -= BerryPicks();
-        }
-        else if (berry)
-        {
-            YardTuning.BerriesGroup b = YardTuning.Current.berries;
-            int lo = Mathf.Max(0, Mathf.Min(b.berriesMin, b.berriesMax));
-            int hi = Mathf.Max(b.berriesMin, b.berriesMax);
-            DropSome("berries", "Items/Berries", 0.4f, Random.Range(lo, hi + 1), 120f);
-            return;
-        }
-        YardTuning.PickingGroup p = YardTuning.Current.picking;
-        if (pickIndex == 0) DropSome("twig", "Items/Twig", 0.55f, p.firstPickTwigs, 120f);
-        else DropSome("thatch", "Items/Thatch", 0.45f, p.laterPickThatch, 90f);
-    }
-
-    protected void DropSome(string id, string spritePath, float lengthTiles, int count, float startAng)
-    {
+        YardTuning.BerriesGroup b = YardTuning.Current.berries;
+        int lo = Mathf.Max(0, Mathf.Min(b.berriesMin, b.berriesMax));
+        int hi = Mathf.Max(b.berriesMin, b.berriesMax);
+        int count = Random.Range(lo, hi + 1);
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         Vector2 origin = (Vector2)transform.position + Vector2.up * (tile * 0.2f);
         for (int i = 0; i < count; i++)
         {
-            float ang = startAng + 70f * i + Random.Range(-24f, 24f);
+            float ang = 120f + 70f * i + Random.Range(-24f, 24f);
             float rad = ang * Mathf.Deg2Rad;
-            YardTwig.Spawn(origin, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), id, spritePath, lengthTiles);
+            YardTwig.Spawn(origin, new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)), "berries", "Items/Berries", 0.4f);
         }
     }
-
-    protected virtual void ShowPickedLook()
-    {
-        if (berry)
-        {
-            if (body != null && picks > 0 && bareSprite != null) body.sprite = bareSprite;
-            return;
-        }
-        if (body != null && picks > 0 && pickedSprite != null) body.sprite = pickedSprite;
-    }
-
-    protected virtual void ShowFullLook()
-    {
-        if (berry)
-        {
-            if (body != null && berrySprite != null) body.sprite = berrySprite;
-            return;
-        }
-        if (body != null && fullSprite != null) body.sprite = fullSprite;
-    }
-
-    protected Sprite FullSprite { get { return fullSprite; } }
-    protected SpriteRenderer Body { get { return body; } }
 
     void Regrow()
     {
         picks = 0;
         regrowAt = -1f;
-        ShowFullLook();
+        if (body != null && berrySprite != null) body.sprite = berrySprite;
     }
 
     public static YardBush UnderCursor()
@@ -245,13 +190,13 @@ public class YardBush : MonoBehaviour
         return best;
     }
 
-    protected virtual void LateUpdate()
+    void LateUpdate()
     {
         if (body != null && body.sprite != null)
             body.sortingOrder = YardFit.FootOrder(body.bounds.min.y);
     }
 
-    protected virtual void Update()
+    void Update()
     {
         if (body == null) return;
         if (dying)
@@ -265,7 +210,7 @@ public class YardBush : MonoBehaviour
             }
             return;
         }
-        if (regrowAt >= 0f && YardTime.Current != null && YardTime.Current.GameMinutes >= regrowAt)
+        if (berry && regrowAt >= 0f && YardTime.Current != null && YardTime.Current.GameMinutes >= regrowAt)
             Regrow();
         if (flash > 0f)
         {

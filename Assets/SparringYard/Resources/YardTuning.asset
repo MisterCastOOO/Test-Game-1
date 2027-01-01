@@ -49,10 +49,6 @@ MonoBehaviour:
     boulderStones: 3
   picking:
     pickSeconds: 3
-    picksPerGrowth: 2
-    firstPickTwigs: 1
-    laterPickThatch: 1
-    bushRegrowDays: 1
   berries:
     berryBushChance: 0.333
     berriesMin: 2

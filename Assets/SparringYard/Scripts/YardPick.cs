@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Timed hand picking of a bush. Started by the Pick choice in the bush's right-click menu.
+// Timed hand picking of berries. Started by the Pick choice in the berry bush's right-click menu.
 // Shows a progress bar above the bush. Moving away, taking damage, or attacking cancels it
 // and gives nothing.
 public class YardPick : MonoBehaviour
@@ -51,7 +51,7 @@ public class YardPick : MonoBehaviour
 
     public static void Begin(YardBush bush, TopDownWalker player)
     {
-        if (current == null || bush == null || player == null) return;
+        if (current == null || bush == null || player == null || !bush.CanPick) return;
         current.StartPick(bush, player);
     }
 
