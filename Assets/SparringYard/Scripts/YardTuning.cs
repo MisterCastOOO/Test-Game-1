@@ -245,7 +245,7 @@ public class YardTuning : ScriptableObject
     {
         // TESTING ONLY. Turn off before moving this branch to main-test.
         [Tooltip("TESTING ONLY. Spawns one skeleton near the player when the yard starts, which walks over and attacks. Turn off before moving to main-test. Normal skeleton spawning stays disabled.")]
-        public bool debugSpawnTestSkeleton = true;
+        public bool debugSpawnTestSkeleton = false;
     }
 
     [System.Serializable]
