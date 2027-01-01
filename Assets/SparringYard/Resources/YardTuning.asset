@@ -265,6 +265,7 @@ MonoBehaviour:
     debugSpawnTestSkeleton: 0
     debugWorldEdgeTeleport: 1
     debugMapRevealLocation: 1
+    debugAutoplayBot: 1
   cooking:
     rawMeatHunger: 15
     cookedMeatHunger: 45

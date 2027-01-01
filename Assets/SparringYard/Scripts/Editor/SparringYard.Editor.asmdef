@@ -1,0 +1,10 @@
+{
+  "name": "SparringYard.Editor",
+  "references": [
+    "SparringYard"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

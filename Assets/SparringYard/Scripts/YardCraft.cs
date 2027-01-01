@@ -539,6 +539,21 @@ public partial class YardCraft : MonoBehaviour
         return !SkillLocked(r) && HasIngredients(pack, r);
     }
 
+    public bool TryCraft(string recipeId)
+    {
+        for (int i = 0; i < recipes.Length; i++)
+        {
+            if (recipes[i].id != recipeId) continue;
+            int before = 0;
+            YardPack pack = Object.FindObjectOfType<YardPack>();
+            if (pack != null) before = pack.Count(recipeId);
+            Make(i);
+            pack = Object.FindObjectOfType<YardPack>();
+            return pack != null && pack.Count(recipeId) > before;
+        }
+        return false;
+    }
+
     public void Make(int index)
     {
         if (index < 0 || index >= recipes.Length) return;

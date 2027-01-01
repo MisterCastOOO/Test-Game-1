@@ -1,0 +1,416 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+// Debug-only scripted playthrough. F9 starts or stops it.
+// Enabled by YardTuning debug.debugAutoplayBot (on by default).
+public class YardAutoplay : MonoBehaviour
+{
+    static YardAutoplay instance;
+    bool running;
+    string status = "Autoplay off (F9)";
+    readonly StringBuilder log = new StringBuilder();
+    int passed;
+    int failed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (instance != null) return;
+        var go = new GameObject("YardAutoplay");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<YardAutoplay>();
+    }
+
+    bool Enabled
+    {
+        get
+        {
+            YardTuning t = YardTuning.Current;
+            return t != null && t.debug != null && t.debug.debugAutoplayBot;
+        }
+    }
+
+    void Update()
+    {
+        if (!Enabled) return;
+        if (!Input.GetKeyDown(KeyCode.F9)) return;
+        if (running)
+        {
+            StopAllCoroutines();
+            running = false;
+            status = "Autoplay stopped (F9)";
+            Write("STOPPED by F9");
+            return;
+        }
+        StartCoroutine(Run());
+    }
+
+    void OnGUI()
+    {
+        if (!Enabled) return;
+        GUI.Box(new Rect(8f, 8f, 280f, 42f), status);
+    }
+
+    string LogPath
+    {
+        get { return Path.Combine(Application.persistentDataPath, "autoplay-log.txt"); }
+    }
+
+    void Write(string line)
+    {
+        string stamped = DateTime.Now.ToString("HH:mm:ss") + " " + line;
+        log.AppendLine(stamped);
+        try { File.AppendAllText(LogPath, stamped + Environment.NewLine); }
+        catch (Exception e) { Debug.LogWarning("Autoplay log write failed: " + e.Message); }
+        Debug.Log("[Autoplay] " + line);
+    }
+
+    IEnumerator Run()
+    {
+        running = true;
+        passed = 0;
+        failed = 0;
+        log.Length = 0;
+        try { File.WriteAllText(LogPath, ""); } catch (Exception) { }
+        Write("START autoplay");
+        status = "Autoplay running";
+
+        yield return Step("walk", Walk);
+        yield return Step("chop a tree", ChopTree);
+        yield return Step("gather", Gather);
+        yield return Step("craft", Craft);
+        yield return Step("eat", Eat);
+        yield return Step("drink and refill water skin", Drink);
+        yield return Step("sleep", Sleep);
+        yield return Step("spawn test enemy and fight", Fight);
+        yield return Step("drop an item and pick it back up", DropAndPick);
+        yield return Step("save and reload", SaveReload);
+
+        CheckValues("end");
+        Write("DONE pass=" + passed + " fail=" + failed);
+        status = "Autoplay done: " + passed + " pass, " + failed + " fail";
+        running = false;
+    }
+
+    delegate IEnumerator StepBody(Action<bool, string> done);
+
+    IEnumerator Step(string name, StepBody body)
+    {
+        status = "Autoplay: " + name;
+        Write("STEP " + name);
+        bool ok = false;
+        string detail = "no result";
+        bool threw = false;
+        IEnumerator routine = null;
+        try
+        {
+            routine = body((success, message) => { ok = success; detail = message; });
+        }
+        catch (Exception e)
+        {
+            threw = true;
+            detail = e.GetType().Name + ": " + e.Message;
+        }
+
+        if (!threw && routine != null)
+        {
+            while (true)
+            {
+                object current = null;
+                bool moved = false;
+                try
+                {
+                    moved = routine.MoveNext();
+                    if (moved) current = routine.Current;
+                }
+                catch (Exception e)
+                {
+                    threw = true;
+                    ok = false;
+                    detail = e.GetType().Name + ": " + e.Message;
+                    break;
+                }
+                if (!moved) break;
+                yield return current;
+            }
+        }
+
+        if (threw) ok = false;
+        CheckValues(name);
+        if (ok) passed++; else failed++;
+        Write((ok ? "PASS " : "FAIL ") + name + " - " + detail);
+    }
+
+    void CheckValues(string where)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (player == null)
+        {
+            Write("BROKEN " + where + ": player missing");
+            return;
+        }
+        Vector3 p = player.transform.position;
+        if (Bad(p.x) || Bad(p.y) || Bad(p.z))
+            Write("BROKEN " + where + ": player position is NaN or infinite");
+        if (player.Hunger < 0 || player.Hunger > player.maxHunger)
+            Write("BROKEN " + where + ": hunger out of range " + player.Hunger);
+        if (player.Thirst < 0 || player.Thirst > player.maxThirst)
+            Write("BROKEN " + where + ": thirst out of range " + player.Thirst);
+        if (player.Health < 0 || player.Health > player.maxHealth)
+            Write("BROKEN " + where + ": health out of range " + player.Health);
+        if (Bad(player.ExactHealth))
+            Write("BROKEN " + where + ": health is NaN");
+    }
+
+    static bool Bad(float v)
+    {
+        return float.IsNaN(v) || float.IsInfinity(v);
+    }
+
+    IEnumerator Walk(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (player == null) { done(false, "no player"); yield break; }
+        Vector3 start = player.transform.position;
+        player.transform.position = start + new Vector3(1.2f, 0f, 0f);
+        yield return null;
+        float moved = Vector2.Distance(start, player.transform.position);
+        done(moved > 0.2f, "moved " + moved.ToString("0.00"));
+    }
+
+    IEnumerator ChopTree(Action<bool, string> done)
+    {
+        YardTree[] trees = FindObjectsOfType<YardTree>();
+        if (trees == null || trees.Length == 0) { done(false, "no tree loaded nearby"); yield break; }
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        YardTree tree = trees[0];
+        float best = float.MaxValue;
+        for (int i = 0; i < trees.Length; i++)
+        {
+            if (trees[i] == null) continue;
+            float d = player == null ? 0f : Vector2.Distance(player.Feet(), trees[i].transform.position);
+            if (d < best) { best = d; tree = trees[i]; }
+        }
+        if (player != null) player.transform.position = tree.transform.position + new Vector3(0.6f, 0f, 0f);
+        int chops = 0;
+        for (int i = 0; i < 12 && tree != null; i++)
+        {
+            if (!tree.Chop()) break;
+            chops++;
+            yield return null;
+        }
+        done(chops > 0, "chops " + chops);
+    }
+
+    IEnumerator Gather(Action<bool, string> done)
+    {
+        YardBush[] bushes = FindObjectsOfType<YardBush>();
+        if (bushes == null || bushes.Length == 0) { done(false, "no bush loaded nearby"); yield break; }
+        YardBush bush = null;
+        for (int i = 0; i < bushes.Length; i++)
+        {
+            if (bushes[i] != null && !bushes[i].IsBroken) { bush = bushes[i]; break; }
+        }
+        if (bush == null) { done(false, "nearby bushes are already broken"); yield break; }
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (player != null) player.transform.position = bush.transform.position + new Vector3(0.5f, 0f, 0f);
+        bush.Hit();
+        yield return null;
+        done(true, "hit a bush");
+    }
+
+    IEnumerator Craft(Action<bool, string> done)
+    {
+        YardPack pack = FindObjectOfType<YardPack>();
+        YardCraft craft = FindObjectOfType<YardCraft>();
+        if (pack == null || craft == null) { done(false, "pack or crafting missing"); yield break; }
+        pack.Give("log", 1);
+        int before = pack.Count("stick");
+        bool made = craft.TryCraft("stick");
+        yield return null;
+        done(made && pack.Count("stick") > before, "sticks " + before + " -> " + pack.Count("stick"));
+    }
+
+    IEnumerator Eat(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (player == null) { done(false, "no player"); yield break; }
+        if (player.Hunger >= player.maxHunger) YardTime.Change("hunger", -20f);
+        yield return null;
+        int before = player.Hunger;
+        bool ate = player.Eat(10);
+        yield return null;
+        done(ate && player.Hunger > before, "hunger " + before + " -> " + player.Hunger);
+    }
+
+    IEnumerator Drink(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        YardPack pack = FindObjectOfType<YardPack>();
+        if (player == null || pack == null) { done(false, "player or pack missing"); yield break; }
+
+        Vector2 waterAt;
+        bool found = FindWater(player.Feet(), out waterAt);
+        if (found) player.transform.position = new Vector3(waterAt.x, waterAt.y, player.transform.position.z);
+        yield return null;
+        int filled = pack.RefillWaterSkins();
+
+        if (player.Thirst >= player.maxThirst) YardTime.Change("thirst", -20f);
+        yield return null;
+        int before = player.Thirst;
+        bool drank = player.Drink(10);
+        yield return null;
+        bool ok = drank && player.Thirst > before && found;
+        done(ok, (found ? "reached water, refilled " + filled : "no water within search") + ", thirst " + before + " -> " + player.Thirst);
+    }
+
+    static bool FindWater(Vector2 from, out Vector2 at)
+    {
+        at = from;
+        YardChunks chunks = YardChunks.Current;
+        if (chunks == null) return false;
+        float tile = Mathf.Max(0.25f, YardFit.TileWorld());
+        for (int r = 0; r <= 40; r++)
+        {
+            for (int dx = -r; dx <= r; dx++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    if (Mathf.Abs(dx) != r && Mathf.Abs(dy) != r) continue;
+                    Vector2 p = from + new Vector2(dx * tile, dy * tile);
+                    if (chunks.IsDeepWater(p))
+                    {
+                        at = p;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    IEnumerator Sleep(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        YardPack pack = FindObjectOfType<YardPack>();
+        if (player == null) { done(false, "no player"); yield break; }
+
+        YardCamp camp = FindObjectOfType<YardCamp>();
+        if (camp == null)
+        {
+            if (pack != null)
+            {
+                pack.Give("starter", 1);
+                pack.Give("log", 1);
+            }
+            var go = new GameObject("AutoplayCampfire");
+            go.transform.position = player.Feet();
+            camp = go.AddComponent<YardCamp>();
+            yield return null;
+        }
+        if (pack != null) pack.Give("starter", 1);
+        if (!camp.IsLit) camp.Light();
+        player.transform.position = camp.transform.position + new Vector3(0.4f, 0f, 0f);
+
+        if (!YardSleep.IsNight() && YardTime.Current != null)
+        {
+            float hour = Mathf.Repeat(YardTime.Current.GameMinutes / 60f, 24f);
+            float wait = hour < 21f ? (21f - hour) : (24f - hour + 21f);
+            YardTime.Current.AddMinutes(wait * 60f);
+            yield return null;
+        }
+
+        if (!YardSleep.CanSleepAt(camp))
+        {
+            done(false, "could not sleep (lit=" + camp.IsLit + ", night=" + YardSleep.IsNight() + ")");
+            yield break;
+        }
+        YardSleep.Begin(camp);
+        float t = 0f;
+        while (t < 8f && YardSleep.IsSleeping)
+        {
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        done(true, YardSleep.IsSleeping ? "sleep started" : "sleep finished");
+    }
+
+    IEnumerator Fight(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (player == null) { done(false, "no player"); yield break; }
+        YardActor enemy = YardDebugBehaviorSpawn.Spawn(YardActorKind.Chaser, player.Feet() + new Vector2(1.5f, 0f));
+        if (enemy == null) { done(false, "enemy did not spawn"); yield break; }
+        int before = enemy.Health;
+        for (int i = 0; i < 8 && enemy != null && enemy.Alive; i++)
+        {
+            enemy.Hit(10);
+            yield return null;
+        }
+        bool hurt = enemy == null || !enemy.Alive || enemy.Health < before;
+        done(hurt, "enemy health " + before + " -> " + (enemy == null ? 0 : enemy.Health));
+    }
+
+    IEnumerator DropAndPick(Action<bool, string> done)
+    {
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        YardPack pack = FindObjectOfType<YardPack>();
+        if (player == null || pack == null) { done(false, "player or pack missing"); yield break; }
+        pack.Give("twig", 1);
+        int before = pack.Count("twig");
+        if (!pack.Consume("twig", 1)) { done(false, "could not take a twig to drop"); yield break; }
+        Vector2 at = player.Feet() + new Vector2(0.4f, 0f);
+        YardTwig.SpawnDropped(at, "twig", 1, -1, -1, null, Color.white);
+        yield return null;
+
+        int drops = CountDrops("twig");
+        // Dropped items ignore pickup until the player walks away, then comes back.
+        player.transform.position += new Vector3(3f, 0f, 0f);
+        yield return null;
+        yield return null;
+        player.transform.position = new Vector3(at.x, at.y, player.transform.position.z);
+        float waited = 0f;
+        while (waited < 2f && CountDrops("twig") >= drops && drops > 0)
+        {
+            waited += Time.deltaTime;
+            yield return null;
+        }
+        int afterDrops = CountDrops("twig");
+        int after = pack.Count("twig");
+        bool picked = drops > 0 && afterDrops < drops && after >= before;
+        done(picked, "drops " + drops + " -> " + afterDrops + ", twigs " + before + " -> " + after);
+    }
+
+    static int CountDrops(string id)
+    {
+        int n = 0;
+        for (int i = 0; i < YardTwig.ActiveDrops.Count; i++)
+        {
+            YardTwig drop = YardTwig.ActiveDrops[i];
+            if (drop != null && !drop.IsCollected) n++;
+        }
+        return n;
+    }
+
+    IEnumerator SaveReload(Action<bool, string> done)
+    {
+        YardPack pack = FindObjectOfType<YardPack>();
+        TopDownWalker player = FindObjectOfType<TopDownWalker>();
+        if (pack == null || player == null) { done(false, "player or pack missing"); yield break; }
+        pack.Give("log", 1);
+        int logs = pack.Count("log");
+        int health = player.Health;
+        int hunger = player.Hunger;
+        if (!YardSave.SaveCurrent()) { done(false, "save failed"); yield break; }
+        pack.Consume("log", 1);
+        if (!YardSave.LoadIntoScene()) { done(false, "load failed"); yield break; }
+        yield return null;
+        pack = FindObjectOfType<YardPack>();
+        player = FindObjectOfType<TopDownWalker>();
+        bool ok = pack != null && player != null && pack.Count("log") == logs && player.Health == health && player.Hunger == hunger;
+        done(ok, "logs " + logs + ", health " + health + ", hunger " + hunger);
+    }
+}

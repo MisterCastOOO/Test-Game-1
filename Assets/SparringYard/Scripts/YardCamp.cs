@@ -593,6 +593,9 @@ public class YardCamp : MonoBehaviour
     }
 
     public bool IsLit { get { return stage == Stage.Lit; } }
+    public float FuelMinutesLeft { get { return TotalFuel(); } }
+    // Applies fuel burned since the last check. Used by smoke tests and the autoplay bot.
+    public void ApplyBurn() { Burn(); }
     public bool IsSheltered { get { return false; } } // Hook for future camp shelter card.
 
     public void ExtinguishKeepFuel()

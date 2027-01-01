@@ -528,6 +528,9 @@ public class YardTuning : ScriptableObject
         // DEBUG ONLY. F10 reveals a test location on the world map, to test RevealLocation icons on top of the fog.
         [Tooltip("DEBUG ONLY. F10 reveals a test location on the world map (M), shown as a marker even on fog. Turn off before release.")]
         public bool debugMapRevealLocation = true;
+
+        [Tooltip("DEBUG ONLY. F9 starts or stops the autoplay bot. Turn off before release.")]
+        public bool debugAutoplayBot = true;
     }
 
     [System.Serializable]
