@@ -70,6 +70,7 @@ public class YardAutoplay : MonoBehaviour
 
     IEnumerator Run()
     {
+        YardSave.UseIsolatedSave();
         running = true;
         passed = 0;
         failed = 0;

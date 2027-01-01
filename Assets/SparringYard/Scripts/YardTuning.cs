@@ -1884,6 +1884,55 @@ public class PickingGroup
         public string guardLootCounts = "2,1";
     }
 
+    [System.Serializable]
+    public class StatusPanelGroup
+    {
+        [Tooltip("Screen anchor: (1, 1) is top-right, (0, 1) is top-left. Use a top anchor.")]
+        public Vector2 anchor = new Vector2(1.0f, 1.0f);
+        [Tooltip("Offset from the screen anchor in reference-resolution pixels.")]
+        public Vector2 position = new Vector2(-24.0f, -24.0f);
+        public Vector2 referenceResolution = new Vector2(1920.0f, 1080.0f);
+        public float scaleMatch = 0.5f;
+        public int sortingOrder = 100;
+        [Tooltip("Use 16 px icons instead of 24 px icons.")]
+        public bool smallIcons = false;
+        [Tooltip("Leave off until Torrence approves the Resources/StatusUI art.")]
+        public bool useApprovedStatusArt = false;
+        public float width = 230.0f;
+        public float rowHeight = 26.0f;
+        public float padding = 8.0f;
+        public float gap = 7.0f;
+        public float barHeight = 6.0f;
+        public float valueWidth = 38.0f;
+        public int fontSize = 15;
+        public int iconFontSize = 13;
+        public float borderWidth = 2.0f;
+        public float indicatorSpacing = 5.0f;
+        public float indicatorTextWidth = 24.0f;
+        public float tooltipWidth = 280.0f;
+        public float tooltipHeight = 150.0f;
+        public int tooltipFontSize = 16;
+        [Tooltip("Clock position measured from the top-right corner.")]
+        public Vector2 clockPosition = new Vector2(-266.0f, -24.0f);
+        [Tooltip("Message position measured from the top-right corner.")]
+        public Vector2 messagePosition = new Vector2(-266.0f, -250.0f);
+        [Tooltip("At or below this fraction, a stat is low.")]
+        public float lowThreshold = 0.4f;
+        [Tooltip("At or below this fraction, a stat is critical.")]
+        public float criticalThreshold = 0.2f;
+        public Color backgroundColor = new Color(0.09f, 0.08f, 0.07f, 0.92f);
+        public Color borderColor = new Color(0.43f, 0.35f, 0.24f, 1.0f);
+        public Color trackColor = new Color(0.22f, 0.2f, 0.18f, 1.0f);
+        public Color textColor = new Color(0.94f, 0.9f, 0.8f, 1.0f);
+        public Color iconTextColor = new Color(0.08f, 0.07f, 0.06f, 1.0f);
+        public Color normalColor = new Color(0.57f, 0.7f, 0.43f, 1.0f);
+        public Color lowColor = new Color(0.88f, 0.66f, 0.28f, 1.0f);
+        public Color criticalColor = new Color(0.88f, 0.32f, 0.27f, 1.0f);
+        public Color artTint = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
+    public StatusPanelGroup statusPanel = new StatusPanelGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

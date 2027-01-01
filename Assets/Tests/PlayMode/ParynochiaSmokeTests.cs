@@ -8,30 +8,20 @@ using UnityEngine.TestTools;
 // Play-mode smoke tests. Run from Window > General > Test Runner > PlayMode.
 public class ParynochiaSmokeTests
 {
-    string backupPath;
-    bool hadBackup;
-
     [UnitySetUp]
     public IEnumerator SetUp()
     {
-        backupPath = YardSave.FilePath + ".smoke-backup";
-        hadBackup = File.Exists(YardSave.FilePath);
-        if (hadBackup) File.Copy(YardSave.FilePath, backupPath, true);
+        YardSave.UseIsolatedSave();
+        if (File.Exists(YardSave.FilePath)) File.Delete(YardSave.FilePath);
         yield return null;
     }
 
     [UnityTearDown]
     public IEnumerator TearDown()
     {
-        if (hadBackup && File.Exists(backupPath))
-        {
-            File.Copy(backupPath, YardSave.FilePath, true);
-            File.Delete(backupPath);
-        }
-        else if (!hadBackup && File.Exists(YardSave.FilePath))
-        {
-            File.Delete(YardSave.FilePath);
-        }
+        // Leave isolation on: quitting Play mode autosaves the test world.
+        // The main menu restores the player's save file.
+        if (File.Exists(YardSave.FilePath)) File.Delete(YardSave.FilePath);
         yield return null;
     }
 

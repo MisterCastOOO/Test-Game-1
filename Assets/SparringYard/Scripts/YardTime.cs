@@ -252,7 +252,7 @@ public class YardTime : MonoBehaviour
         rt.anchorMin = new Vector2(1f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(1f, 1f);
-        rt.anchoredPosition = new Vector2(-36f, -108f);
+        rt.anchoredPosition = YardTuning.Current.statusPanel.clockPosition;
         rt.sizeDelta = new Vector2(360f, 32f);
         clock.text = "Day 1   06:00";
     }

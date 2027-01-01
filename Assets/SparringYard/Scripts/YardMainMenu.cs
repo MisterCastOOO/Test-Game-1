@@ -29,6 +29,7 @@ public class YardMainMenu : MonoBehaviour
 
     void Start()
     {
+        YardSave.UsePlayerSave();
         YardSave.ApplyVolume();
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -151,6 +152,7 @@ public class YardMainMenu : MonoBehaviour
 
     void ContinueGame()
     {
+        YardSave.UsePlayerSave();
         YardCharacterData.Clear();
         YardSave.PendingLoad = true;
         SceneManager.LoadScene(YardSave.YardScene);
@@ -171,6 +173,7 @@ public class YardMainMenu : MonoBehaviour
 
     void StartCreatedGame(string enteredSeed, YardCharacterData.Choice choice)
     {
+        YardSave.UsePlayerSave();
         YardSave.PendingLoad = false;
         if (!YardSave.CreateNew(enteredSeed, choice))
         {
@@ -197,6 +200,7 @@ public class YardMainMenu : MonoBehaviour
 
     void NewGame()
     {
+        YardSave.UsePlayerSave();
         YardSave.PendingLoad = false;
         if (!YardSave.CreateNew(seedInput != null ? seedInput.text : null)) return;
         SceneManager.LoadScene(YardSave.YardScene);

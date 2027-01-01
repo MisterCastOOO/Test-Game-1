@@ -574,3 +574,38 @@ MonoBehaviour:
     fleerLootCounts: 1
     guardLootIds: stone,stick
     guardLootCounts: 2,1
+  statusPanel:
+    anchor: {x: 1, y: 1}
+    position: {x: -24, y: -24}
+    referenceResolution: {x: 1920, y: 1080}
+    scaleMatch: 0.5
+    sortingOrder: 100
+    smallIcons: 0
+    useApprovedStatusArt: 0
+    width: 230
+    rowHeight: 26
+    padding: 8
+    gap: 7
+    barHeight: 6
+    valueWidth: 38
+    fontSize: 15
+    iconFontSize: 13
+    borderWidth: 2
+    indicatorSpacing: 5
+    indicatorTextWidth: 24
+    tooltipWidth: 280
+    tooltipHeight: 150
+    tooltipFontSize: 16
+    clockPosition: {x: -266, y: -24}
+    messagePosition: {x: -266, y: -250}
+    lowThreshold: 0.4
+    criticalThreshold: 0.2
+    backgroundColor: {r: 0.09, g: 0.08, b: 0.07, a: 0.92}
+    borderColor: {r: 0.43, g: 0.35, b: 0.24, a: 1}
+    trackColor: {r: 0.22, g: 0.2, b: 0.18, a: 1}
+    textColor: {r: 0.94, g: 0.9, b: 0.8, a: 1}
+    iconTextColor: {r: 0.08, g: 0.07, b: 0.06, a: 1}
+    normalColor: {r: 0.57, g: 0.7, b: 0.43, a: 1}
+    lowColor: {r: 0.88, g: 0.66, b: 0.28, a: 1}
+    criticalColor: {r: 0.88, g: 0.32, b: 0.27, a: 1}
+    artTint: {r: 1, g: 1, b: 1, a: 1}

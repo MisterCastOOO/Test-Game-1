@@ -396,9 +396,23 @@ public static class YardSave
         return SceneManager.GetActiveScene().name == MenuScene;
     }
 
+    static bool isolatedSave;
+
+    // Autoplay and tests stay on a separate save, including later autosaves,
+    // until the player returns to the main menu or starts a normal game there.
+    public static void UseIsolatedSave() { isolatedSave = true; }
+    public static void UsePlayerSave() { isolatedSave = false; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetSaveIsolation() { isolatedSave = false; }
+
     public static string FilePath
     {
-        get { return Path.Combine(Application.persistentDataPath, "sparring-yard-save.json"); }
+        get
+        {
+            return Path.Combine(Application.persistentDataPath,
+                isolatedSave ? "sparring-yard-save-autoplay.json" : "sparring-yard-save.json");
+        }
     }
 
     public static bool HasSave()
@@ -819,6 +833,7 @@ public class YardSaveRunner : MonoBehaviour
 
     static void Enter(Scene scene, LoadSceneMode mode)
     {
+        if (scene.name == YardSave.MenuScene) YardSave.UsePlayerSave();
         if (scene.name != YardSave.YardScene) return;
         if (UnityEngine.Object.FindObjectOfType<YardSaveRunner>() != null) return;
         var go = new GameObject("YardSaveRunner");

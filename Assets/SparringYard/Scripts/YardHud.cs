@@ -30,6 +30,7 @@ public partial class YardHud : MonoBehaviour
     readonly Image[] woundIcons = new Image[3];
     Text woundTip;
     TopDownWalker player;
+    YardStatusPanel statusPanel;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -101,7 +102,7 @@ public partial class YardHud : MonoBehaviour
         rt.anchorMin = new Vector2(1f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(1f, 1f);
-        rt.anchoredPosition = new Vector2(-28f, -285f);
+        rt.anchoredPosition = YardTuning.Current.statusPanel.messagePosition;
         rt.sizeDelta = new Vector2(800f, 80f);
         go.SetActive(false);
         if (pendingMessage != null)
@@ -115,6 +116,9 @@ public partial class YardHud : MonoBehaviour
     {
         BuildSkills();
         BuildMessages();
+        statusPanel = gameObject.AddComponent<YardStatusPanel>();
+        // The compact panel replaces the old survival bars. Skills and messages remain.
+        if (statusPanel != null) return;
         Sprite[] bars = Resources.LoadAll<Sprite>("UI");
         if (bars == null || bars.Length == 0) return;
         Sprite bar = bars[0];
@@ -481,6 +485,7 @@ public partial class YardHud : MonoBehaviour
         UpdateSkills();
         if (messageText != null && messageText.gameObject.activeSelf && Time.unscaledTime >= messageUntil)
             messageText.gameObject.SetActive(false);
+        if (statusPanel != null) return;
         if (woundsText != null) UpdateWounds();
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
