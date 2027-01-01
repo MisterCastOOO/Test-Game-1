@@ -1876,7 +1876,7 @@ public class PickingGroup
         public float barHeight = 6.0f;
         public float valueWidth = 38.0f;
         public int fontSize = 15;
-        public int iconFontSize = 13;
+        public int iconFontSize = 19;
         public float borderWidth = 2.0f;
         public float indicatorSpacing = 5.0f;
         public float indicatorTextWidth = 24.0f;
@@ -1895,7 +1895,8 @@ public class PickingGroup
         public Color borderColor = new Color(0.43f, 0.35f, 0.24f, 1.0f);
         public Color trackColor = new Color(0.22f, 0.2f, 0.18f, 1.0f);
         public Color textColor = new Color(0.94f, 0.9f, 0.8f, 1.0f);
-        public Color iconTextColor = new Color(0.08f, 0.07f, 0.06f, 1.0f);
+        public Color iconTextColor = new Color(1.0f, 0.98f, 0.92f, 1.0f);
+        public Color iconOutlineColor = new Color(0.05f, 0.04f, 0.03f, 1.0f);
         public Color normalColor = new Color(0.57f, 0.7f, 0.43f, 1.0f);
         public Color lowColor = new Color(0.88f, 0.66f, 0.28f, 1.0f);
         public Color criticalColor = new Color(0.88f, 0.32f, 0.27f, 1.0f);

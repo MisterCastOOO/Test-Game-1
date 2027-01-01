@@ -93,6 +93,7 @@ public class YardStatusPanel : MonoBehaviour
         float size = IconSize();
         row.icon = Box(row.root.transform, "Icon", t.padding, (t.rowHeight - size) / 2f, size, size, t.normalColor);
         row.letter = Label(row.icon.transform, "Letter", 0f, 0f, size, size, t.iconFontSize, TextAnchor.MiddleCenter, t.iconTextColor);
+        AddLetterOutline(row.letter);
         row.letter.text = Letters[i];
         float barX = t.padding + size + t.gap;
         float barWidth = Mathf.Max(1f, t.width - barX - t.gap - t.valueWidth - t.padding);
@@ -113,6 +114,7 @@ public class YardStatusPanel : MonoBehaviour
         float size = IconSize();
         row.icon = Box(row.root.transform, "Icon", 0f, (t.rowHeight - size) / 2f, size, size, t.lowColor);
         row.letter = Label(row.icon.transform, "Letter", 0f, 0f, size, size, t.iconFontSize, TextAnchor.MiddleCenter, t.iconTextColor);
+        AddLetterOutline(row.letter);
         row.letter.text = letter;
         row.value = Label(row.root.transform, "Count", size + t.indicatorSpacing, 0f,
             t.indicatorTextWidth, t.rowHeight, t.fontSize, TextAnchor.MiddleLeft, t.textColor);
@@ -341,6 +343,15 @@ public class YardStatusPanel : MonoBehaviour
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(x, -y);
         rt.sizeDelta = new Vector2(w, h);
+    }
+
+    // Dark outline so the placeholder letters stay readable on green, yellow and red icons.
+    static void AddLetterOutline(Text letter)
+    {
+        if (letter == null) return;
+        Outline outline = letter.gameObject.AddComponent<Outline>();
+        outline.effectColor = YardTuning.Current.statusPanel.iconOutlineColor;
+        outline.effectDistance = new Vector2(1.2f, -1.2f);
     }
 
     static Image Box(Transform parent, string name, float x, float y, float w, float h, Color color)

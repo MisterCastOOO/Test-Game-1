@@ -576,7 +576,7 @@ MonoBehaviour:
     barHeight: 6
     valueWidth: 38
     fontSize: 15
-    iconFontSize: 13
+    iconFontSize: 19
     borderWidth: 2
     indicatorSpacing: 5
     indicatorTextWidth: 24
@@ -591,7 +591,8 @@ MonoBehaviour:
     borderColor: {r: 0.43, g: 0.35, b: 0.24, a: 1}
     trackColor: {r: 0.22, g: 0.2, b: 0.18, a: 1}
     textColor: {r: 0.94, g: 0.9, b: 0.8, a: 1}
-    iconTextColor: {r: 0.08, g: 0.07, b: 0.06, a: 1}
+    iconTextColor: {r: 1, g: 0.98, b: 0.92, a: 1}
+    iconOutlineColor: {r: 0.05, g: 0.04, b: 0.03, a: 1}
     normalColor: {r: 0.57, g: 0.7, b: 0.43, a: 1}
     lowColor: {r: 0.88, g: 0.66, b: 0.28, a: 1}
     criticalColor: {r: 0.88, g: 0.32, b: 0.27, a: 1}

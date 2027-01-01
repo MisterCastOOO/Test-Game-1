@@ -193,7 +193,7 @@ public class YardAutoplay : MonoBehaviour
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
         if (player == null) { done(false, "no player"); yield break; }
         Vector3 start = player.transform.position;
-        player.transform.position = start + new Vector3(1.2f, 0f, 0f);
+        TeleportFeet(player, player.Feet() + new Vector2(1.2f, 0f));
         yield return null;
         float moved = Vector2.Distance(start, player.transform.position);
         done(moved > 0.2f, "moved " + moved.ToString("0.00"));
@@ -212,7 +212,7 @@ public class YardAutoplay : MonoBehaviour
             float d = player == null ? 0f : Vector2.Distance(player.Feet(), trees[i].transform.position);
             if (d < best) { best = d; tree = trees[i]; }
         }
-        if (player != null) player.transform.position = tree.transform.position + new Vector3(0.6f, 0f, 0f);
+        if (player != null) TeleportFeet(player, (Vector2)tree.transform.position + new Vector2(0.6f, 0f));
         int chops = 0;
         for (int i = 0; i < 12 && tree != null; i++)
         {
@@ -234,7 +234,7 @@ public class YardAutoplay : MonoBehaviour
         }
         if (bush == null) { done(false, "nearby bushes are already broken"); yield break; }
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
-        if (player != null) player.transform.position = bush.transform.position + new Vector3(0.5f, 0f, 0f);
+        if (player != null) TeleportFeet(player, (Vector2)bush.transform.position + new Vector2(0.5f, 0f));
         bush.Hit();
         yield return null;
         done(true, "hit a bush");
@@ -272,7 +272,10 @@ public class YardAutoplay : MonoBehaviour
 
         Vector2 waterAt;
         bool found = FindWater(player.Feet(), out waterAt);
-        if (found) player.transform.position = new Vector3(waterAt.x, waterAt.y, player.transform.position.z);
+        Vector2 shore;
+        if (found && FindWalkableNear(waterAt, player.Feet(), out shore))
+            player.transform.position = new Vector3(shore.x, shore.y + FeetOffset(player), player.transform.position.z);
+        else if (found) found = false;
         yield return null;
         int filled = pack.RefillWaterSkins();
 
@@ -283,6 +286,54 @@ public class YardAutoplay : MonoBehaviour
         yield return null;
         bool ok = drank && player.Thirst > before && found;
         done(ok, (found ? "reached water, refilled " + filled : "no water within search") + ", thirst " + before + " -> " + player.Thirst);
+    }
+
+    // Moves the player only onto walkable land, using the nearest walkable spot if needed.
+    static void TeleportFeet(TopDownWalker player, Vector2 feet)
+    {
+        if (player == null) return;
+        Vector2 at;
+        if (!FindWalkableNear(feet, player.Feet(), out at)) return;
+        player.transform.position = new Vector3(at.x, at.y + FeetOffset(player), player.transform.position.z);
+    }
+
+    static float FeetOffset(TopDownWalker player)
+    {
+        return player.transform.position.y - player.Feet().y;
+    }
+
+    static bool Walkable(Vector2 feet)
+    {
+        YardChunks chunks = YardChunks.Current;
+        if (chunks == null) return true;
+        if (chunks.IsDeepWater(feet)) return false;
+        if (YardWorldBounds.IsDeepOceanBorder(feet)) return false;
+        if (chunks.UsesBiomes && !YardWorldBounds.IsInsideWorld(feet)) return false;
+        return true;
+    }
+
+    // Nearest walkable land to a point, preferring spots close to the preferred stand position.
+    static bool FindWalkableNear(Vector2 preferred, Vector2 around, out Vector2 at)
+    {
+        at = preferred;
+        if (Walkable(preferred)) return true;
+        float tile = Mathf.Max(0.25f, YardFit.TileWorld());
+        for (int r = 1; r <= 12; r++)
+        {
+            bool found = false;
+            float best = float.MaxValue;
+            for (int dx = -r; dx <= r; dx++)
+            for (int dy = -r; dy <= r; dy++)
+            {
+                if (Mathf.Abs(dx) != r && Mathf.Abs(dy) != r) continue;
+                Vector2 p = preferred + new Vector2(dx * tile, dy * tile);
+                if (!Walkable(p)) continue;
+                float d = (p - around).sqrMagnitude;
+                if (d < best) { best = d; at = p; found = true; }
+            }
+            if (found) return true;
+        }
+        return false;
     }
 
     static bool FindWater(Vector2 from, out Vector2 at)
@@ -324,15 +375,14 @@ public class YardAutoplay : MonoBehaviour
                 pack.Give("starter", 1);
                 pack.Give("log", 1);
             }
+            Vector2 campAt;
+            if (!FindWalkableNear(player.Feet(), player.Feet(), out campAt)) campAt = player.Feet();
             var go = new GameObject("AutoplayCampfire");
-            go.transform.position = player.Feet();
+            go.transform.position = campAt;
             camp = go.AddComponent<YardCamp>();
             yield return null;
         }
-        if (pack != null) pack.Give("starter", 1);
-        if (!camp.IsLit) camp.Light();
-        player.transform.position = camp.transform.position + new Vector3(0.4f, 0f, 0f);
-
+        // Move the clock to night before lighting, because rain during the time skip can put a lit fire out.
         if (!YardSleep.IsNight() && YardTime.Current != null)
         {
             float hour = Mathf.Repeat(YardTime.Current.GameMinutes / 60f, 24f);
@@ -340,6 +390,18 @@ public class YardAutoplay : MonoBehaviour
             YardTime.Current.AddMinutes(wait * 60f);
             yield return null;
         }
+
+        if (pack != null)
+        {
+            pack.Give("starter", 1);
+            pack.Give("log", 1);
+        }
+        if (!camp.IsLit) camp.Light();
+        Vector2 beside;
+        if (FindWalkableNear((Vector2)camp.transform.position + new Vector2(0.4f, 0f), camp.transform.position, out beside))
+            player.transform.position = new Vector3(beside.x, beside.y + FeetOffset(player), player.transform.position.z);
+        yield return null;
+        if (!camp.IsLit) camp.Light();
 
         if (!YardSleep.CanSleepAt(camp))
         {
@@ -386,10 +448,10 @@ public class YardAutoplay : MonoBehaviour
 
         int drops = CountDrops("twig");
         // Dropped items ignore pickup until the player walks away, then comes back.
-        player.transform.position += new Vector3(3f, 0f, 0f);
+        TeleportFeet(player, player.Feet() + new Vector2(3f, 0f));
         yield return null;
         yield return null;
-        player.transform.position = new Vector3(at.x, at.y, player.transform.position.z);
+        TeleportFeet(player, at);
         float waited = 0f;
         while (waited < 2f && CountDrops("twig") >= drops && drops > 0)
         {
