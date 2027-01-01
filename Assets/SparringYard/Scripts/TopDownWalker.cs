@@ -258,7 +258,23 @@ public class TopDownWalker : MonoBehaviour
         // Thirst empties in 20 game hours, about two drinks a day.
         // Hunger empties in 36 game hours, about one meal a day.
         YardTime.Watch("thirst", Thirst, maxThirst, -100f / (survival.thirstEmptyHours * 60f), OnThirst);
-        YardTime.Watch("hunger", Hunger, maxHunger, -100f / (survival.hungerEmptyHours * 60f), OnHunger);
+        if (YardCharacterData.PendingNewCharacter && YardCharacterData.Active != null)
+        {
+            YardCharacterData.Choice ch = YardCharacterData.Active;
+            YardSkills.ApplyStartingLevels(ch.skillLevels);
+            YardCharacterData.SpawnAreaDef area = YardCharacterData.FindSpawnArea(ch.spawnAreaId);
+            if (area != null && area.offsetTiles.sqrMagnitude > 0.01f)
+            {
+                float t = Mathf.Max(0.0001f, YardFit.TileWorld());
+                Vector3 target = transform.position + new Vector3(area.offsetTiles.x * t, area.offsetTiles.y * t, 0f);
+                if (YardChunks.Current == null || !YardChunks.Current.IsDeepWater(target))
+                    transform.position = target;
+            }
+            if (!string.IsNullOrEmpty(ch.openingStory))
+                YardHud.ShowMessage(ch.openingStory);
+            YardCharacterData.MarkNewCharacterApplied();
+        }
+        YardTime.Watch("hunger", Hunger, maxHunger, (-100f / (survival.hungerEmptyHours * 60f)) * YardCharacterData.HungerDrainMultiplier(), OnHunger);
         // Sleep drains while awake. A full bar lasts 20 game hours. Sleeping restores it.
         YardTuning.SleepGroup sleepTune = YardTuning.Current.sleep;
         maxSleep = sleepTune.maxSleep;

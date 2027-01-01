@@ -133,7 +133,7 @@ public class YardSleep : MonoBehaviour
 
         // Hunger and thirst drain normally through AddMinutes. Sleep is switched to its
         // asleep rate for the jump, then put back to its awake rate.
-        float asleepPerMinute = tune.sleepRestorePerHour / 60f;
+        float asleepPerMinute = (tune.sleepRestorePerHour * YardCharacterData.SleepRestoreMultiplier()) / 60f;
         float awakePerMinute = -tune.sleepDrainPerHour / 60f;
         YardTime.SetRate("sleep", asleepPerMinute);
         time.AddMinutes(minutes);

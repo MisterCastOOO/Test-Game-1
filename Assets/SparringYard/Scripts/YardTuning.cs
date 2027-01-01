@@ -930,7 +930,24 @@ public class YardTuning : ScriptableObject
 
     public StaminaGroup stamina = new StaminaGroup();
 
+    [System.Serializable]
+    public class CharacterCreationGroup
+    {
+        public int baseSkillPoints = 6;
+        public int maxPointsPerSkill = 3;
+        public int wildernessBonusPoints = 4;
+        public int strongBackCost = 2;
+        public float strongBackExtraKg = 15f;
+        public int fastLearnerCost = 2;
+        public float fastLearnerXpMultiplier = 1.25f;
+        public int weakStomachBonus = 2;
+        public float weakStomachHungerMultiplier = 1.30f;
+        public int lightSleeperBonus = 2;
+        public float lightSleeperSleepRestoreMultiplier = 0.70f;
+    }
+
     public DefenseGroup defense = new DefenseGroup();
+    public CharacterCreationGroup charCreation = new CharacterCreationGroup();
 
     public SeedMenuGroup seedMenu = new SeedMenuGroup();
 

@@ -188,6 +188,16 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public bool hasCharacter;
+        public string charPreset;
+        public string charSpawnArea;
+        public string charOpeningStory;
+        public bool charIsWilderness;
+        public int[] charSkillLevels;
+        public List<string> charTraits = new List<string>();
+        public bool hasSkills;
+        public int[] skillLevels;
+        public int[] skillXps;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -236,7 +246,14 @@ public static class YardSave
     // Blank text rolls a new seed. Numbers are used directly; other text is hashed.
     public static bool CreateNew(string enteredSeed)
     {
+        return CreateNew(enteredSeed, null);
+    }
+
+    public static bool CreateNew(string enteredSeed, YardCharacterData.Choice character)
+    {
         PendingLoad = false;
+        if (character != null) YardCharacterData.SetPendingNew(character);
+        else YardCharacterData.Clear();
         var slot = new Slot();
         YardTuning table = YardTuning.Current;
         slot.version = CurrentVersion;
@@ -244,6 +261,19 @@ public static class YardSave
         slot.health = table.survival.maxHealth;
         slot.thirst = table.survival.startThirst;
         slot.hunger = table.survival.startHunger;
+        if (character != null)
+        {
+            slot.hasCharacter = true;
+            slot.charPreset = character.presetId;
+            slot.charSpawnArea = character.spawnAreaId;
+            slot.charOpeningStory = character.openingStory;
+            slot.charIsWilderness = character.isWilderness;
+            slot.charSkillLevels = character.skillLevels != null ? (int[])character.skillLevels.Clone() : new int[4];
+            slot.charTraits = character.traits != null ? new List<string>(character.traits) : new List<string>();
+            slot.hasSkills = true;
+            slot.skillLevels = (int[])slot.charSkillLevels.Clone();
+            slot.skillXps = new int[4];
+        }
         int seed;
         if (!YardWorldGen.TryParseSeed(enteredSeed, out seed))
         {
@@ -330,6 +360,18 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        YardSkills.Export(out slot.skillLevels, out slot.skillXps);
+        slot.hasSkills = true;
+        if (YardCharacterData.Active != null)
+        {
+            slot.hasCharacter = true;
+            slot.charPreset = YardCharacterData.Active.presetId;
+            slot.charSpawnArea = YardCharacterData.Active.spawnAreaId;
+            slot.charOpeningStory = YardCharacterData.Active.openingStory;
+            slot.charIsWilderness = YardCharacterData.Active.isWilderness;
+            slot.charSkillLevels = YardCharacterData.Active.skillLevels != null ? (int[])YardCharacterData.Active.skillLevels.Clone() : new int[4];
+            slot.charTraits = YardCharacterData.Active.traits != null ? new List<string>(YardCharacterData.Active.traits) : new List<string>();
+        }
         }
 
         if (YardChunks.Current != null)
@@ -380,6 +422,23 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        if (slot.hasSkills) YardSkills.Import(slot.skillLevels, slot.skillXps);
+        if (slot.hasCharacter)
+        {
+            YardCharacterData.RestoreSaved(new YardCharacterData.Choice
+            {
+                presetId = slot.charPreset,
+                spawnAreaId = slot.charSpawnArea,
+                openingStory = slot.charOpeningStory,
+                isWilderness = slot.charIsWilderness,
+                skillLevels = slot.charSkillLevels,
+                traits = slot.charTraits
+            });
+        }
+        else
+        {
+            YardCharacterData.Clear();
+        }
         }
 
         if (YardChunks.Current != null)

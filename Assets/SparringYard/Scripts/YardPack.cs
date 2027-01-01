@@ -596,9 +596,28 @@ public partial class YardPack : MonoBehaviour
 
     void Start()
     {
-        armor = new Stack { id = "mail", count = 1 };
-        hot[0] = new Stack { id = "tonic", count = 3 };
-        bag[0] = new Stack { id = "tonic", count = 1 };
+        if (YardCharacterData.PendingNewCharacter && YardCharacterData.Active != null)
+        {
+            armor = null;
+            weapon = null;
+            for (int i = 0; i < HotCount; i++) hot[i] = null;
+            for (int i = 0; i < BagCount; i++) bag[i] = null;
+            if (!YardCharacterData.Active.isWilderness)
+            {
+                YardCharacterData.PresetDef preset = YardCharacterData.FindPreset(YardCharacterData.Active.presetId);
+                if (preset != null && preset.gear != null)
+                {
+                    for (int i = 0; i < preset.gear.Length; i++)
+                        Give(preset.gear[i].id, preset.gear[i].count);
+                }
+            }
+        }
+        else if (!YardSave.PendingLoad)
+        {
+            armor = new Stack { id = "mail", count = 1 };
+            hot[0] = new Stack { id = "tonic", count = 3 };
+            bag[0] = new Stack { id = "tonic", count = 1 };
+        }
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -1434,7 +1453,7 @@ public partial class YardPack : MonoBehaviour
             YardTuning.CarryWeightGroup tuning = YardTuning.Current.carryWeight;
             float total = TotalWeight;
             if (total > tuning.farOverLimitKg) return 2;
-            if (total > tuning.carryLimitKg) return 1;
+            if (total > CarryLimitKg()) return 1;
             return 0;
         }
     }
@@ -1485,7 +1504,7 @@ public partial class YardPack : MonoBehaviour
         Color color = level == 2 ? new Color(0.95f, 0.45f, 0.36f, 1f)
             : level == 1 ? new Color(0.96f, 0.78f, 0.35f, 1f) : Ink;
 
-        SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(YardTuning.Current.carryWeight.carryLimitKg) + " kg");
+        SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(CarryLimitKg()) + " kg");
         SetText(weightWarning, warning);
         weightText.color = color;
         weightWarning.color = color;
@@ -1521,6 +1540,11 @@ public partial class YardPack : MonoBehaviour
     }
 
     // True if the pack, hotbar, or cursor holds at least one water skin.
+    public static float CarryLimitKg()
+    {
+        return YardTuning.Current.carryWeight.carryLimitKg + YardCharacterData.CarryLimitBonusKg();
+    }
+
     public bool HasWaterSkin()
     {
         if (IsSkin(hand)) return true;

@@ -10,6 +10,7 @@ public class YardMainMenu : MonoBehaviour
     GameObject home;
     GameObject settings;
     GameObject newGamePanel;
+    YardCharacterCreation charCreation;
     InputField seedInput;
     Text volumeReadout;
 
@@ -113,6 +114,9 @@ public class YardMainMenu : MonoBehaviour
         Button(newGamePanel.transform, "Back", new Vector2(0f, -180f), ShowHome);
         newGamePanel.SetActive(false);
 
+        charCreation = gameObject.AddComponent<YardCharacterCreation>();
+        charCreation.Build(canvasGo.transform, font, ShowHome, StartCreatedGame);
+
         settings = new GameObject("Settings");
         settings.transform.SetParent(canvasGo.transform, false);
         var setRt = settings.AddComponent<RectTransform>();
@@ -155,8 +159,20 @@ public class YardMainMenu : MonoBehaviour
     {
         home.SetActive(false);
         settings.SetActive(false);
-        seedInput.text = "";
-        newGamePanel.SetActive(true);
+        newGamePanel.SetActive(false);
+        if (charCreation != null) charCreation.Open();
+        else
+        {
+            seedInput.text = "";
+            newGamePanel.SetActive(true);
+        }
+    }
+
+    void StartCreatedGame(string enteredSeed, YardCharacterData.Choice choice)
+    {
+        YardSave.PendingLoad = false;
+        if (!YardSave.CreateNew(enteredSeed, choice)) return;
+        SceneManager.LoadScene(YardSave.YardScene);
     }
 
     void RandomSeed()
@@ -191,6 +207,7 @@ public class YardMainMenu : MonoBehaviour
     {
         settings.SetActive(false);
         newGamePanel.SetActive(false);
+        if (charCreation != null) charCreation.Close();
         home.SetActive(true);
     }
 

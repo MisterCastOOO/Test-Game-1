@@ -270,3 +270,15 @@ MonoBehaviour:
   seedMenu:
     maxSeedLength: 40
     pauseKey: 27
+  charCreation:
+    baseSkillPoints: 6
+    maxPointsPerSkill: 3
+    wildernessBonusPoints: 4
+    strongBackCost: 2
+    strongBackExtraKg: 15
+    fastLearnerCost: 2
+    fastLearnerXpMultiplier: 1.25
+    weakStomachBonus: 2
+    weakStomachHungerMultiplier: 1.3
+    lightSleeperBonus: 2
+    lightSleeperSleepRestoreMultiplier: 0.7
