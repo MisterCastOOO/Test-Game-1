@@ -155,6 +155,13 @@ MonoBehaviour:
     sleepDrainPerHour: 5
     sleepRestorePerHour: 15
     healthPerHourSlept: 2
+    nightStartHour: 20
+    nightEndHour: 5
+    wakeHour: 6
+    exhaustedThreshold: 10
+    exhaustedSlowFraction: 0.15
+    sleepRangeTiles: 1.35
+    fadeSeconds: 1.2
   weapons:
     baselineHitRadiusTiles: 0.7
     baselineHitAheadTiles: 0.9
@@ -195,13 +202,6 @@ MonoBehaviour:
     spearWeightKg: 2
     swordWeightKg: 2
     axeWeightKg: 2
-    nightStartHour: 20
-    nightEndHour: 5
-    wakeHour: 6
-    exhaustedThreshold: 10
-    exhaustedSlowFraction: 0.15
-    sleepRangeTiles: 1.35
-    fadeSeconds: 1.2
   skills:
     startingLevel: 0
     maxLevel: 10
