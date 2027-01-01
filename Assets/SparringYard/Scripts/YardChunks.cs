@@ -74,6 +74,7 @@ public class YardChunks : MonoBehaviour
         WorldSeed = YardWorldGen.LegacySeed;
         GeneratorVersion = YardWorldGen.LegacyGenerator;
     }
+    public bool RoutineWorldReady { get { return started; } }
     public int LoadedCount { get { return loadedChunks.Count; } }
 
     readonly Dictionary<ChunkCoord, LoadedChunk> loadedChunks = new Dictionary<ChunkCoord, LoadedChunk>();

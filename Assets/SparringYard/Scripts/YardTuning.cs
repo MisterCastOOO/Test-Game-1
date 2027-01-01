@@ -936,6 +936,26 @@ public class YardTuning : ScriptableObject
         public float wanderRadiusTiles = 2.0f;
         public float timeSkipSnapMinutes = 20f;
         public Vector2 townOriginOffsetTiles = new Vector2(10f, 0f);
+        public float wanderMinSeconds = 2.5f;
+        public float wanderMaxSeconds = 5.5f;
+        public float plazaRouteDistanceTiles = 4.5f;
+        public float plazaWaypointRadiusTiles = 1.2f;
+        public float arrivalRadiusTiles = 0.25f;
+        public float pathRetrySeconds = 1f;
+        public float maxTownWater = 0.05f;
+        public int townSearchRadiusTiles = 40;
+        public float townSearchStepTiles = 4f;
+        public float townMinDistanceTiles = 8f;
+        public float pathGridTiles = 0.5f;
+        public float pathExtentTiles = 10f;
+        public float pathSampleTiles = 0.15f;
+        public int pathSmoothingSteps = 12;
+        public float npcFootOffsetTiles = 0.4f;
+        public float treeClearanceTiles = 0.85f;
+        public float boulderClearanceTiles = 0.55f;
+        public float bushClearanceTiles = 0.45f;
+        public float destinationSeparationTiles = 1.2f;
+        public float labelCharacterSize = 0.055f;
     }
 
     public DefenseGroup defense = new DefenseGroup();

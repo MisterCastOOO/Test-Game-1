@@ -280,3 +280,23 @@ MonoBehaviour:
     wanderRadiusTiles: 2
     timeSkipSnapMinutes: 20
     townOriginOffsetTiles: {x: 10, y: 0}
+    wanderMinSeconds: 2.5
+    wanderMaxSeconds: 5.5
+    plazaRouteDistanceTiles: 4.5
+    plazaWaypointRadiusTiles: 1.2
+    arrivalRadiusTiles: 0.25
+    pathRetrySeconds: 1
+    maxTownWater: 0.05
+    townSearchRadiusTiles: 40
+    townSearchStepTiles: 4
+    townMinDistanceTiles: 8
+    pathGridTiles: 0.5
+    pathExtentTiles: 10
+    pathSampleTiles: 0.15
+    pathSmoothingSteps: 12
+    npcFootOffsetTiles: 0.4
+    treeClearanceTiles: 0.85
+    boulderClearanceTiles: 0.55
+    bushClearanceTiles: 0.45
+    destinationSeparationTiles: 1.2
+    labelCharacterSize: 0.055
