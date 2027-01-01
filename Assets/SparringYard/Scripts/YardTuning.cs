@@ -754,11 +754,6 @@ public class PickingGroup
         public float headStaminaRegenPenaltyPercent = 20f;
         [Tooltip("Percent slower stamina regen from an unsplinted head fracture.")]
         public float headFractureStaminaRegenPenaltyPercent = 35f;
-        [Tooltip("Lateral sway amplitude while sprinting with an unsplinted head fracture.")]
-        public float headDizzinessSwayAmplitude = 0.28f;
-        [Tooltip("Lateral sway frequency (rad/s) while sprinting with an unsplinted head fracture.")]
-        public float headDizzinessSwayFreq = 5.5f;
-
         [Tooltip("Percent lower max stamina from a torso injury.")]
         public float torsoMaxStaminaPenaltyPercent = 15f;
         [Tooltip("Percent lower max stamina from an unsplinted torso fracture.")]
@@ -1988,6 +1983,24 @@ public class PickingGroup
     }
 
     public ManaGroup mana = new ManaGroup();
+
+    [System.Serializable]
+    public class InjuryOverlayGroup
+    {
+        public float mildIntensity = 0.85f;
+        public float severeIntensity = 1f;
+        public float headMildIntensity = 0.85f;
+        public float headSevereIntensity = 1f;
+        [Tooltip("Intensity of the faint double-vision overlay.")] public float ghostIntensity = 0.5f;
+        public float pulseMinAlpha = 0.70f;
+        public float pulseMaxAlpha = 1f;
+        [Tooltip("Seconds for one pulse cycle.")] public float pulseSeconds = 1.8f;
+        [Tooltip("Seconds to fade in or out.")] public float fadeSeconds = 0.5f;
+        public float starFramesPerSecond = 8f;
+        public float starOrbitRadiansPerSecond = 3.5f;
+    }
+
+    public InjuryOverlayGroup injuryOverlay = new InjuryOverlayGroup();
 
     [System.Serializable]
     public class QaFixesGroup

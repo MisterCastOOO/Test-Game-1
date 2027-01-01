@@ -86,6 +86,7 @@ public class YardWounds : MonoBehaviour
     {
         EnsureParts();
         Current = this;
+        if (GetComponent<YardInjuryOverlay>() == null) gameObject.AddComponent<YardInjuryOverlay>();
     }
 
     void OnDestroy()
@@ -342,12 +343,6 @@ public class YardWounds : MonoBehaviour
         return Mathf.Clamp(m, 0.2f, 1f);
     }
 
-    // Head fracture: dizziness sway while sprinting.
-    public bool HasHeadFractureDizziness()
-    {
-        return HasUnsplintedFractureOn(BodyPart.Head);
-    }
-
     // Torso: lower max stamina.
     public float StaminaMaxPenaltyFraction()
     {
@@ -539,7 +534,7 @@ public class YardWounds : MonoBehaviour
         switch (part)
         {
             case BodyPart.Head:
-                return unsplintedFracture ? "Slower stamina regen; dizzy when sprinting" : "Slower stamina regen";
+                return "Slower stamina regen";
             case BodyPart.Torso:
                 return unsplintedFracture ? "Lower max stamina; lower carry limit & slower heavy regen" : "Lower max stamina";
             case BodyPart.RightArm:
