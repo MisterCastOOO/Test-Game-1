@@ -166,6 +166,51 @@ public static class YardWorldBounds
         max = new Vector2(OuterMaxTile * t, OuterMaxTile * t);
     }
 
+    // True in the impassable part of the ocean border, or beyond the world.
+    public static bool IsDeepOceanBorder(Vector2 world)
+    {
+        if (!Enabled) return false;
+        float t = TileWorld;
+        return DistanceOutsideLandTiles(world.x / t, world.y / t) >= 2.5f;
+    }
+
+    // Moves a position in the deep ocean border back to the beach. Other positions are unchanged.
+    public static Vector2 KeepAtShore(Vector2 world)
+    {
+        if (!IsDeepOceanBorder(world)) return world;
+        float t = TileWorld;
+        float min = LandMinTile - 1f;
+        float max = LandMaxTile + 1f;
+        return new Vector2(Mathf.Clamp(world.x / t, min, max) * t,
+                           Mathf.Clamp(world.y / t, min, max) * t);
+    }
+
+    // Nearest dry land for a saved player or respawn point that is now in the ocean border.
+    public static Vector2 FindDryLandInside(int seed, Vector2 world)
+    {
+        float t = TileWorld;
+        float min = LandMinTile + 1f;
+        float max = LandMaxTile - 1f;
+        var start = new Vector2(Mathf.Clamp(world.x / t, min, max), Mathf.Clamp(world.y / t, min, max));
+        if (!YardWorldGen.IsDeepWater(seed, start * t, t)) return start * t;
+
+        for (int ring = 1; ring <= 48; ring++)
+        {
+            for (int dy = -ring; dy <= ring; dy++)
+            {
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    if (System.Math.Max(System.Math.Abs(dx), System.Math.Abs(dy)) != ring) continue;
+                    var p = new Vector2(start.x + dx, start.y + dy);
+                    if (!IsLandChunk(TileToChunk(p.x), TileToChunk(p.y))) continue;
+                    if (!YardWorldGen.IsDeepWater(seed, p * t, t)) return p * t;
+                }
+            }
+        }
+        // The starting area is always dry.
+        return Vector2.zero;
+    }
+
     // Turns the ground outside the coastline into beach, then shallow water, then deep ocean.
     // Deep ocean uses the same deep-water values as lakes, so the existing water collision blocks it.
     public static YardWorldGen.Sample ApplyOcean(YardWorldGen.Sample s, float tx, float ty)

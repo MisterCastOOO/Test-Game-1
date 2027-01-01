@@ -59,6 +59,10 @@ public class YardChunks : MonoBehaviour
         public readonly List<YardStump> stumps = new List<YardStump>();
         public readonly List<YardStone> pickups = new List<YardStone>();
 
+        // Older saved objects in what is now ocean stay in the save without being spawned.
+        public readonly List<YardSave.CampData> hiddenOceanCamps = new List<YardSave.CampData>();
+        public readonly List<YardSave.DropData> hiddenOceanDrops = new List<YardSave.DropData>();
+
         public bool FullySpawned { get { return plan == null || nextPlanIndex >= plan.Count; } }
     }
 
@@ -273,7 +277,7 @@ public class YardChunks : MonoBehaviour
             + ".." + YardWorldBounds.LoadedMaxChunk + ".");
     }
 
-    // DEBUG ONLY (YardTuning debug.debugWorldEdgeTeleport): F8 jumps to the east, north, west
+    // DEBUG ONLY (YardTuning debug.debugWorldEdgeTeleport): F6 jumps to the east, north, west
     // and south edges in turn, a few tiles inside the coastline; F9 jumps back to spawn.
     int debugEdgeIndex;
     void DebugEdgeTeleport()
@@ -281,7 +285,7 @@ public class YardChunks : MonoBehaviour
         YardTuning.DebugGroup debug = YardTuning.Current.debug;
         if (debug == null || !debug.debugWorldEdgeTeleport || !UsesBiomes || player == null) return;
         if (YardDeath.InDeath || YardWorldMap.BlocksInput) return;
-        bool toEdge = Input.GetKeyDown(KeyCode.F8);
+        bool toEdge = Input.GetKeyDown(KeyCode.F6);
         bool toSpawn = Input.GetKeyDown(KeyCode.F9);
         if (!toEdge && !toSpawn) return;
 
@@ -382,6 +386,7 @@ public class YardChunks : MonoBehaviour
 
     LoadedChunk BeginLoadChunk(ChunkCoord coord)
     {
+        if (!YardWorldBounds.ShouldLoadChunk(coord.x, coord.y)) return null;
         float cw = ChunkWorld();
         var chunk = new LoadedChunk();
         chunk.coord = coord;
@@ -425,7 +430,11 @@ public class YardChunks : MonoBehaviour
                 for (int i = 0; i < saved.campfires.Count; i++)
                 {
                     YardSave.CampData cd = saved.campfires[i];
-                    if (cd != null) YardCamp.Restore(cd, minutes, chunk.root.transform);
+                    if (cd == null) continue;
+                    if (YardWorldBounds.IsDeepOceanBorder(new Vector2(cd.x, cd.y)))
+                        chunk.hiddenOceanCamps.Add(cd);
+                    else
+                        YardCamp.Restore(cd, minutes, chunk.root.transform);
                 }
             }
             if (saved.drops != null)
@@ -433,7 +442,11 @@ public class YardChunks : MonoBehaviour
                 for (int i = 0; i < saved.drops.Count; i++)
                 {
                     YardSave.DropData dd = saved.drops[i];
-                    if (dd != null) YardTwig.Restore(dd, chunk.root.transform);
+                    if (dd == null) continue;
+                    if (YardWorldBounds.IsDeepOceanBorder(new Vector2(dd.x, dd.y)))
+                        chunk.hiddenOceanDrops.Add(dd);
+                    else
+                        YardTwig.Restore(dd, chunk.root.transform);
                 }
             }
         }
@@ -669,6 +682,9 @@ public class YardChunks : MonoBehaviour
                 data.drops.Add(drop.Capture());
         }
 
+        data.campfires.AddRange(chunk.hiddenOceanCamps);
+        data.drops.AddRange(chunk.hiddenOceanDrops);
+
         if (data.HasChanges()) savedChunks[chunk.coord] = data;
         else savedChunks.Remove(chunk.coord);
     }
@@ -765,6 +781,18 @@ public class YardChunks : MonoBehaviour
 
         started = true;
         player = UnityEngine.Object.FindObjectOfType<TopDownWalker>();
+        if (player != null && UsesBiomes)
+        {
+            // Saves from before the world edge, or from the larger world, may be outside this world.
+            Vector3 saved = player.transform.position;
+            var savedFeet = new Vector2(saved.x, saved.y - tile);
+            if (YardWorldBounds.IsDeepOceanBorder(savedFeet))
+            {
+                Vector2 dry = YardWorldBounds.FindDryLandInside(WorldSeed, savedFeet);
+                player.transform.position = new Vector3(dry.x, dry.y + tile, saved.z);
+                Debug.Log("World edge: the saved player position was outside the world or in the ocean, so the player was moved to nearby land.");
+            }
+        }
         Vector2 pos = player != null ? player.Feet() : Vector2.zero;
         ChunkCoord pc = WorldToChunk(pos);
         LoadedChunk center = BeginLoadChunk(pc);
