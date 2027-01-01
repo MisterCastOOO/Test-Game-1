@@ -12,6 +12,7 @@ public class YardPauseMenu : MonoBehaviour
     Font font;
     GameObject overlay;
     Text seedLabel;
+    Text hintLabel;
     bool open;
     int changedFrame = -1;
     float previousTimeScale = 1f;
@@ -65,7 +66,8 @@ public class YardPauseMenu : MonoBehaviour
             return;
         }
         // Escape already cancels moving a campfire. Keep that action first.
-        if (PauseKey == KeyCode.Escape && YardCamp.IsMoving && !YardSkills.BlocksInput) return;
+        // Campfires ignore Escape during death, so allow the pause menu to open then.
+        if (PauseKey == KeyCode.Escape && YardCamp.IsMoving && !YardSkills.BlocksInput && !YardDeath.InDeath) return;
         Pause();
     }
 
@@ -82,6 +84,12 @@ public class YardPauseMenu : MonoBehaviour
         seedLabel.text = chunks != null
             ? "World seed: " + chunks.WorldSeed.ToString(CultureInfo.InvariantCulture)
             : "World seed unavailable";
+        if (chunks == null)
+            hintLabel.text = "";
+        else if (!chunks.UsesBiomes)
+            hintLabel.text = "Old forest world. A new game with this seed will differ.";
+        else
+            hintLabel.text = "Enter this number in a New Game to replay this world.";
         previousTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         open = true;
@@ -137,7 +145,7 @@ public class YardPauseMenu : MonoBehaviour
         panel.GetComponent<Image>().color = new Color(0.16f, 0.12f, 0.08f, 1f);
         Label(panel.transform, "Paused", 52, Gold, new Vector2(0f, 145f), new Vector2(700f, 70f), FontStyle.Bold);
         seedLabel = Label(panel.transform, "", 32, Ink, new Vector2(0f, 55f), new Vector2(700f, 50f), FontStyle.Normal);
-        Label(panel.transform, "Enter this number in a New Game to replay this world.", 22, Ink, new Vector2(0f, 0f), new Vector2(700f, 40f), FontStyle.Normal);
+        hintLabel = Label(panel.transform, "Enter this number in a New Game to replay this world.", 22, Ink, new Vector2(0f, 0f), new Vector2(700f, 40f), FontStyle.Normal);
 
         var buttonGo = Panel(panel.transform, new Vector2(0f, -120f), new Vector2(360f, 64f));
         buttonGo.name = "Resume";
