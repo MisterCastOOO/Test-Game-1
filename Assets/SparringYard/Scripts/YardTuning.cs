@@ -2278,6 +2278,18 @@ public class PickingGroup
 
     public TrapsGroup traps = new TrapsGroup();
 
+    [System.Serializable]
+    public class AbandonedCampsGroup
+    {
+        public bool enabled = true;
+        public int campsPer32Chunks = 6;
+        public float minSpacingTiles = 40f;
+        public float edgeClearanceTiles = 4f;
+        public float readRangeTiles = 1.6f;
+    }
+
+    public AbandonedCampsGroup abandonedCamps = new AbandonedCampsGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

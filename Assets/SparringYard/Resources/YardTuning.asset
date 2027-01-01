@@ -878,3 +878,9 @@ MonoBehaviour:
     caltropRadiusTiles: 0.7
     caltropSpeedMultiplier: 0.4
     caltropUses: 20
+  abandonedCamps:
+    enabled: 1
+    campsPer32Chunks: 6
+    minSpacingTiles: 40
+    edgeClearanceTiles: 4
+    readRangeTiles: 1.6
