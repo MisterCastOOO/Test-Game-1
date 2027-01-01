@@ -707,6 +707,7 @@ public class YardCamp : MonoBehaviour
         else if (id == "bread") path = "Items/Bread";
         else if (id == "rawmeat") path = "Items/RawMeat";
         else if (id == "cookedmeat") path = "Items/CookedMeat";
+        else if (id == "hide") { path = "Items/Hide"; size = 0.45f; }
         else if (id == "berries") path = "Items/Berries";
         else if (id == "driedberries") path = "Items/DriedBerries";
         else if (id == "camp") { path = "World/CampFresh"; size = 0.7f; }

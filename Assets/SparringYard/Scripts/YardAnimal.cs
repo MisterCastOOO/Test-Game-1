@@ -37,6 +37,7 @@ public class YardAnimal : MonoBehaviour
     float wanderTimer;
     float bob;
     bool wandering;
+    bool wanderLeft;
     Vector2 wanderTarget;
     readonly List<YardChunks.LoadedChunk> nearby = new List<YardChunks.LoadedChunk>(4);
     static readonly float[] Angles = { 0f, 40f, -40f, 80f, -80f, 120f, -120f, 160f, -160f };
@@ -78,6 +79,7 @@ public class YardAnimal : MonoBehaviour
         animal.body.sprite = AnimalSprite(state.kind);
         visual.transform.localScale = new Vector3(tile, tile, 1f);
         animal.wanderTimer = Random.Range(1f, 5f);
+        animal.wanderLeft = Random.Range(0, 2) == 0;
         animal.Place();
         return animal;
     }
@@ -117,13 +119,40 @@ public class YardAnimal : MonoBehaviour
         for (int i = 0; i < total; i++)
         {
             float angle = start + i * Mathf.PI * 2f / Mathf.Max(1, total);
-            Vector2 dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            Vector2 dir = SafeDropDirection(origin, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)));
             if (i < meat) YardTwig.Spawn(origin, dir, "rawmeat", "Items/RawMeat", 0.45f);
             else YardTwig.Spawn(origin, dir, "hide", "Items/Hide", 0.45f);
         }
         body.enabled = false;
         Destroy(gameObject);
         return true;
+    }
+
+    // Keep hunting loot on dry, loaded ground where the player can collect it.
+    Vector2 SafeDropDirection(Vector2 origin, Vector2 desired)
+    {
+        for (int a = 0; a < 8; a++)
+        {
+            // Prefer the original direction, then alternate to either side.
+            int turn = a == 0 ? 0 : ((a + 1) / 2) * (a % 2 == 1 ? 1 : -1);
+            float rad = turn * 45f * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(
+                desired.x * Mathf.Cos(rad) - desired.y * Mathf.Sin(rad),
+                desired.x * Mathf.Sin(rad) + desired.y * Mathf.Cos(rad));
+            bool safe = true;
+            for (int k = 1; k <= 5; k++)
+            {
+                // Drops hop at most about 0.84 tiles.
+                Vector2 p = origin + dir * (tile * 0.2f * k);
+                if (world.IsDeepWater(p) || !world.IsChunkLoaded(p))
+                {
+                    safe = false;
+                    break;
+                }
+            }
+            if (safe) return dir;
+        }
+        return Vector2.zero; // Land at the animal's feet.
     }
 
     public int KillXp { get { return Mathf.Max(0, IsDeer ? T.deerKillXp : T.rabbitKillXp); } }
@@ -217,8 +246,24 @@ public class YardAnimal : MonoBehaviour
                     }
                     else
                     {
+                        // Go around the obstacle instead of repeatedly trying the same blocked path home.
                         wandering = false;
                         wanderTimer = Random.Range(1f, 3f);
+                        for (int a = 1; a < Angles.Length; a++)
+                        {
+                            int index = wanderLeft ? a : (a % 2 == 1 ? a + 1 : a - 1);
+                            float rad = Angles[index] * Mathf.Deg2Rad;
+                            Vector2 side = new Vector2(
+                                dir.x * Mathf.Cos(rad) - dir.y * Mathf.Sin(rad),
+                                dir.x * Mathf.Sin(rad) + dir.y * Mathf.Cos(rad));
+                            float look = Mathf.Max(step, tile * 0.8f);
+                            if (!CanMove(pos, pos + side * (look * 0.5f)) || !CanMove(pos + side * (look * 0.5f), pos + side * look)) continue;
+                            wanderTarget = pos + side * look;
+                            wandering = true;
+                            Move(side, Mathf.Min(step, look));
+                            moved = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -269,7 +314,12 @@ public class YardAnimal : MonoBehaviour
                 {
                     if (tree.IsCleared) continue;
                     Bounds b = tree.FallenBody();
-                    if (to.x > b.min.x && to.x < b.max.x && to.y > b.min.y && to.y < b.max.y) return false;
+                    if (to.x > b.min.x && to.x < b.max.x && to.y > b.min.y && to.y < b.max.y)
+                    {
+                        // A tree may have fallen on this animal. Let it walk out by the nearest edge.
+                        bool inside = from.x > b.min.x && from.x < b.max.x && from.y > b.min.y && from.y < b.max.y;
+                        if (!inside || Depth(b, to) >= Depth(b, from)) return false;
+                    }
                     continue;
                 }
                 if (Near(from, to, tree.transform.position, (0.55f + extra) * tile)) return false;
@@ -291,6 +341,11 @@ public class YardAnimal : MonoBehaviour
             if (camp != null && Near(from, to, camp.transform.position, 0.5f * tile)) return false;
         }
                 return true;
+    }
+
+    static float Depth(Bounds b, Vector2 p)
+    {
+        return Mathf.Min(Mathf.Min(p.x - b.min.x, b.max.x - p.x), Mathf.Min(p.y - b.min.y, b.max.y - p.y));
     }
 
     static bool Near(Vector2 from, Vector2 to, Vector2 obstacle, float radius)
@@ -400,6 +455,7 @@ public class YardAnimal : MonoBehaviour
 public partial class YardChunks
 {
     public TopDownWalker Player { get { return player; } }
+    public bool IsChunkLoaded(Vector2 position) { return loadedChunks.ContainsKey(WorldToChunk(position)); }
     float animalRespawnCheck;
 
     // Called by BeginLoadChunk. Uses its own random sequence, so trees and resources stay where they were.
@@ -418,10 +474,16 @@ public partial class YardChunks
         var views = new List<YardAnimal>();
         foreach (YardSave.AnimalData s in chunk.animals)
         {
-            if (YardAnimal.ReadyToRespawn(s)) ReviveAnimal(s);
+            if (YardAnimal.ReadyToRespawn(s) && RespawnSpotClear(s)) ReviveAnimal(s);
             if (!s.dead) views.Add(YardAnimal.Create(this, chunk, s, tile));
         }
         chunk.animalViews = views;
+    }
+
+    // Wait until the player is a little way off instead of appearing right beside them.
+    bool RespawnSpotClear(YardSave.AnimalData s)
+    {
+        return player == null || Vector2.Distance(player.Feet(), new Vector2(s.homeX, s.homeY)) >= tile * 4f;
     }
 
     static void ReviveAnimal(YardSave.AnimalData s)
@@ -539,6 +601,12 @@ public partial class YardChunks
             else continue;
             if ((item.worldPos - p).sqrMagnitude < radius * radius * tile * tile) return false;
         }
+        // Older saves and previously visited chunks can already contain campfires.
+        for (int i = 0; i < YardCamp.ActiveCamps.Count; i++)
+        {
+            YardCamp camp = YardCamp.ActiveCamps[i];
+            if (camp != null && ((Vector2)camp.transform.position - p).sqrMagnitude < tile * tile * 0.64f) return false;
+        }
         for (int i = 0; i < chunk.animals.Count; i++)
         {
             YardSave.AnimalData other = chunk.animals[i];
@@ -559,9 +627,7 @@ public partial class YardChunks
             if (chunk.root == null) continue;
             foreach (YardSave.AnimalData s in chunk.animals)
             {
-                if (!YardAnimal.ReadyToRespawn(s)) continue;
-                // Wait until the player is a little way off instead of appearing right beside them.
-                if (player != null && Vector2.Distance(player.Feet(), new Vector2(s.homeX, s.homeY)) < tile * 4f) continue;
+                if (!YardAnimal.ReadyToRespawn(s) || !RespawnSpotClear(s)) continue;
                 ReviveAnimal(s);
                 chunk.animalViews.RemoveAll(v => v == null || !v.Alive);
                 chunk.animalViews.Add(YardAnimal.Create(this, chunk, s, tile));
