@@ -2172,6 +2172,25 @@ public class PickingGroup
 
     public NotorietyGroup notoriety = new NotorietyGroup();
 
+    [System.Serializable]
+    public class HitFeedbackGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Real seconds the game briefly freezes after a hit.")]
+        public float pauseSeconds = 0.06f;
+        [Tooltip("Time scale during the brief freeze. 0 stops time completely.")]
+        public float pauseTimeScale = 0f;
+        public int particleCount = 6;
+        public float particleSizeTiles = 0.12f;
+        public float particleSpeedTiles = 2.2f;
+        public float particleSeconds = 0.28f;
+        public Color enemyColor = new Color(0.85f, 0.18f, 0.16f, 1f);
+        public Color treeColor = new Color(0.62f, 0.42f, 0.22f, 1f);
+        public Color rockColor = new Color(0.62f, 0.62f, 0.64f, 1f);
+    }
+
+    public HitFeedbackGroup hitFeedback = new HitFeedbackGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

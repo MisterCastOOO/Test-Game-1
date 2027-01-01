@@ -102,6 +102,7 @@ public class YardAnimal : MonoBehaviour
     {
         if (!Alive || amount <= 0) return false;
         state.health = Mathf.Max(0, state.health - amount);
+        YardHitFeedback.OnHit(transform.position, "enemy");
         flash = 0.15f;
         fleeing = true;
         fleeTimer = 3f;

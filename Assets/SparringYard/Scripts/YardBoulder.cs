@@ -32,6 +32,7 @@ public class YardBoulder : MonoBehaviour
         if (dying || left <= 0) return false;
         left--;
         YardSkills.Gain(YardSkill.Mining);
+        YardHitFeedback.OnHit(transform.position, "rock");
         flash = 0.12f;
         if (shake != null) shake.Kick();
         if (left > 0) return true;

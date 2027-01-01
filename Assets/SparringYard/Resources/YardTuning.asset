@@ -818,3 +818,14 @@ MonoBehaviour:
     containerRangeTiles: 1.6
     townWarningRangeTiles: 14
     warningCooldownSeconds: 20
+  hitFeedback:
+    enabled: 1
+    pauseSeconds: 0.06
+    pauseTimeScale: 0
+    particleCount: 6
+    particleSizeTiles: 0.12
+    particleSpeedTiles: 2.2
+    particleSeconds: 0.28
+    enemyColor: {r: 0.85, g: 0.18, b: 0.16, a: 1}
+    treeColor: {r: 0.62, g: 0.42, b: 0.22, a: 1}
+    rockColor: {r: 0.62, g: 0.62, b: 0.64, a: 1}

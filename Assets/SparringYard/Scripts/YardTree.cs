@@ -77,6 +77,7 @@ public class YardTree : MonoBehaviour
             if (logsLeft <= 0) return false;
             logsLeft--;
             YardSkills.Gain(YardSkill.Woodcutting);
+            YardHitFeedback.OnHit(transform.position, "tree");
             flash = 0.12f;
             if (shake != null) shake.Kick();
             if (logsLeft > 0) return true;
@@ -87,6 +88,7 @@ public class YardTree : MonoBehaviour
         if (dying || left <= 0) return false;
         left--;
         YardSkills.Gain(YardSkill.Woodcutting);
+        YardHitFeedback.OnHit(transform.position, "tree");
         flash = 0.12f;
         if (left > 0)
         {

@@ -163,6 +163,7 @@ public class YardActor : MonoBehaviour
     {
         if (!Alive) return;
         Health = Mathf.Max(0, Health - Mathf.Max(0, amount));
+        YardHitFeedback.OnHit(transform.position, "enemy");
         Hurt = true;
         flash = 0.12f;
         if (!Alive)
