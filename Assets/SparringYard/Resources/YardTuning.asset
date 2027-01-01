@@ -267,3 +267,12 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  armor:
+    mailReductionPercent: 25
+    leatherArmorReductionPercent: 15
+    leatherCapReductionPercent: 6
+    leatherGlovesReductionPercent: 4
+    leatherPantsReductionPercent: 8
+    leatherBootsReductionPercent: 4
+    maxTotalReductionPercent: 75
+    debugTestArmorInChest: 1

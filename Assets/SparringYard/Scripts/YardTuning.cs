@@ -1005,6 +1005,37 @@ public class YardTuning : ScriptableObject
 
     public GridInventoryGroup gridInventory = new GridInventoryGroup();
 
+    public ArmorGroup armor = new ArmorGroup();
+
+    [System.Serializable]
+    public class ArmorGroup
+    {
+        // Armor (card/armor). Reduction is a percent of the combat damage left after blocking.
+        [Tooltip("Mail (chest): percent of combat damage it stops.")]
+        public float mailReductionPercent = 25f;
+
+        [Tooltip("Leather armor (chest): percent of combat damage it stops.")]
+        public float leatherArmorReductionPercent = 15f;
+
+        [Tooltip("Leather cap (head): percent of combat damage it stops.")]
+        public float leatherCapReductionPercent = 6f;
+
+        [Tooltip("Leather gloves (hands): percent of combat damage it stops.")]
+        public float leatherGlovesReductionPercent = 4f;
+
+        [Tooltip("Leather pants (legs): percent of combat damage it stops.")]
+        public float leatherPantsReductionPercent = 8f;
+
+        [Tooltip("Leather boots (feet): percent of combat damage it stops.")]
+        public float leatherBootsReductionPercent = 4f;
+
+        [Tooltip("Most damage, in percent, that all worn armor together can stop.")]
+        public float maxTotalReductionPercent = 75f;
+
+        [Tooltip("TESTING ONLY. Puts a leather cap, gloves, pants, boots and leather armor in the starting chest. Turn off before moving to main.")]
+        public bool debugTestArmorInChest = true;
+    }
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

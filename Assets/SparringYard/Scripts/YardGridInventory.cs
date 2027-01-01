@@ -53,6 +53,10 @@ public static class YardItemShapes
         // Armor (Chest)
         { "mail",         new YardItemFootprint(2, 3, YardEquipSlot.Chest) },
         { "leatherArmor", new YardItemFootprint(2, 2, YardEquipSlot.Chest) },
+        { "leatherCap",    new YardItemFootprint(2, 2, YardEquipSlot.Head) },
+        { "leatherGloves", new YardItemFootprint(2, 2, YardEquipSlot.Hands) },
+        { "leatherPants",  new YardItemFootprint(2, 2, YardEquipSlot.Legs) },
+        { "leatherBoots",  new YardItemFootprint(2, 2, YardEquipSlot.Feet) },
 
         // Consumables and food
         { "berries",      new YardItemFootprint(1, 1) },

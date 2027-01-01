@@ -234,6 +234,15 @@ public class YardChest : MonoBehaviour, IYardStore
             AddStartingLoot("leather", tuning.testLeather);
             AddStartingLoot("bowstring", tuning.testBowstrings);
             AddStartingLoot("log", tuning.testLogs);
+            // TESTING ONLY (card/armor): one armor piece for each armor slot.
+            if (YardTuning.Current.armor.debugTestArmorInChest)
+            {
+                AddStartingLoot("leatherCap", 1);
+                AddStartingLoot("leatherGloves", 1);
+                AddStartingLoot("leatherPants", 1);
+                AddStartingLoot("leatherBoots", 1);
+                AddStartingLoot("leatherArmor", 1);
+            }
         }
         else
         {
