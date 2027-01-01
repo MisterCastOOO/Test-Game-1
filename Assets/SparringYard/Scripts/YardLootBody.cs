@@ -232,12 +232,13 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
 
         if (YardDeath.InDeath || YardSleep.IsSleeping) return;
         // Runs before the campfire, death bag, chest and ground pickups so they can see ClaimedE.
-        if (!Input.GetKeyDown(KeyCode.E) || YardInteract.BlocksWorldE) return;
+        if (!Input.GetKeyDown(KeyCode.E) || YardInteract.BlocksWorldE || YardInteract.EConsumed) return;
         if (claimedFrame == Time.frameCount) return;
         if (open)
         {
             Close();
             claimedFrame = Time.frameCount;
+            YardInteract.ConsumeE();
             return;
         }
         if (!near || this != Nearest() || OtherContainerOpen()) return;
@@ -245,6 +246,7 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
         if (OtherECloser() || (player != null && YardInteract.HasCloserTarget(this, player.transform.position, Vector2.Distance(transform.position, player.transform.position)))) return;
         Open();
         claimedFrame = Time.frameCount;
+        YardInteract.ConsumeE();
     }
 
 

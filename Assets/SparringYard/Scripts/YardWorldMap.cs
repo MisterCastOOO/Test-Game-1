@@ -308,6 +308,7 @@ public class YardWorldMap : MonoBehaviour
 
         if (open)
         {
+            if (YardPlayerMapMarkers.TypingLabel) return;
             if (mPressed || (escPressed && !YardInteract.EscConsumed)) { if (escPressed) YardInteract.ConsumeEsc(); SetOpen(false); }
             return;
         }

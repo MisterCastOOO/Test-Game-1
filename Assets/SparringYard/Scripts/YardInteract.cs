@@ -7,6 +7,32 @@ using UnityEngine;
 public static class YardInteract
 {
     static int escFrame = -1;
+    static int eFrame = -1;
+
+    // One E press is used by at most one interaction.
+    public static void ConsumeE()
+    {
+        eFrame = Time.frameCount;
+    }
+
+    public static bool EConsumed
+    {
+        get { return eFrame == Time.frameCount; }
+    }
+
+    // True if a town crate, notice board, service NPC, trap or abandoned camp note
+    // is in range and strictly closer to the player than myDist.
+    public static bool HasCloserTownTarget(Vector2 playerPos, float myDist)
+    {
+        const float eps = 0.0001f;
+        float d;
+        if (YardNotoriety.TryNearestContainerDistance(playerPos, out d) && d + eps < myDist) return true;
+        if (YardContracts.TryNearestBoardDistance(playerPos, out d) && d + eps < myDist) return true;
+        if (YardTownServices.TryNearestServiceDistance(playerPos, out d) && d + eps < myDist) return true;
+        if (YardTraps.TryNearestTrapDistance(playerPos, out d) && d + eps < myDist) return true;
+        if (YardAbandonedCamps.TryNearestCampDistance(playerPos, out d) && d + eps < myDist) return true;
+        return false;
+    }
 
     public static void ConsumeEsc()
     {
@@ -78,6 +104,8 @@ public static class YardInteract
             float d = Vector2.Distance(buildTarget.transform.position, playerPos);
             if (d + eps < myDist) return true;
         }
+
+        if (HasCloserTownTarget(playerPos, myDist)) return true;
 
         return false;
     }

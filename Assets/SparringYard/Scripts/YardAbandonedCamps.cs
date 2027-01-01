@@ -104,7 +104,7 @@ public class YardAbandonedCamps : MonoBehaviour
 
     void ReadNote()
     {
-        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE) return;
+        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE || YardInteract.EConsumed || YardInteract.BlocksWorldE) return;
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
         if (player == null) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
@@ -116,6 +116,8 @@ public class YardAbandonedCamps : MonoBehaviour
             if (d <= bestD) { bestD = d; best = c; }
         }
         if (best == null) return;
+        if (YardInteract.HasCloserTarget(this, player.Feet(), bestD)) return;
+        YardInteract.ConsumeE();
         YardChunks world = YardChunks.Current;
         var plan = world != null ? YardWorldGen.GetPlan(world.WorldSeed) : null;
         YardSave.LocationData nearest = null;
@@ -136,6 +138,22 @@ public class YardAbandonedCamps : MonoBehaviour
         YardWorldMap.RevealLocation("note-" + nearest.id, new Vector2(nearest.x, nearest.y), null);
         string name = string.IsNullOrEmpty(nearest.label) ? nearest.type : nearest.label;
         YardHud.ShowMessage("A traveler's note: \"" + name + " lies nearby.\" Marked on your map.");
+    }
+
+    public static bool TryNearestCampDistance(Vector2 playerPos, out float distance)
+    {
+        distance = 0f;
+        if (!T.enabled || current == null) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        float best = tile * Mathf.Max(0.5f, T.readRangeTiles);
+        bool found = false;
+        foreach (Camp c in current.camps)
+        {
+            float d = Vector2.Distance(playerPos, c.pos);
+            if (d <= best) { best = d; found = true; }
+        }
+        distance = best;
+        return found;
     }
 
     public static void Capture(YardSave.Slot slot)

@@ -70,12 +70,13 @@ public class YardStone : MonoBehaviour
         bool near = player != null && Vector2.Distance(transform.position, player.transform.position) <= tile * 1.15f;
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
         if (prompt != null) prompt.gameObject.SetActive(show);
-        if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || YardLootBody.ClaimedE || YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardBuild.HasPriorityE()) return;
+        if (!show || !Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumed || YardCamp.ClaimedE || YardLootBody.ClaimedE || YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardBuild.HasPriorityE()) return;
 
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         int amount = itemId == "stick" ? Mathf.Max(1, YardTuning.Current.crafting.branchSticks) : 1;
         if (cachedPack == null || !cachedPack.Give(itemId, amount)) return;
         taken = true;
+        YardInteract.ConsumeE();
         Destroy(gameObject);
     }
 

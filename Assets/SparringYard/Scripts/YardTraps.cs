@@ -111,7 +111,7 @@ public class YardTraps : MonoBehaviour
 
     void Collect()
     {
-        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE) return;
+        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE || YardInteract.EConsumed || YardInteract.BlocksWorldE) return;
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
         YardPack pack = FindObjectOfType<YardPack>();
         if (player == null || pack == null) return;
@@ -123,6 +123,8 @@ public class YardTraps : MonoBehaviour
             if (d <= bestD) { bestD = d; best = trap; }
         }
         if (best == null) return;
+        if (YardInteract.HasCloserTarget(this, player.Feet(), bestD)) return;
+        YardInteract.ConsumeE();
         if (best.kind == "snare" && best.sprung)
         {
             int meat = Mathf.Max(0, T.snareMeat);
@@ -138,6 +140,21 @@ public class YardTraps : MonoBehaviour
         }
         Destroy(best.go);
         traps.Remove(best);
+    }
+
+    public static bool TryNearestTrapDistance(Vector2 playerPos, out float distance)
+    {
+        distance = 0f;
+        if (!T.enabled || current == null) return false;
+        float best = Tile * Mathf.Max(0.5f, T.collectRangeTiles);
+        bool found = false;
+        foreach (Trap trap in current.traps)
+        {
+            float d = Vector2.Distance(playerPos, trap.pos);
+            if (d <= best) { best = d; found = true; }
+        }
+        distance = best;
+        return found;
     }
 
     public static float SpeedMultiplier(Vector2 position)

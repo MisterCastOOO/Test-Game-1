@@ -5,10 +5,10 @@ using UnityEngine;
 // Project window to change a value in the Inspector. Hover a field name to read its tooltip.
 // If the asset is missing, the game uses the defaults written in this file, which are the
 // same numbers the game had before the table existed.
-[CreateAssetMenu(fileName = "YardTuning", menuName = "Sparring Yard/Tuning Table")]
 public enum YardSpawnArea { Forest, DeepWoods, Plains, Hills, Shore, Road, Castle, BanditGround, WildArea }
 public enum YardSpawnCreature { Rabbit, Deer, Chaser, Fleer, Guard }
 
+[CreateAssetMenu(fileName = "YardTuning", menuName = "Sparring Yard/Tuning Table")]
 public class YardTuning : ScriptableObject
 {
     [System.Serializable]

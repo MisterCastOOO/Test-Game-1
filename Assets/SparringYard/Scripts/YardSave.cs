@@ -74,6 +74,7 @@ public static class YardSave
         public string label;
     }
 
+    [Serializable]
     public class TrapData
     {
         public string kind;
@@ -83,6 +84,7 @@ public static class YardSave
         public int usesLeft;
     }
 
+    [Serializable]
     public class GridItemData
     {
         public string id;

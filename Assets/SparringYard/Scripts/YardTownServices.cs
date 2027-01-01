@@ -69,6 +69,22 @@ public class YardTownServices : MonoBehaviour
         return null;
     }
 
+    public static bool TryNearestServiceDistance(Vector2 playerPos, out float distance)
+    {
+        distance = 0f;
+        if (Current == null || Current.openNpc != null) return false;
+        float best = Mathf.Max(0.5f, T.interactRangeTiles) * Tile;
+        bool found = false;
+        foreach (YardRoutine npc in YardRoutine.ActiveNpcs)
+        {
+            if (RoleOf(npc) == null || npc.IsHiddenAtHome) continue;
+            float d = Vector2.Distance(playerPos, npc.transform.position);
+            if (d <= best) { best = d; found = true; }
+        }
+        distance = best;
+        return found;
+    }
+
     YardRoutine NearestServiceNpc()
     {
         if (player == null) return null;
@@ -117,7 +133,7 @@ public class YardTownServices : MonoBehaviour
                 Close();
             }
             else if (Input.GetKeyDown(KeyCode.Escape)) { YardInteract.ConsumeEsc(); Close(); }
-            else if (Input.GetKeyDown(KeyCode.E)) Close();
+            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed) { YardInteract.ConsumeE(); Close(); }
             else
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) selected = 0;
@@ -131,10 +147,11 @@ public class YardTownServices : MonoBehaviour
         }
 
         YardRoutine npc = NearestServiceNpc();
-        if (npc != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.BlocksWorldE
+        if (npc != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
             && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
             && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), npc.transform.position)))
         {
+            YardInteract.ConsumeE();
             if (YardNotoriety.RefusesService)
             {
                 YardHud.ShowMessage(RoleOf(npc) + ": We don't serve criminals here.");
@@ -173,7 +190,9 @@ public class YardTownServices : MonoBehaviour
     static string CostText(Offer o)
     {
         int price = Price(o);
-        return price + " " + ItemName(o.costId) + (price == 1 ? "" : "s");
+        string itemName = ItemName(o.costId);
+        bool noPlural = itemName.EndsWith("s");
+        return price + " " + itemName + (price == 1 || noPlural ? "" : "s");
     }
 
     void Confirm()
@@ -251,7 +270,7 @@ public class YardTownServices : MonoBehaviour
 
     Text MakeText(string name, Vector2 anchor, Vector2 size, Vector2 offset, int fontSize, TextAnchor align, bool panel)
     {
-        var go = new GameObject(name);
+        var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(canvasGo.transform, false);
         if (panel)
         {
@@ -265,7 +284,7 @@ public class YardTownServices : MonoBehaviour
         rt.pivot = anchor;
         rt.sizeDelta = size;
         rt.anchoredPosition = offset;
-        var textGo = new GameObject("Text");
+        var textGo = new GameObject("Text", typeof(RectTransform));
         textGo.transform.SetParent(go.transform, false);
         var text = textGo.AddComponent<Text>();
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

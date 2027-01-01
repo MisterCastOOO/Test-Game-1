@@ -5,6 +5,7 @@ using UnityEngine.UI;
 // Player map markers. With the world map open:
 // left-click adds a marker, right-click removes the nearest marker,
 // typing while a marker is selected labels it, Enter finishes the label.
+[DefaultExecutionOrder(500)]
 public class YardPlayerMapMarkers : MonoBehaviour
 {
     class Pin
@@ -19,6 +20,14 @@ public class YardPlayerMapMarkers : MonoBehaviour
     readonly List<Pin> pins = new List<Pin>();
     Pin editing;
     bool typing;
+    int typingFrame = -1;
+
+    // True while a marker label is being typed, and on the frame typing ends,
+    // so the keys used for the label do not trigger sneaking, menus or closing the map.
+    public static bool TypingLabel
+    {
+        get { return current != null && (current.typing || current.typingFrame == Time.frameCount); }
+    }
 
     public static YardTuning.PlayerMarkersGroup T
     {
@@ -53,8 +62,16 @@ public class YardPlayerMapMarkers : MonoBehaviour
         YardWorldMap map = YardWorldMap.Current;
         if (map == null || !YardWorldMap.IsOpen || map.MarkerParent == null)
         {
+            if (typing) typingFrame = Time.frameCount;
             typing = false;
             return;
+        }
+        if (typing && Input.GetKeyDown(KeyCode.Escape))
+        {
+            // Esc finishes the label and leaves the map open.
+            YardInteract.ConsumeEsc();
+            typing = false;
+            typingFrame = Time.frameCount;
         }
         if (typing) TypeLabel();
         else if (Input.GetMouseButtonDown(0)) AddAtMouse(map);
@@ -112,12 +129,14 @@ public class YardPlayerMapMarkers : MonoBehaviour
     void TypeLabel()
     {
         if (editing == null) { typing = false; return; }
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Escape))
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
             typing = false;
+            typingFrame = Time.frameCount;
             return;
         }
         string typed = Input.inputString;
+        if (string.IsNullOrEmpty(typed)) typed = TypedKeys();
         if (string.IsNullOrEmpty(typed)) return;
         foreach (char c in typed)
         {
@@ -125,9 +144,26 @@ public class YardPlayerMapMarkers : MonoBehaviour
             {
                 if (editing.label.Length > 0) editing.label = editing.label.Substring(0, editing.label.Length - 1);
             }
-            else if (c == '\n' || c == '\r') typing = false;
+            else if (c == '\n' || c == '\r') { typing = false; typingFrame = Time.frameCount; }
             else if (!char.IsControl(c) && editing.label.Length < Mathf.Max(1, T.maxLabelLength)) editing.label += c;
         }
+    }
+
+    // Fallback when the typed characters are not delivered as text: read letter, digit and space keys.
+    static string TypedKeys()
+    {
+        var sb = new System.Text.StringBuilder();
+        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        for (int i = 0; i < 26; i++)
+        {
+            KeyCode key = (KeyCode)((int)KeyCode.A + i);
+            if (Input.GetKeyDown(key)) sb.Append(shift ? (char)('A' + i) : (char)('a' + i));
+        }
+        for (int i = 0; i < 10; i++)
+            if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0 + i))) sb.Append((char)('0' + i));
+        if (Input.GetKeyDown(KeyCode.Space)) sb.Append(' ');
+        if (Input.GetKeyDown(KeyCode.Backspace)) sb.Append('\b');
+        return sb.ToString();
     }
 
     void Draw(YardWorldMap map)

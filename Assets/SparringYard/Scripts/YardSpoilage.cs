@@ -30,6 +30,9 @@ public class YardSpoilage : MonoBehaviour
         new GameObject("YardSpoilage").AddComponent<YardSpoilage>();
     }
 
+    // Fractions of a game minute are kept here so many small time steps add up correctly.
+    float pendingMinutes;
+
     void OnEnable() { YardTime.OnForwardMinutes += Age; }
     void OnDisable() { YardTime.OnForwardMinutes -= Age; }
 
@@ -62,14 +65,18 @@ public class YardSpoilage : MonoBehaviour
 
     static int AddAge(string id, int durability, float minutes)
     {
-        if (!Perishable(id)) return durability;
+        if (!Perishable(id) || minutes < 1f) return durability;
         int age = durability <= 0 ? 0 : durability;
-        return age + Mathf.Max(1, Mathf.RoundToInt(minutes));
+        return age + Mathf.FloorToInt(minutes);
     }
 
     void Age(float minutes)
     {
         if (!T.enabled || minutes <= 0f) return;
+        pendingMinutes += minutes;
+        if (pendingMinutes < 1f) return;
+        minutes = Mathf.Floor(pendingMinutes);
+        pendingMinutes -= minutes;
         YardPack pack = FindObjectOfType<YardPack>();
         if (pack != null) pack.AgeFood(minutes);
         foreach (YardChest chest in FindObjectsOfType<YardChest>())

@@ -101,7 +101,7 @@ public class YardPinnedRecipeHud : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
-        var go = new GameObject("PinnedRecipe");
+        var go = new GameObject("PinnedRecipe", typeof(RectTransform));
         go.transform.SetParent(canvasGo.transform, false);
         var bg = go.AddComponent<Image>();
         bg.color = new Color(0.10f, 0.08f, 0.06f, 0.82f);
@@ -111,7 +111,7 @@ public class YardPinnedRecipeHud : MonoBehaviour
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = YardTuning.Current.pinnedRecipe.hudPosition;
         rt.sizeDelta = YardTuning.Current.pinnedRecipe.hudSize;
-        var textGo = new GameObject("Text");
+        var textGo = new GameObject("Text", typeof(RectTransform));
         textGo.transform.SetParent(go.transform, false);
         label = textGo.AddComponent<Text>();
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

@@ -102,7 +102,7 @@ public class YardWetClothing : MonoBehaviour
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        var go = new GameObject("WetLabel");
+        var go = new GameObject("WetLabel", typeof(RectTransform));
         go.transform.SetParent(canvasGo.transform, false);
         label = go.AddComponent<Text>();
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

@@ -222,6 +222,24 @@ public class YardContracts : MonoBehaviour
 
     // ------------------------------------------------------------ input
 
+    public static bool TryNearestBoardDistance(Vector2 playerPos, out float distance)
+    {
+        distance = 0f;
+        YardContracts self = Current;
+        if (self == null || self.openTown != null || YardGeneratedTowns.Current == null) return false;
+        self.towns.Clear();
+        YardGeneratedTowns.Current.CopyActiveTowns(self.towns);
+        float best = Mathf.Max(0.5f, T.interactRangeTiles) * Tile;
+        bool found = false;
+        foreach (YardGeneratedTowns.Town town in self.towns)
+        {
+            float d = Vector2.Distance(playerPos, self.BoardPos(town));
+            if (d <= best) { best = d; found = true; }
+        }
+        distance = best;
+        return found;
+    }
+
     YardGeneratedTowns.Town NearestBoard()
     {
         if (player == null || YardGeneratedTowns.Current == null) return null;
@@ -262,7 +280,7 @@ public class YardContracts : MonoBehaviour
                 YardInteract.ConsumeEsc();
                 Close();
             }
-            else if (Input.GetKeyDown(KeyCode.E)) Close();
+            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed) { YardInteract.ConsumeE(); Close(); }
             else if (Input.GetKeyDown(KeyCode.Alpha1)) selected = 0;
             else if (Input.GetKeyDown(KeyCode.Alpha2)) selected = 1;
             else if (Input.GetKeyDown(KeyCode.Alpha3)) selected = 2;
@@ -274,10 +292,11 @@ public class YardContracts : MonoBehaviour
         else
         {
             YardGeneratedTowns.Town board = NearestBoard();
-            if (board != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.BlocksWorldE
+            if (board != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
                 && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
                 && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), BoardPos(board))))
             {
+                YardInteract.ConsumeE();
                 if (YardNotoriety.RefusesService)
                 {
                     YardHud.ShowMessage("The town will not offer contracts to a known criminal.");
@@ -380,7 +399,7 @@ public class YardContracts : MonoBehaviour
 
     Text MakeText(string name, Vector2 anchor, Vector2 size, Vector2 offset, int fontSize, TextAnchor align, bool panel)
     {
-        var go = new GameObject(name);
+        var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(canvasGo.transform, false);
         if (panel)
         {
@@ -395,7 +414,7 @@ public class YardContracts : MonoBehaviour
         rt.sizeDelta = size;
         rt.anchoredPosition = offset;
 
-        var textGo = new GameObject("Text");
+        var textGo = new GameObject("Text", typeof(RectTransform));
         textGo.transform.SetParent(go.transform, false);
         var text = textGo.AddComponent<Text>();
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

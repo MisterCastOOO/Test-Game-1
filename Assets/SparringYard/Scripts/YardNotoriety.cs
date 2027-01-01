@@ -110,13 +110,32 @@ public class YardNotoriety : MonoBehaviour
             }
         }
 
-        if (nearest != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.BlocksWorldE
+        if (nearest != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
             && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
             && !YardInteract.HasCloserTarget(this, player.Feet(), best))
+        {
+            YardInteract.ConsumeE();
             Steal(nearest);
+        }
 
         UpdatePrompt();
         Warn();
+    }
+
+    public static bool TryNearestContainerDistance(Vector2 playerPos, out float distance)
+    {
+        distance = 0f;
+        if (Current == null || !T.enabled) return false;
+        float best = Mathf.Max(0.5f, T.containerRangeTiles) * Tile;
+        bool found = false;
+        foreach (Container c in Current.containers)
+        {
+            if (c.emptied || c.go == null) continue;
+            float d = Vector2.Distance(playerPos, c.position);
+            if (d <= best) { best = d; found = true; }
+        }
+        distance = best;
+        return found;
     }
 
     void Decay()

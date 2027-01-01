@@ -75,6 +75,7 @@ public class YardSneak : MonoBehaviour
         if (player == null || !player.Alive || YardDeath.InDeath || YardSleep.IsSleeping) return;
         if (YardSkills.BlocksInput) return;
         KeyCode key = T.sneakKey;
+        if (YardPlayerMapMarkers.TypingLabel) return;
         if (key != KeyCode.None && Input.GetKeyDown(key)) sneaking = !sneaking;
     }
 

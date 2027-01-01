@@ -400,11 +400,21 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         bool near = Near();
         if (YardDeath.InDeath) return;
-        if (Input.GetKeyDown(KeyCode.E) && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardLootBody.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
+        if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardCamp.ClaimedE && !YardDeathBag.ClaimedE && !YardLootBody.ClaimedE && !YardSkills.BlocksInput && !YardWorldMap.BlocksInput && !YardBuild.ClaimedE && !YardSleep.IsSleeping && (phase != Phase.Idle || !YardBuild.HasPriorityE()))
         {
-            if (phase == Phase.Idle && near && this == Relevant() && YardCamp.Opened() == null && YardDeathBag.Opened() == null)
+            TopDownWalker chestPlayer = Object.FindObjectOfType<TopDownWalker>();
+            bool townCloser = phase == Phase.Idle && chestPlayer != null
+                && YardInteract.HasCloserTownTarget(chestPlayer.Feet(), Vector2.Distance(transform.position, chestPlayer.Feet()));
+            if (phase == Phase.Idle && near && this == Relevant() && YardCamp.Opened() == null && YardDeathBag.Opened() == null && !townCloser)
+            {
+                YardInteract.ConsumeE();
                 BeginOpen();
-            else if (phase == Phase.Opening || phase == Phase.Open) BeginClose();
+            }
+            else if (phase == Phase.Opening || phase == Phase.Open)
+            {
+                YardInteract.ConsumeE();
+                BeginClose();
+            }
         }
 
         if (phase == Phase.Opening)
