@@ -405,12 +405,22 @@ public class YardChest : MonoBehaviour, IYardStore
         panel = root.gameObject;
         panel.SetActive(false);
 
-        Text title = MakeText("Title", root.transform, "CHEST", 20, TextAnchor.MiddleLeft);
-        title.rectTransform.anchorMin = new Vector2(0f, 1f);
-        title.rectTransform.anchorMax = new Vector2(1f, 1f);
-        title.rectTransform.pivot = new Vector2(0f, 1f);
-        title.rectTransform.anchoredPosition = new Vector2(16f, -10f);
-        title.rectTransform.sizeDelta = new Vector2(-32f, 24f);
+        YardTuning.GridInventoryGroup chestArt = YardTuning.Current.gridInventory;
+        var header = NewImage("Header", root.transform);
+        var hrt = header.rectTransform;
+        hrt.anchorMin = new Vector2(0.5f, 1f);
+        hrt.anchorMax = new Vector2(0.5f, 1f);
+        hrt.pivot = new Vector2(0.5f, 1f);
+        hrt.anchoredPosition = new Vector2(0f, 6f);
+        hrt.sizeDelta = new Vector2(chestArt.headerWidth, chestArt.headerHeight);
+        header.raycastTarget = false;
+        if (!YardInventoryArt.Apply(header, "window/header_plate_9slice", true))
+            header.color = new Color(0.16f, 0.14f, 0.11f, 0.96f);
+        Text title = MakeText("Title", header.transform, "Chest", 20, TextAnchor.MiddleCenter);
+        title.rectTransform.anchorMin = Vector2.zero;
+        title.rectTransform.anchorMax = Vector2.one;
+        title.rectTransform.offsetMin = Vector2.zero;
+        title.rectTransform.offsetMax = Vector2.zero;
         title.raycastTarget = false;
 
         var gridGo = new GameObject("ChestGrid");
