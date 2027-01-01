@@ -2333,6 +2333,12 @@ public class PickingGroup
     public bool cozyForestArt = true;
     [Tooltip("Cozy forest camera zoom: 4 or 5. 4 is an exact 4x zoom at 1080p.")]
     public int cozyForestZoom = 4;
+    [Tooltip("Chance from 0 to 1 of animated shimmer on each pond or lake water tile.")]
+    public float cozyWaterShimmerDensity = 0.06f;
+    [Tooltip("Chance from 0 to 1 of a lilypad or reeds on each tile along a water edge.")]
+    public float cozyShoreDecorationDensity = 0.10f;
+    [Tooltip("Chance from 0 to 1 that a tree has a leaf pile or tall grass near it.")]
+    public float cozyTreeDecorationDensity = 0.30f;
 
     [Header("Forest Only")]
     public ForestOnlyGroup forestOnly = new ForestOnlyGroup();

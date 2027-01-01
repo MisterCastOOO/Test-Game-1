@@ -5,7 +5,7 @@ using UnityEngine.Tilemaps;
 // Optional cozy low-res forest art (Resources/WorldCozy, 16 PPU).
 // Visuals only: gameplay sprites stay on the original renderers, which are hidden,
 // so sprite bounds used for collision, reach and sorting do not change.
-public static class YardCozyArt
+public static partial class YardCozyArt
 {
     public static bool Enabled
     {
@@ -212,6 +212,8 @@ public static class YardCozyArt
             drew = true;
         }
 
+        WaterDecorations(chunkRoot, seed, centerTiles, sizeTiles, tile);
+
         // Hide the old water art only when the cozy shore set was drawn.
         if (!drew) return;
         foreach (YardWaterV2 water in chunkRoot.GetComponentsInChildren<YardWaterV2>(true))
@@ -325,6 +327,14 @@ public class YardCozyProp : MonoBehaviour
     YardStone pickup;
     string treeArt;
     bool burstDone;
+    SpriteRenderer treeShadow;
+    bool treeShadowChecked;
+    Vector3 treeBase;
+
+    void OnDestroy()
+    {
+        if (treeShadow != null) Destroy(treeShadow.gameObject);
+    }
 
     void Awake()
     {
@@ -340,6 +350,19 @@ public class YardCozyProp : MonoBehaviour
     {
         if (source == null) return;
         Sprite sprite = YardCozyArt.Enabled ? Pick() : null;
+        if (kind == "tree")
+        {
+            if (!treeShadowChecked)
+            {
+                treeShadowChecked = true;
+                treeBase = transform.position;
+            }
+            if (treeShadow == null && sprite != null && tree != null && !tree.IsFalling && !tree.Down &&
+                !YardCozyArt.HasBakedTreeShadow(sprite))
+                treeShadow = YardCozyArt.CreateTreeShadow(transform.parent, treeArt, sprite, treeBase);
+            if (treeShadow != null)
+                treeShadow.enabled = YardCozyArt.Enabled && tree != null && !tree.IsFalling && !tree.Down;
+        }
         if (sprite == null)
         {
             if (!source.enabled) source.enabled = true;

@@ -2635,21 +2635,16 @@ public partial class YardPack : MonoBehaviour
 
     Sprite CozyIconFor(Def def, int fill)
     {
-        if (IsEmptySkin(def, fill)) return null;
+        bool empty = IsEmptySkin(def, fill);
         foreach (var kv in defs)
-            if (kv.Value == def) return YardCozyArt.Icon(kv.Key);
+            if (kv.Value == def) return empty ? YardCozyArt.EmptyIcon(kv.Key) : YardCozyArt.Icon(kv.Key);
         return null;
     }
 
     void ApplyIcon(Image icon, Text mark, Def def, int fill = -1)
     {
         Sprite sprite = IsEmptySkin(def, fill) ? def.emptySprite : def.sprite;
-        Sprite cozyIcon = null;
-        if (!IsEmptySkin(def, fill))
-        {
-            foreach (var kv in defs)
-                if (kv.Value == def) { cozyIcon = YardCozyArt.Icon(kv.Key); break; }
-        }
+        Sprite cozyIcon = YardCozyArt.Enabled ? CozyIconFor(def, fill) : null;
         if (cozyIcon != null) sprite = cozyIcon;
         if (sprite != null)
         {

@@ -896,6 +896,9 @@ MonoBehaviour:
     rangeTiles: 3
   cozyForestArt: 1
   cozyForestZoom: 4
+  cozyWaterShimmerDensity: 0.06
+  cozyShoreDecorationDensity: 0.1
+  cozyTreeDecorationDensity: 0.3
   forestOnly:
     npcs: 0
     generatedTowns: 0

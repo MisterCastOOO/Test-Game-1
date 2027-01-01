@@ -589,6 +589,7 @@ public partial class YardChunks : MonoBehaviour
         }
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
         chunk.nextPlanIndex = 0;
+        YardCozyArt.TreeDecorations(chunk.root.transform, WorldSeed, chunk.plan, tile);
         loadedChunks[coord] = chunk;
         LoadAreaSpawns(chunk, saved);
         return chunk;
