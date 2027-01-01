@@ -19,7 +19,7 @@ public interface IYardGridOwner
 //
 // On this branch the enemies are skeletons (debug spawn only) and the DEBUG enemies from
 // card/enemy-behaviors (F8).
-[DefaultExecutionOrder(90)]
+[DefaultExecutionOrder(-50)]
 public class YardLootBody : MonoBehaviour, IYardGridOwner
 {
     public static readonly List<YardLootBody> All = new List<YardLootBody>();
@@ -231,7 +231,8 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
         if (prompt != null) prompt.gameObject.SetActive(!open && near && this == Nearest() && !OtherContainerOpen());
 
         if (YardDeath.InDeath || YardSleep.IsSleeping) return;
-        if (!Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE || YardDeathBag.ClaimedE || YardSkills.BlocksInput) return;
+        // Runs before the campfire, death bag, chest and ground pickups so they can see ClaimedE.
+        if (!Input.GetKeyDown(KeyCode.E) || YardSkills.BlocksInput) return;
         if (claimedFrame == Time.frameCount) return;
         if (open)
         {
@@ -240,16 +241,41 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
             return;
         }
         if (!near || this != Nearest() || OtherContainerOpen()) return;
-        // If the chest is also in reach and closer, let the chest handle E.
-        YardChest c = FindObjectOfType<YardChest>();
-        if (c != null && player != null)
-        {
-            float dc = Vector2.Distance(c.transform.position, player.transform.position);
-            float db = Vector2.Distance(transform.position, player.transform.position);
-            if (dc <= Tile * 1.25f && dc < db) return;
-        }
+        // If another E interaction is also in reach and closer, let that one handle E.
+        if (OtherECloser()) return;
         Open();
         claimedFrame = Time.frameCount;
+    }
+
+
+    bool OtherECloser()
+    {
+        if (player == null) return false;
+        Vector2 p = player.transform.position;
+        float mine = Vector2.Distance(transform.position, p);
+        YardChest c = FindObjectOfType<YardChest>();
+        if (c != null)
+        {
+            float dc = Vector2.Distance(c.transform.position, p);
+            if (dc <= Tile * 1.25f && dc < mine) return true;
+        }
+        foreach (YardCamp camp in FindObjectsOfType<YardCamp>())
+        {
+            float d = Vector2.Distance(camp.transform.position, p);
+            if (d <= Tile * 1.35f && d <= mine) return true;
+        }
+        foreach (YardDeathBag bag in FindObjectsOfType<YardDeathBag>())
+        {
+            float d = Vector2.Distance(bag.transform.position, p);
+            if (d <= Tile * 1.35f && d <= mine) return true;
+        }
+        foreach (YardStone stone in FindObjectsOfType<YardStone>())
+        {
+            if (stone == null || stone.IsTaken) continue;
+            float d = Vector2.Distance(stone.transform.position, p);
+            if (d <= Tile * 1.15f && d <= mine) return true;
+        }
+        return false;
     }
 
     void Open()

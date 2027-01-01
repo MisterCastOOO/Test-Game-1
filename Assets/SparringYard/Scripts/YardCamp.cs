@@ -265,7 +265,7 @@ public class YardCamp : MonoBehaviour
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
-        if (YardDeathBag.ClaimedE) return;
+        if (YardDeathBag.ClaimedE || YardLootBody.ClaimedE) return;
         if (!Input.GetKeyDown(KeyCode.E)) return;
         if (YardSkills.BlocksInput)
         {

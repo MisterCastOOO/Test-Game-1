@@ -392,7 +392,8 @@ public class YardDebugBehaviorSpawn : MonoBehaviour
         spawned.RemoveAll(a => a == null);
         if (spawned.Count > 0)
         {
-            foreach (YardActor a in spawned) if (a != null) Destroy(a.gameObject);
+            // Dead test enemies are lootable bodies. Leave them so their loot is not lost.
+            foreach (YardActor a in spawned) if (a != null && a.Alive) Destroy(a.gameObject);
             spawned.Clear();
             return;
         }
