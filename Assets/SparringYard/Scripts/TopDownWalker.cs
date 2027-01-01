@@ -322,6 +322,8 @@ public class TopDownWalker : MonoBehaviour
             YardCozyArt.ApplyCamera(cam, tile);
         }
         SortFeet();
+        // Runs after the legacy animation (and any Animator) so the cozy body always wins.
+        ShowCozy(cozyMoving, cozyRunning);
         if (cozyBody != null && cozyBody.enabled && body != null)
         {
             cozyBody.sortingLayerID = body.sortingLayerID;
@@ -531,7 +533,12 @@ public class TopDownWalker : MonoBehaviour
         if (body == null) return;
         if (Defense.Blocking && hurt <= 0f) body.color = YardTuning.Current.defense.blockTint;
         if (pixel) ShowPixel(moving, running);
+        cozyMoving = moving;
+        cozyRunning = running;
     }
+
+    bool cozyMoving;
+    bool cozyRunning;
 
     static Vector2 ReadMovement()
     {
@@ -575,6 +582,8 @@ public class TopDownWalker : MonoBehaviour
             frame = Mathf.Clamp(Mathf.FloorToInt(attackT / Mathf.Max(0.0001f, SwingStats.attackSeconds) * count), 0, count - 1);
         string suffix = dir + "_" + anim + "_0" + (frame + 1);
         Sprite sprite = YardCozyArt.Load("Character/peasant_" + suffix);
+        // A missing frame keeps the last cozy frame instead of flashing the old sprite.
+        if (sprite == null && cozyBody != null) sprite = cozyBody.sprite;
         if (sprite == null)
         {
             if (cozyShown)
@@ -600,6 +609,7 @@ public class TopDownWalker : MonoBehaviour
         cozyBody.flipX = flip;
         cozyBody.sortingLayerID = body.sortingLayerID;
         cozyBody.sortingOrder = body.sortingOrder;
+        cozyBody.color = body.color;
         if (visual != null) visual.localScale = Vector3.one;
         Sprite helmet = YardCozyArt.Load("Character/helmet_" + suffix);
         if (helmet != null)
@@ -613,6 +623,7 @@ public class TopDownWalker : MonoBehaviour
             cozyHelmet.enabled = true;
             cozyHelmet.sprite = helmet;
             cozyHelmet.flipX = flip;
+            cozyHelmet.color = body.color;
             cozyHelmet.sortingLayerID = cozyBody.sortingLayerID;
             cozyHelmet.sortingOrder = cozyBody.sortingOrder + 1;
         }
@@ -623,7 +634,6 @@ public class TopDownWalker : MonoBehaviour
 
     void ShowPixel(bool moving, bool running)
     {
-        if (ShowCozy(moving, running)) return;
         string dir = PixelLibrary.Facing(aim);
         string anim = attackT > 0f ? "attack" : !moving ? "idle" : running ? "run" : "walk";
         Sprite[] set = PixelLibrary.Clip(anim, dir);

@@ -12,6 +12,12 @@ public static partial class YardCozyArt
         get { return YardTuning.Current != null && YardTuning.Current.cozyForestArt; }
     }
 
+    // Phase 2 UI art (HUD, inventory, crafting, hotbar, containers). Needs Cozy Forest Art too.
+    public static bool UiEnabled
+    {
+        get { return Enabled && YardTuning.Current.cozyUI; }
+    }
+
     static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
     public static Sprite Load(string path)

@@ -45,7 +45,7 @@ public static class YardInventoryArt
 
     public static Sprite GetCozy(string name)
     {
-        if (!YardCozyArt.Enabled || string.IsNullOrEmpty(name)) return null;
+        if (!YardCozyArt.UiEnabled || string.IsNullOrEmpty(name)) return null;
         Sprite s;
         if (cozyCache.TryGetValue(name, out s)) return s;
         s = Resources.Load<Sprite>("WorldCozy/InventoryUI/" + name);
@@ -55,7 +55,7 @@ public static class YardInventoryArt
 
     public static Sprite GetStatus(string name)
     {
-        if (!YardCozyArt.Enabled || string.IsNullOrEmpty(name)) return null;
+        if (!YardCozyArt.UiEnabled || string.IsNullOrEmpty(name)) return null;
         Sprite s;
         if (statusCache.TryGetValue(name, out s)) return s;
         s = Resources.Load<Sprite>("WorldCozy/StatusUI/" + name);
@@ -65,7 +65,7 @@ public static class YardInventoryArt
 
     public static Sprite Get(string path)
     {
-        if (YardCozyArt.Enabled)
+        if (YardCozyArt.UiEnabled)
         {
             Sprite cozy = GetCozy(CozyName(path));
             if (cozy != null) return cozy;

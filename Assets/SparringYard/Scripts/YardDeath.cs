@@ -772,7 +772,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 110;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
-        if (YardCozyArt.Enabled)
+        if (YardCozyArt.UiEnabled)
         {
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.scaleFactor = 1f;
@@ -797,9 +797,9 @@ public class YardDeathBag : MonoBehaviour, IYardStore
 
         var root = NewImage("BagLoot", canvasGo.transform);
         YardTuning.GridInventoryGroup bagGrid = YardTuning.Current.gridInventory;
-        float slot = YardCozyArt.Enabled ? bagGrid.EffectiveCellSize : 70f;
-        float gap = YardCozyArt.Enabled ? Mathf.Max(2f, bagGrid.cellGutter) : 8f;
-        float pad = YardCozyArt.Enabled ? 38f : 16f;
+        float slot = YardCozyArt.UiEnabled ? bagGrid.EffectiveCellSize : 70f;
+        float gap = YardCozyArt.UiEnabled ? Mathf.Max(2f, bagGrid.cellGutter) : 8f;
+        float pad = YardCozyArt.UiEnabled ? 38f : 16f;
         float gridW = 5f * slot + 4f * gap;
         float gridH = 4f * slot + 3f * gap;
         float height = gridH + pad * 2f;
@@ -816,7 +816,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
             rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
             rim.effectDistance = new Vector2(3f, -3f);
         }
-        if (YardCozyArt.Enabled)
+        if (YardCozyArt.UiEnabled)
         {
             var header = NewImage("Header", root.transform);
             var hrt = header.rectTransform;

@@ -84,6 +84,8 @@ public partial class YardPack : MonoBehaviour
     int chestIndex;
 
     RectTransform panelRt;
+    float builtWinH;
+    public const float CraftAreaReserve = 190f;
     int selectedHot;
     int rotatedFrame = -1;
     readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
@@ -1504,6 +1506,18 @@ public partial class YardPack : MonoBehaviour
         YardTuning.GridInventoryGroup g = GridTuning;
         float winW = g.windowWidth;
         float winH = g.windowHeight;
+        if (YardCozyArt.UiEnabled)
+        {
+            // Size the frame from the effective cell pitch so the grid and crafting area stay inside it.
+            Vector2 cozyGrid = YardGridWidget.GridPixelSize(g.packCols, g.packRows);
+            float cozyContentL = g.windowBorder + g.contentInset;
+            float cozyEquipW = 3f * g.equipColumn + 2f * g.equipGap;
+            float cozyRight = cozyContentL + cozyEquipW + g.equipToPackGap + cozyGrid.x + cozyContentL;
+            float cozyBottom = cozyContentL + 22f + cozyGrid.y + 18f + CraftAreaReserve + g.windowBorder;
+            winW = Mathf.Max(winW, cozyRight);
+            winH = Mathf.Max(winH, cozyBottom);
+        }
+        builtWinH = winH;
         float border = g.windowBorder;
         float inset = g.contentInset;
         float contentL = border + inset;
@@ -1512,7 +1526,7 @@ public partial class YardPack : MonoBehaviour
         float equipGap = g.equipGap;
         float equipW = 3f * equipCol + 2f * equipGap;
 
-        float hotSize = Mathf.Max(24, g.hotbarSlotSize);
+        float hotSize = g.EffectiveHotbarSlotSize;
         float hotGap = Mathf.Max(2, g.hotbarGap);
 
         var rootGo = new GameObject("PackRoot");
@@ -1707,7 +1721,7 @@ public partial class YardPack : MonoBehaviour
     {
         string key = YardItemShapes.SlotKey(slot);
         string art = YardInventoryArt.EquipSlotArt(key);
-        float parentH = GridTuning.windowHeight;
+        float parentH = builtWinH > 0f ? builtWinH : GridTuning.windowHeight;
         float centerX = left + size.x * 0.5f;
         float centerY = parentH - top - size.y * 0.5f;
         SlotView view = MakeSlot(parent, key, 0, new Vector2(centerX, centerY), size);

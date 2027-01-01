@@ -677,7 +677,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             {
                 if (!YardInventoryArt.Apply(bg, "grid/occupied_block_backdrop_9slice", true))
                     bg.color = g.itemFillColor;
-                if (YardCozyArt.Enabled)
+                if (YardCozyArt.UiEnabled)
                 {
                     var outlineGo = new GameObject("Outline");
                     outlineGo.transform.SetParent(tileGo.transform, false);
@@ -713,7 +713,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             irt.anchorMax = new Vector2(0.5f, 0.5f);
             irt.pivot = new Vector2(0.5f, 0.5f);
             irt.anchoredPosition = Vector2.zero;
-            float cozyIcon = YardCozyArt.Enabled ? g.EffectiveIconSize : 0f;
+            float cozyIcon = YardCozyArt.UiEnabled ? g.EffectiveIconSize : 0f;
             float iw = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxW - 8f) : pxW);
             float ih = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxH - 8f) : pxH);
             if (item.rotated)

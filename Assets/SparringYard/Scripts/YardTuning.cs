@@ -1275,17 +1275,17 @@ public class PickingGroup
 
         public int EffectiveCellSize
         {
-            get { return YardCozyArt.Enabled ? YardInventoryArt.EffectiveCozyCellSize() : Mathf.Max(8, cellSize); }
+            get { return YardCozyArt.UiEnabled ? YardInventoryArt.EffectiveCozyCellSize() : Mathf.Max(8, cellSize); }
         }
 
         public int EffectiveHotbarSlotSize
         {
-            get { return YardCozyArt.Enabled ? (EffectiveCellSize >= 60 ? 66 : 44) : Mathf.Max(24, hotbarSlotSize); }
+            get { return YardCozyArt.UiEnabled ? (EffectiveCellSize >= 60 ? 66 : 44) : Mathf.Max(24, hotbarSlotSize); }
         }
 
         public int EffectiveIconSize
         {
-            get { return YardCozyArt.Enabled ? (EffectiveCellSize >= 60 ? 48 : 32) : Mathf.Max(16, cellSize - 8); }
+            get { return YardCozyArt.UiEnabled ? (EffectiveCellSize >= 60 ? 48 : 32) : Mathf.Max(16, cellSize - 8); }
         }
 
         public int CellPitch
@@ -2346,6 +2346,9 @@ public class PickingGroup
     [Header("Cozy Forest Art")]
     [Tooltip("Use Picasso's low-res cozy forest sprites, character and pixel-perfect camera. Off keeps the current art.")]
     public bool cozyForestArt = true;
+
+    [Tooltip("Use the cozy status HUD, inventory, crafting, hotbar and container art. Off keeps the approved wood and iron InventoryUI art and 48 px cells while the world stays cozy. Needs Cozy Forest Art.")]
+    public bool cozyUI = true;
 
     [Tooltip("Cozy UI grid cell size in screen pixels: 60 (3x, 48px icons) or 40 (2x compact, 32px icons). Falls back to 40 when needed to fit on 1280x720.")]
     public int cozyUICellSize = 60;

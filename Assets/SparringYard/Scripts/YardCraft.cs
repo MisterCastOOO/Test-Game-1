@@ -380,7 +380,9 @@ public partial class YardCraft : MonoBehaviour
     static float CraftAreaWidth()
     {
         YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
-        return g.windowWidth - 2f * (g.windowBorder + g.contentInset);
+        YardPack pack = Object.FindObjectOfType<YardPack>();
+        float width = pack != null && pack.PanelRoot != null ? pack.PanelRoot.sizeDelta.x : g.windowWidth;
+        return width - 2f * (g.windowBorder + g.contentInset);
     }
 
     static float CraftColumnWidth()
