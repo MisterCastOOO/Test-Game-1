@@ -805,3 +805,16 @@ MonoBehaviour:
     breadCost: 3
     cookedMeatCostId: hide
     cookedMeatCost: 1
+  notoriety:
+    enabled: 1
+    theftNotoriety: 10
+    witnessedTheftNotoriety: 25
+    witnessRangeTiles: 8
+    decayPerGameDay: 5
+    warnThreshold: 10
+    criminalThreshold: 25
+    refuseServiceThreshold: 50
+    criminalPriceMultiplier: 1.5
+    containerRangeTiles: 1.6
+    townWarningRangeTiles: 14
+    warningCooldownSeconds: 20

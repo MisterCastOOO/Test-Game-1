@@ -278,6 +278,11 @@ public class YardContracts : MonoBehaviour
                 && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
                 && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), BoardPos(board))))
             {
+                if (YardNotoriety.RefusesService)
+                {
+                    YardHud.ShowMessage("The town will not offer contracts to a known criminal.");
+                    return;
+                }
                 openTown = board;
                 selected = 0;
             }

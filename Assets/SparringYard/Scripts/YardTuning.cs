@@ -2143,6 +2143,35 @@ public class PickingGroup
 
     public TownServicesGroup townServices = new TownServicesGroup();
 
+    [System.Serializable]
+    public class NotorietyGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Notoriety added for taking from a town-owned container without being seen.")]
+        public float theftNotoriety = 10f;
+        [Tooltip("Notoriety added instead when a townsfolk sees the theft.")]
+        public float witnessedTheftNotoriety = 25f;
+        [Tooltip("Normal distance, in tiles, at which townsfolk can see a theft. Sneaking shortens it.")]
+        public float witnessRangeTiles = 8f;
+        [Tooltip("Notoriety lost per game day.")]
+        public float decayPerGameDay = 5f;
+        [Tooltip("At or above this notoriety, nearby townsfolk warn the player.")]
+        public float warnThreshold = 10f;
+        [Tooltip("At or above this notoriety, the player is a known criminal and pays higher item prices.")]
+        public float criminalThreshold = 25f;
+        [Tooltip("At or above this notoriety, trainers, the tavern and notice boards refuse service.")]
+        public float refuseServiceThreshold = 50f;
+        [Tooltip("Price multiplier for known criminals.")]
+        public float criminalPriceMultiplier = 1.5f;
+        [Tooltip("How close the player must be to a town-owned container to take from it, in tiles.")]
+        public float containerRangeTiles = 1.6f;
+        [Tooltip("Distance from a town, in tiles, within which townsfolk warnings apply.")]
+        public float townWarningRangeTiles = 14f;
+        public float warningCooldownSeconds = 20f;
+    }
+
+    public NotorietyGroup notoriety = new NotorietyGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

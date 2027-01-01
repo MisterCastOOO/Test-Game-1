@@ -28,6 +28,7 @@ public class YardStatusPanel : MonoBehaviour
     TopDownWalker player;
     readonly Row[] rows = new Row[8];
     Row wound;
+    Row notoriety;
     Row illness;
 
     void Start()
@@ -65,6 +66,7 @@ public class YardStatusPanel : MonoBehaviour
         float indicatorStep = IconSize() + t.indicatorTextWidth + t.indicatorSpacing * 2f;
         wound = MakeIndicator("wound", "W", t.padding, indicatorY);
         illness = MakeIndicator("illness", "!", t.padding + indicatorStep, indicatorY);
+        notoriety = MakeIndicator("notoriety", "N", t.padding + indicatorStep * 2f, indicatorY);
 
         // Tooltip grows away from the screen edge, to the left for the default top-right panel.
         bool leftSide = t.anchor.x < 0.5f;
@@ -251,6 +253,18 @@ public class YardStatusPanel : MonoBehaviour
                 Mathf.CeilToInt(clean.IllnessMinutesLeft / 60f) + " game hour(s).";
         }
 
+        bool notorious = YardNotoriety.Value > 0f;
+        if (notoriety != null)
+        {
+            notoriety.root.SetActive(notorious);
+            if (notorious)
+            {
+                PaintIndicator(notoriety, YardNotoriety.RefusesService ? 2 : YardNotoriety.IsKnownCriminal ? 1 : 0,
+                    Mathf.RoundToInt(YardNotoriety.Value).ToString());
+                notoriety.tip = "Notoriety\n" + YardNotoriety.StatusText();
+            }
+        }
+
         UpdateTooltip();
     }
 
@@ -322,6 +336,7 @@ public class YardStatusPanel : MonoBehaviour
                         top = iy;
                         if (wound.root.activeSelf && x < t.padding + step) tip = wound.tip;
                         else if (illness.root.activeSelf && x >= t.padding + step && x < t.padding + 2f * step) tip = illness.tip;
+                        else if (notoriety != null && notoriety.root.activeSelf && x >= t.padding + 2f * step && x < t.padding + 3f * step) tip = notoriety.tip;
                     }
                 }
             }

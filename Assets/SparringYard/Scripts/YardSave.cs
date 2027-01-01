@@ -385,6 +385,8 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public float notoriety;
+        public List<string> emptiedTownContainers = new List<string>();
         public int farmWaterCharges;
         public bool hasRespawnBed;
         public float respawnBedX;
@@ -617,6 +619,7 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        YardNotoriety.Capture(slot);
         }
         slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
         YardDeath.CaptureRespawnBed(slot);
@@ -722,6 +725,7 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        YardNotoriety.Restore(slot);
         }
         YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
         YardDeath.RestoreRespawnBed(slot);

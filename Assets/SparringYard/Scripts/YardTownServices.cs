@@ -135,6 +135,11 @@ public class YardTownServices : MonoBehaviour
             && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
             && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), npc.transform.position)))
         {
+            if (YardNotoriety.RefusesService)
+            {
+                YardHud.ShowMessage(RoleOf(npc) + ": We don't serve criminals here.");
+                return;
+            }
             openNpc = npc;
             openRole = RoleOf(npc);
             selected = 0;
@@ -160,9 +165,15 @@ public class YardTownServices : MonoBehaviour
         }
     }
 
+    static int Price(Offer o)
+    {
+        return YardNotoriety.PriceFor(Mathf.Max(0, o.costCount));
+    }
+
     static string CostText(Offer o)
     {
-        return Mathf.Max(0, o.costCount) + " " + ItemName(o.costId) + (o.costCount == 1 ? "" : "s");
+        int price = Price(o);
+        return price + " " + ItemName(o.costId) + (price == 1 ? "" : "s");
     }
 
     void Confirm()
@@ -183,7 +194,7 @@ public class YardTownServices : MonoBehaviour
             if (!YardSleep.IsNight()) { message = "The bed can only be rented at night."; return; }
             if (YardSleep.IsSleeping) return;
         }
-        int cost = Mathf.Max(0, o.costCount);
+        int cost = Price(o);
         if (pack.Count(o.costId) < cost)
         {
             message = "You need " + CostText(o) + ".";
@@ -198,6 +209,13 @@ public class YardTownServices : MonoBehaviour
         }
         else if (o.itemId != null)
         {
+            // Refuse before taking payment if the bought item would not fit in the pack.
+            if (!pack.CanFit(o.itemId, Mathf.Max(1, o.itemCount)))
+            {
+                if (cost > 0) pack.Give(o.costId, cost);
+                message = "Your pack has no room for that. Nothing was bought.";
+                return;
+            }
             pack.Give(o.itemId, Mathf.Max(1, o.itemCount));
             message = "Bought " + o.label.Replace("Buy ", "") + ".";
         }

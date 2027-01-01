@@ -2130,6 +2130,14 @@ public partial class YardPack : MonoBehaviour
         return def.sprite;
     }
 
+    // True if the pack grid has room for this item, without changing anything.
+    public bool CanFit(string id, int count)
+    {
+        EnsureGrid();
+        if (count <= 0 || !defs.ContainsKey(id)) return false;
+        return packGrid.CanAutoPlace(id, count, Stacks(id), StackLimit);
+    }
+
     public bool Give(string id, int count, int fill = -1)
     {
         EnsureGrid();
