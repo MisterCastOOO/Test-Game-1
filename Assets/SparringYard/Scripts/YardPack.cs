@@ -21,6 +21,7 @@ public class YardPack : MonoBehaviour
         public Color color;
         public string mark;
         public Sprite sprite;
+        public Sprite singleSprite;
         public bool stack;
         public bool usable;
     }
@@ -341,7 +342,9 @@ public class YardPack : MonoBehaviour
         defs["thatch"] = new Def { name = "Thatch", kind = "material", color = new Color(0.72f, 0.62f, 0.28f), mark = "h", stack = true };
         defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
         defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
-        defs["coin"] = new Def { name = "Coins", kind = "currency", color = new Color(0.95f, 0.76f, 0.20f), mark = "c", stack = true, usable = false };
+        defs[CopperId] = new Def { name = "Copper coins", kind = "currency", color = new Color(0.72f, 0.42f, 0.22f), mark = "c", stack = true, usable = false };
+        defs[SilverId] = new Def { name = "Silver coins", kind = "currency", color = new Color(0.78f, 0.80f, 0.84f), mark = "s", stack = true, usable = false };
+        defs[GoldId] = new Def { name = "Gold coins", kind = "currency", color = new Color(0.95f, 0.76f, 0.20f), mark = "g", stack = true, usable = false };
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
@@ -355,7 +358,12 @@ public class YardPack : MonoBehaviour
         defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
         defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
         defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
-        defs[CoinId].sprite = Resources.Load<Sprite>("Items/Coin");
+        defs[CopperId].sprite = Resources.Load<Sprite>("Items/CoinCopper");
+        defs[SilverId].sprite = Resources.Load<Sprite>("Items/CoinSilver");
+        defs[GoldId].sprite = Resources.Load<Sprite>("Items/CoinGold");
+        defs[CopperId].singleSprite = Resources.Load<Sprite>("Items/CoinCopperSingle");
+        defs[SilverId].singleSprite = Resources.Load<Sprite>("Items/CoinSilverSingle");
+        defs[GoldId].singleSprite = Resources.Load<Sprite>("Items/CoinGoldSingle");
     }
 
     void Start()
@@ -524,7 +532,7 @@ public class YardPack : MonoBehaviour
         coinText.rectTransform.anchorMax = new Vector2(1f, 0f);
         coinText.rectTransform.pivot = new Vector2(1f, 0f);
         coinText.rectTransform.anchoredPosition = new Vector2(-pad, 8f);
-        coinText.rectTransform.sizeDelta = new Vector2(190f, 24f);
+        coinText.rectTransform.sizeDelta = new Vector2(260f, 24f);
         coinText.color = new Color(0.98f, 0.82f, 0.32f, 1f);
         coinText.raycastTarget = false;
     }
@@ -945,65 +953,266 @@ public class YardPack : MonoBehaviour
         return left;
     }
 
-    public const string CoinId = "coin";
+    public const string CopperId = "copper";
+    public const string SilverId = "silver";
+    public const string GoldId = "gold";
 
-    // Coins the player carries in the pack and hotbar. Coins lifted from either onto the
-    // cursor still belong to the player. Chest coins, including those lifted from the chest,
-    // are not counted until they are placed in the pack or hotbar.
-    public int CountCoins()
+    public static bool IsCoin(string id)
     {
-        long total = Count(CoinId);
-        if (hand != null && !fromChest && hand.id == CoinId) total += hand.count;
+        return id == CopperId || id == SilverId || id == GoldId;
+    }
+
+    // Exchange rates from the tuning table. Kept at 1 or more so the math never divides by zero.
+    public static int CopperPerSilver { get { return Mathf.Max(1, YardTuning.Current.coins.copperPerSilver); } }
+    public static int SilverPerGold { get { return Mathf.Max(1, YardTuning.Current.coins.silverPerGold); } }
+    public static int CopperPerGold { get { return CopperPerSilver * SilverPerGold; } }
+
+    // A copper value written as gold, silver and copper, for example "1g 2s 5c".
+    // Parts that are zero are left out. Zero is "0c".
+    public static string FormatCopper(int copperValue)
+    {
+        if (copperValue <= 0) return "0c";
+        int gold = copperValue / CopperPerGold;
+        int rest = copperValue % CopperPerGold;
+        int silver = rest / CopperPerSilver;
+        int copper = rest % CopperPerSilver;
+        string text = "";
+        if (gold > 0) text += gold + "g";
+        if (silver > 0) text += (text.Length > 0 ? " " : "") + silver + "s";
+        if (copper > 0) text += (text.Length > 0 ? " " : "") + copper + "c";
+        return text;
+    }
+
+    // The single-coin sprite is used when a stack holds exactly one coin.
+    // Stacks of two or more use the pile sprite.
+    static Sprite CoinSprite(Def def, int count)
+    {
+        if (count == 1 && def.singleSprite != null) return def.singleSprite;
+        return def.sprite;
+    }
+
+    public static Sprite GroundCoinSprite(string id, int count)
+    {
+        string metal = id == CopperId ? "CoinCopper" : id == SilverId ? "CoinSilver" : id == GoldId ? "CoinGold" : null;
+        if (metal == null) return null;
+        Sprite sprite = count == 1 ? Resources.Load<Sprite>("Items/" + metal + "Single") : null;
+        if (sprite == null) sprite = Resources.Load<Sprite>("Items/" + metal);
+        return sprite;
+    }
+
+    // True when a coin stack lifted onto the cursor still belongs to the player.
+    // Coins lifted from the chest do not.
+    bool HandIsPlayers()
+    {
+        return hand != null && !fromChest && !fromMerchant;
+    }
+
+    // Coins of one kind the player carries in the pack and hotbar. Coins lifted from either
+    // onto the cursor still belong to the player. Chest coins, including those lifted from
+    // the chest, are not counted until they are placed in the pack or hotbar.
+    int CarriedCoins(string id)
+    {
+        long total = Count(id);
+        if (HandIsPlayers() && hand.id == id) total += hand.count;
         return total > int.MaxValue ? (int)int.MaxValue : (int)total;
     }
 
-    // True when the whole amount would fit. Does not change the inventory.
+    // Total value, in copper, of the copper, silver and gold coins the player carries.
+    public int CountCoins()
+    {
+        long total = CarriedCoins(CopperId)
+            + (long)CarriedCoins(SilverId) * CopperPerSilver
+            + (long)CarriedCoins(GoldId) * CopperPerGold;
+        return total > int.MaxValue ? (int)int.MaxValue : (int)total;
+    }
+
+    static void SplitCopper(int copperValue, out int gold, out int silver, out int copper)
+    {
+        gold = copperValue / CopperPerGold;
+        int rest = copperValue % CopperPerGold;
+        silver = rest / CopperPerSilver;
+        copper = rest % CopperPerSilver;
+    }
+
+    // True when a copper value, given as the fewest coins (gold first), would fit.
+    // Does not change the inventory.
     public bool CanAddCoins(int amount)
     {
         if (amount <= 0) return false;
         long total = CountCoins();
-        if (hand != null && fromChest && hand.id == CoinId) total += hand.count;
+        if (hand != null && (fromChest || fromMerchant) && IsCoin(hand.id)) total += hand.count;
         if (total + amount > int.MaxValue) return false;
-        return FindCoinStack() != null || FindEmptyBagSlot() >= 0;
+        Stack[] bagCopy = CopySlots(bag);
+        Stack[] hotCopy = CopySlots(hot);
+        bool fits = PlaceValue(amount, false);
+        RestoreSlots(bagCopy, hotCopy, null, false);
+        return fits;
     }
 
-    // Adds all of the coins or none. Merges into an existing stack when there is one.
+    // Adds a copper value as the fewest coins possible, gold first. All or none.
     public bool AddCoins(int amount)
     {
         if (!CanAddCoins(amount)) return false;
-        Stack stack = FindCoinStack();
-        if (stack != null) stack.count += amount;
-        else bag[FindEmptyBagSlot()] = new Stack { id = CoinId, count = amount };
+        PlaceValue(amount, false);
         Refresh();
         return true;
     }
 
-    // Removes all of the coins or none. Zero succeeds without changing anything.
+    // Pays a copper value from the coins the player has and gives change back automatically.
+    // Copper is spent first, then silver, then gold, so large coins are only broken when
+    // needed. Change comes back as the fewest coins. Removes everything or nothing: fails
+    // if the total value is too low or the change would not fit. Zero succeeds unchanged.
     public bool TryRemoveCoins(int amount)
     {
         if (amount < 0) return false;
         if (amount == 0) return true;
         if (CountCoins() < amount) return false;
-        int left = Drain(bag, CoinId, amount);
-        left = Drain(hot, CoinId, left);
-        if (left > 0 && hand != null && !fromChest && hand.id == CoinId)
+
+        int copper = CarriedCoins(CopperId);
+        int silver = CarriedCoins(SilverId);
+        int gold = CarriedCoins(GoldId);
+        int perSilver = CopperPerSilver;
+        int perGold = CopperPerGold;
+
+        int useCopper = Mathf.Min(copper, amount);
+        int left = amount - useCopper;
+        int useSilver = 0;
+        int useGold = 0;
+        if (left > 0)
+        {
+            int silverNeeded = (left + perSilver - 1) / perSilver;
+            if (silver >= silverNeeded) useSilver = silverNeeded;
+            else
+            {
+                useSilver = silver;
+                int left2 = left - useSilver * perSilver;
+                useGold = (left2 + perGold - 1) / perGold;
+                if (useGold > gold) return false;
+            }
+        }
+        long paid = useCopper + (long)useSilver * perSilver + (long)useGold * perGold;
+        long change = paid - amount;
+
+        Stack[] bagCopy = CopySlots(bag);
+        Stack[] hotCopy = CopySlots(hot);
+        Stack handCopy = hand == null ? null : new Stack { id = hand.id, count = hand.count };
+        bool handWasPlayers = HandIsPlayers();
+        bool draggingCopy = dragging;
+        bool fromChestCopy = fromChest;
+        bool fromMerchantCopy = fromMerchant;
+
+        bool ok = RemoveCoinsOfKind(CopperId, useCopper) && RemoveCoinsOfKind(SilverId, useSilver) && RemoveCoinsOfKind(GoldId, useGold);
+        if (ok && change > 0) ok = PlaceValue((int)change, false);
+        if (!ok)
+        {
+            RestoreSlots(bagCopy, hotCopy, handCopy, handWasPlayers || handCopy == null);
+            dragging = draggingCopy;
+            fromChest = fromChestCopy;
+            fromMerchant = fromMerchantCopy;
+            return false;
+        }
+        Refresh();
+        return true;
+    }
+
+    // Exact coin counts, for putting a payment back the way it was if a trade fails afterwards.
+    public int[] CaptureCoinCounts()
+    {
+        return new int[] { CarriedCoins(CopperId), CarriedCoins(SilverId), CarriedCoins(GoldId) };
+    }
+
+    public void RestoreCoinCounts(int[] counts)
+    {
+        if (counts == null || counts.Length < 3) return;
+        RemoveCoinsOfKind(CopperId, CarriedCoins(CopperId));
+        RemoveCoinsOfKind(SilverId, CarriedCoins(SilverId));
+        RemoveCoinsOfKind(GoldId, CarriedCoins(GoldId));
+        PlaceCoins(GoldId, counts[2], true);
+        PlaceCoins(SilverId, counts[1], true);
+        PlaceCoins(CopperId, counts[0], true);
+        Refresh();
+    }
+
+    bool RemoveCoinsOfKind(string id, int amount)
+    {
+        if (amount <= 0) return true;
+        int left = Drain(bag, id, amount);
+        left = Drain(hot, id, left);
+        if (left > 0 && HandIsPlayers() && hand.id == id)
         {
             int take = Mathf.Min(left, hand.count);
             hand.count -= take;
             left -= take;
             if (hand.count <= 0) ClearHand();
         }
-        Refresh();
+        return left == 0;
+    }
+
+    // Places a copper value as the fewest coins, gold first.
+    bool PlaceValue(int copperValue, bool allowHotbar)
+    {
+        int gold, silver, copper;
+        SplitCopper(copperValue, out gold, out silver, out copper);
+        if (!PlaceCoins(GoldId, gold, allowHotbar)) return false;
+        if (!PlaceCoins(SilverId, silver, allowHotbar)) return false;
+        if (!PlaceCoins(CopperId, copper, allowHotbar)) return false;
         return true;
     }
 
-    Stack FindCoinStack()
+    // Merges into an existing stack of that coin in the pack, then the hotbar,
+    // otherwise uses an empty pack slot (and an empty hotbar slot if allowed).
+    bool PlaceCoins(string id, int count, bool allowHotbar)
+    {
+        if (count <= 0) return true;
+        Stack stack = FindCoinStack(id);
+        if (stack != null)
+        {
+            stack.count += count;
+            return true;
+        }
+        int empty = FindEmptyBagSlot();
+        if (empty >= 0)
+        {
+            bag[empty] = new Stack { id = id, count = count };
+            return true;
+        }
+        if (allowHotbar)
+        {
+            for (int i = 0; i < hot.Length; i++)
+            {
+                if (hot[i] != null) continue;
+                hot[i] = new Stack { id = id, count = count };
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Stack FindCoinStack(string id)
     {
         for (int i = 0; i < bag.Length; i++)
-            if (bag[i] != null && bag[i].id == CoinId) return bag[i];
+            if (bag[i] != null && bag[i].id == id) return bag[i];
         for (int i = 0; i < hot.Length; i++)
-            if (hot[i] != null && hot[i].id == CoinId) return hot[i];
+            if (hot[i] != null && hot[i].id == id) return hot[i];
         return null;
+    }
+
+    static Stack[] CopySlots(Stack[] slots)
+    {
+        var copy = new Stack[slots.Length];
+        for (int i = 0; i < slots.Length; i++)
+            if (slots[i] != null) copy[i] = new Stack { id = slots[i].id, count = slots[i].count };
+        return copy;
+    }
+
+    void RestoreSlots(Stack[] bagCopy, Stack[] hotCopy, Stack handCopy, bool restoreHand)
+    {
+        for (int i = 0; i < bag.Length; i++)
+            bag[i] = bagCopy[i] == null ? null : new Stack { id = bagCopy[i].id, count = bagCopy[i].count };
+        for (int i = 0; i < hot.Length; i++)
+            hot[i] = hotCopy[i] == null ? null : new Stack { id = hotCopy[i].id, count = hotCopy[i].count };
+        if (restoreHand)
+            hand = handCopy == null ? null : new Stack { id = handCopy.id, count = handCopy.count };
     }
 
     int FindEmptyBagSlot()
@@ -1013,10 +1222,18 @@ public class YardPack : MonoBehaviour
         return -1;
     }
 
+    // Shows the coins actually carried, for example "Coins: 1g 2s 5c".
     void RefreshCoins()
     {
         if (coinText == null) return;
-        string value = "Coins: " + CountCoins();
+        int gold = CarriedCoins(GoldId);
+        int silver = CarriedCoins(SilverId);
+        int copper = CarriedCoins(CopperId);
+        string text = "";
+        if (gold > 0) text += gold + "g";
+        if (silver > 0) text += (text.Length > 0 ? " " : "") + silver + "s";
+        if (copper > 0 || text.Length == 0) text += (text.Length > 0 ? " " : "") + copper + "c";
+        string value = "Coins: " + text;
         if (coinText.text != value) coinText.text = value;
     }
 
@@ -1139,25 +1356,40 @@ public class YardPack : MonoBehaviour
         return true;
     }
 
+    // Pays the player a copper value from a sale, as the fewest coins, gold first.
+    // If the pack has no room, the coins can go into the hotbar slot the goods came from,
+    // or any empty hotbar slot. All or none.
     public bool CreditCoins(int amount, string preferArea, int preferIndex)
     {
         if (amount <= 0) return true;
         if (CanAddCoins(amount) && AddCoins(amount)) return true;
-        if (Count(CoinId) > 0 || (hand != null && hand.id == CoinId)) return false;
+        if (!CanAddCoins(amount) && CountCoins() + (long)amount > int.MaxValue) return false;
+        Stack[] bagCopy = CopySlots(bag);
+        Stack[] hotCopy = CopySlots(hot);
+        int gold, silver, copper;
+        SplitCopper(amount, out gold, out silver, out copper);
+        bool ok = CreditKind(GoldId, gold, preferArea, preferIndex)
+            && CreditKind(SilverId, silver, preferArea, preferIndex)
+            && CreditKind(CopperId, copper, preferArea, preferIndex);
+        if (!ok)
+        {
+            RestoreSlots(bagCopy, hotCopy, null, false);
+            return false;
+        }
+        Refresh();
+        return true;
+    }
+
+    bool CreditKind(string id, int count, string preferArea, int preferIndex)
+    {
+        if (count <= 0) return true;
+        if (PlaceCoins(id, count, false)) return true;
         if (preferArea == "hot" && preferIndex >= 0 && preferIndex < hot.Length && hot[preferIndex] == null)
         {
-            hot[preferIndex] = new Stack { id = CoinId, count = amount };
-            Refresh();
+            hot[preferIndex] = new Stack { id = id, count = count };
             return true;
         }
-        for (int i = 0; i < hot.Length; i++)
-        {
-            if (hot[i] != null) continue;
-            hot[i] = new Stack { id = CoinId, count = amount };
-            Refresh();
-            return true;
-        }
-        return false;
+        return PlaceCoins(id, count, true);
     }
 
     public Sprite ItemSprite(string id)
@@ -1170,7 +1402,13 @@ public class YardPack : MonoBehaviour
     public bool Give(string id, int count)
     {
         if (count <= 0 || !defs.ContainsKey(id)) return false;
-        if (id == CoinId) return AddCoins(count);
+        if (IsCoin(id))
+        {
+            // Picked-up coins keep their kind: 20 copper stay 20 copper.
+            if (!PlaceCoins(id, count, false)) return false;
+            Refresh();
+            return true;
+        }
         Def def = defs[id];
         if (def.stack)
         {
@@ -1250,7 +1488,7 @@ public class YardPack : MonoBehaviour
         RefreshCoins();
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
-        ApplyIcon(handIcon, handMark, def);
+        ApplyIcon(handIcon, handMark, def, hand.count);
         handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
         handName.text = def.name;
         if (handCount != null)
@@ -1278,10 +1516,16 @@ public class YardPack : MonoBehaviour
 
     public bool PaintItem(string id, Image icon, Text mark)
     {
+        return PaintItem(id, icon, mark, 0);
+    }
+
+    // count picks the single-coin sprite when a coin stack holds exactly one coin.
+    public bool PaintItem(string id, Image icon, Text mark, int count)
+    {
         Def def;
         if (icon == null || !defs.TryGetValue(id, out def)) return false;
         if (mark == null) return false;
-        ApplyIcon(icon, mark, def);
+        ApplyIcon(icon, mark, def, count);
         RectTransform rt = icon.rectTransform;
         if (def.sprite != null)
         {
@@ -1309,7 +1553,7 @@ public class YardPack : MonoBehaviour
             return;
         }
         Def def = defs[stack.id];
-        ApplyIcon(view.icon, view.mark, def);
+        ApplyIcon(view.icon, view.mark, def, stack.count);
         RectTransform rt = view.icon.rectTransform;
         if (def.sprite != null)
         {
@@ -1335,11 +1579,12 @@ public class YardPack : MonoBehaviour
         }
     }
 
-    void ApplyIcon(Image icon, Text mark, Def def)
+    void ApplyIcon(Image icon, Text mark, Def def, int count)
     {
-        if (def.sprite != null)
+        Sprite sprite = CoinSprite(def, count);
+        if (sprite != null)
         {
-            icon.sprite = def.sprite;
+            icon.sprite = sprite;
             icon.color = Color.white;
             icon.preserveAspect = true;
             mark.text = "";

@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: d9434761974645bea308021a83872326
+guid: d52bc84b4f224b9aba1911561af80d49
 TextureImporter:
   internalIDToNameTable:
   - first:
       213: -2703240010567724991
-    second: Coin
+    second: Bread
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -102,7 +102,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Coin
+      name: CoinCopperSingle
       rect:
         serializedVersion: 2
         x: 0
@@ -117,7 +117,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7a4f1724530346518e89c9f8a3434603
+      spriteID: 87ee3bbd6305407caf469e798c6af1ab
       internalID: -2703240010567724991
       vertices: []
       indices: 
@@ -127,7 +127,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: f10ecda156ca4349a42c7e9ad142e3e6
+    spriteID: 75ad4145bca4434ab33efa7cccfa134f
     internalID: -2506219049389434543
     vertices: []
     indices: 
@@ -137,7 +137,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Coin: -2703240010567724991
+      Bread: -2703240010567724991
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

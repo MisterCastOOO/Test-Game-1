@@ -226,17 +226,32 @@ public class YardTuning : ScriptableObject
     [System.Serializable]
     public class CoinsGroup
     {
-        [Tooltip("Coins the player starts a new game with. 0 means none.")]
+        [Tooltip("Copper coins the player starts a new game with. 0 means none. Given as the fewest coins, so 25 gives 2 silver and 5 copper.")]
         public int startingCoins = 0;
 
-        [Tooltip("Temporary test supply. Coins in each of the two piles near the starting spot. Set to 0 to remove both piles.")]
-        public int testCoinsPerPile = 25;
+        [Tooltip("How many copper coins make 1 silver coin.")]
+        public int copperPerSilver = 10;
 
-        [Tooltip("Position of the first test pile, in tiles from the starting spot. X is right, Y is up.")]
-        public Vector2 firstTestPileTiles = new Vector2(-0.8f, -2.7f);
+        [Tooltip("How many silver coins make 1 gold coin.")]
+        public int silverPerGold = 10;
 
-        [Tooltip("Position of the second test pile, in tiles from the starting spot. X is right, Y is up.")]
-        public Vector2 secondTestPileTiles = new Vector2(1.2f, -2.6f);
+        [Tooltip("Temporary test supply. Copper coins in the copper pile near the starting spot. 0 removes that pile.")]
+        public int testCopper = 20;
+
+        [Tooltip("Temporary test supply. Silver coins in the silver pile near the starting spot. 0 removes that pile.")]
+        public int testSilver = 3;
+
+        [Tooltip("Temporary test supply. Gold coins in the gold pile near the starting spot. 0 removes that pile.")]
+        public int testGold = 1;
+
+        [Tooltip("Position of the copper test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 copperPileTiles = new Vector2(-0.8f, -2.7f);
+
+        [Tooltip("Position of the silver test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 silverPileTiles = new Vector2(0.2f, -2.9f);
+
+        [Tooltip("Position of the gold test pile, in tiles from the starting spot. X is right, Y is up.")]
+        public Vector2 goldPileTiles = new Vector2(1.2f, -2.6f);
     }
 
     [System.Serializable]
@@ -248,33 +263,33 @@ public class YardTuning : ScriptableObject
         [Tooltip("How close the player must be to trade with E, in tiles.")]
         public float interactRangeTiles = 1.4f;
 
-        [Tooltip("Coins the merchant can spend buying goods during one visit. Refilled each time the trade window opens.")]
+        [Tooltip("Copper value the merchant can spend buying goods during one visit. Refilled each time the trade window opens.")]
         public int purse = 60;
 
-        [Tooltip("Coins the merchant charges for one Bread.")]
+        [Tooltip("Copper value the merchant charges for one Bread.")]
         public int sellBread = 6;
-        [Tooltip("Coins the merchant charges for one Water skin.")]
+        [Tooltip("Copper value the merchant charges for one Water skin.")]
         public int sellWaterSkin = 10;
-        [Tooltip("Coins the merchant charges for one Health potion.")]
+        [Tooltip("Copper value the merchant charges for one Health potion.")]
         public int sellHealthPotion = 15;
-        [Tooltip("Coins the merchant charges for one Fire starter.")]
+        [Tooltip("Copper value the merchant charges for one Fire starter.")]
         public int sellFireStarter = 8;
-        [Tooltip("Coins the merchant charges for one Twig.")]
+        [Tooltip("Copper value the merchant charges for one Twig.")]
         public int sellTwig = 1;
-        [Tooltip("Coins the merchant charges for one Thatch.")]
+        [Tooltip("Copper value the merchant charges for one Thatch.")]
         public int sellThatch = 2;
 
-        [Tooltip("Coins the merchant pays for one Log.")]
+        [Tooltip("Copper value the merchant pays for one Log.")]
         public int buyLog = 2;
-        [Tooltip("Coins the merchant pays for one Stone.")]
+        [Tooltip("Copper value the merchant pays for one Stone.")]
         public int buyStone = 1;
-        [Tooltip("Coins the merchant pays for one Flint.")]
+        [Tooltip("Copper value the merchant pays for one Flint.")]
         public int buyFlint = 2;
-        [Tooltip("Coins the merchant pays for each group of twigs set by Buy Twig Count.")]
+        [Tooltip("Copper value the merchant pays for each group of twigs set by Buy Twig Count.")]
         public int buyTwig = 1;
-        [Tooltip("How many twigs the merchant buys for the Buy Twig price. 2 means 1 coin for every 2 twigs.")]
+        [Tooltip("How many twigs the merchant buys for the Buy Twig price. 2 means 1 copper for every 2 twigs.")]
         public int buyTwigCount = 2;
-        [Tooltip("Coins the merchant pays for one Thatch.")]
+        [Tooltip("Copper value the merchant pays for one Thatch.")]
         public int buyThatch = 1;
     }
 

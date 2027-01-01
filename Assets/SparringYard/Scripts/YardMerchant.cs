@@ -229,8 +229,9 @@ public class YardMerchant : MonoBehaviour
     {
         int price = SellPrice(id);
         if (price < 0) return null;
-        if (id == "twig") return price + "/" + Mathf.Max(1, YardTuning.Current.merchant.buyTwigCount);
-        return price.ToString();
+        string label = YardPack.FormatCopper(price);
+        if (id == "twig") return label + "/" + Mathf.Max(1, YardTuning.Current.merchant.buyTwigCount);
+        return label;
     }
 
     int Payout(string id, int count, out int sold)
@@ -340,22 +341,23 @@ public class YardMerchant : MonoBehaviour
             SetMessage("Not enough coins.");
             return;
         }
+        int[] before = pack.CaptureCoinCounts();
         if (cost > 0 && !pack.TryRemoveCoins(cost))
         {
             pack.ReturnHeldItems();
-            SetMessage("Not enough coins.");
+            SetMessage("Your pack has no room for the change.");
             return;
         }
         int placed = pack.PlaceBought(area, index, one);
         if (placed <= 0)
         {
-            if (cost > 0) pack.AddCoins(cost);
+            if (cost > 0) pack.RestoreCoinCounts(before);
             pack.ReturnHeldItems();
             SetMessage("Your pack is full.");
             return;
         }
         purse += price * placed;
-        SetMessage("Bought " + placed + " for " + (price * placed) + " coins.");
+        SetMessage("Bought " + placed + " for " + YardPack.FormatCopper(price * placed) + ".");
     }
 
     void BuyIntoPack(YardPack pack, string id, int count)
@@ -373,19 +375,20 @@ public class YardMerchant : MonoBehaviour
             SetMessage("Your pack is full.");
             return;
         }
+        int[] before = pack.CaptureCoinCounts();
         if (cost > 0 && !pack.TryRemoveCoins(cost))
         {
-            SetMessage("Not enough coins.");
+            SetMessage("Your pack has no room for the change.");
             return;
         }
         if (!pack.ReceiveAtTop(id, count))
         {
-            if (cost > 0) pack.AddCoins(cost);
+            if (cost > 0) pack.RestoreCoinCounts(before);
             SetMessage("Your pack is full.");
             return;
         }
         purse += cost;
-        SetMessage("Bought " + count + " for " + cost + " coins.");
+        SetMessage("Bought " + count + " for " + YardPack.FormatCopper(cost) + ".");
     }
 
     void SellHeld(YardPack pack, bool one)
@@ -421,7 +424,7 @@ public class YardMerchant : MonoBehaviour
             return;
         }
         purse -= payout;
-        SetMessage("Sold " + sold + " for " + payout + " coins.");
+        SetMessage("Sold " + sold + " for " + YardPack.FormatCopper(payout) + ".");
     }
 
     void SellSlot(YardPack pack, string area, int index)
@@ -454,7 +457,7 @@ public class YardMerchant : MonoBehaviour
             return;
         }
         purse -= payout;
-        SetMessage("Sold " + sold + " for " + payout + " coins.");
+        SetMessage("Sold " + sold + " for " + YardPack.FormatCopper(payout) + ".");
     }
 
     void SetMessage(string text)
@@ -464,7 +467,7 @@ public class YardMerchant : MonoBehaviour
 
     void Paint()
     {
-        if (purseText != null) purseText.text = "Purse: " + purse;
+        if (purseText != null) purseText.text = "Purse: " + YardPack.FormatCopper(purse);
         YardPack pack = Object.FindObjectOfType<YardPack>();
         for (int i = 0; i < StockSlots; i++)
         {
@@ -476,11 +479,11 @@ public class YardMerchant : MonoBehaviour
                 if (prices[i] != null) prices[i].text = "";
                 continue;
             }
-            if (pack != null) pack.PaintItem(stock[i], icons[i], marks[i]);
+            if (pack != null) pack.PaintItem(stock[i], icons[i], marks[i], 1);
             if (prices[i] != null)
             {
                 int price = BuyPrice(stock[i]);
-                prices[i].text = price >= 0 ? price.ToString() : "";
+                prices[i].text = price >= 0 ? YardPack.FormatCopper(price) : "";
             }
         }
     }

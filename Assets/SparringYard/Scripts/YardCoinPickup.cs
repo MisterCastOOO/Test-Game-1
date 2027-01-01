@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Temporary test supply: two piles of coins near the starting spot.
+// Temporary test supply: copper, silver and gold coin piles near the starting spot.
 // Pickup uses the same E interaction as stones.
 public class YardCoinPickup : MonoBehaviour
 {
@@ -24,21 +24,24 @@ public class YardCoinPickup : MonoBehaviour
     {
         YardTuning.CoinsGroup tuning = YardTuning.Current.coins;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-        if (tuning.testCoinsPerPile <= 0 || player == null) return;
+        if (player == null) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        MakePile(player.transform.position, tuning.firstTestPileTiles, tile, tuning.testCoinsPerPile);
-        MakePile(player.transform.position, tuning.secondTestPileTiles, tile, tuning.testCoinsPerPile);
+        MakePile(player.transform.position, tuning.copperPileTiles, tile, YardPack.CopperId, tuning.testCopper);
+        MakePile(player.transform.position, tuning.silverPileTiles, tile, YardPack.SilverId, tuning.testSilver);
+        MakePile(player.transform.position, tuning.goldPileTiles, tile, YardPack.GoldId, tuning.testGold);
     }
 
-    void MakePile(Vector3 origin, Vector2 offset, float tile, int count)
+    void MakePile(Vector3 origin, Vector2 offset, float tile, string id, int count)
     {
-        var go = new GameObject("TestCoins");
+        if (count <= 0) return;
+        var go = new GameObject("TestCoins_" + id);
         go.transform.position = origin + new Vector3(offset.x * tile, offset.y * tile, 0f);
-        go.transform.localScale = new Vector3(tile, tile, 1f);
+        // 1x: the 48x48 coin art is drawn at its native 64 pixels per unit.
+        go.transform.localScale = Vector3.one;
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = Resources.Load<Sprite>("Items/Coin");
+        sr.sprite = YardPack.GroundCoinSprite(id, count);
         var pickup = go.AddComponent<YardStone>();
-        pickup.itemId = YardPack.CoinId;
+        pickup.itemId = id;
         pickup.amount = count;
     }
 }
