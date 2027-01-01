@@ -12,6 +12,7 @@ public partial class YardHud : MonoBehaviour
     Texture2D sleepTex;
     Texture2D warmthTex;
     Text warmthWarning;
+    Text cleanStatus;
     static readonly Color StaminaColor = new Color(222f / 255f, 196f / 255f, 62f / 255f, 1f);
     float shown = -1f;
     float thirstShown = -1f;
@@ -323,6 +324,27 @@ public partial class YardHud : MonoBehaviour
         warmthWarnRt.anchoredPosition = new Vector2(-28f, -524f);
         warmthWarnRt.sizeDelta = new Vector2(260f, 32f);
         warnGo.SetActive(false);
+
+        var statusGo = new GameObject("CleanStatus");
+        statusGo.transform.SetParent(canvasGo.transform, false);
+        cleanStatus = statusGo.AddComponent<Text>();
+        cleanStatus.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (cleanStatus.font == null) cleanStatus.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        cleanStatus.fontSize = 24;
+        cleanStatus.fontStyle = FontStyle.Bold;
+        cleanStatus.alignment = TextAnchor.UpperRight;
+        cleanStatus.color = new Color(0.86f, 0.74f, 0.50f, 1f);
+        cleanStatus.raycastTarget = false;
+        var cOut = statusGo.AddComponent<Outline>();
+        cOut.effectColor = new Color(0.08f, 0.08f, 0.05f, 1f);
+        cOut.effectDistance = new Vector2(2f, -2f);
+        var crt = cleanStatus.rectTransform;
+        crt.anchorMin = new Vector2(1f, 1f);
+        crt.anchorMax = new Vector2(1f, 1f);
+        crt.pivot = new Vector2(1f, 1f);
+        crt.anchoredPosition = new Vector2(-28f, -444f);
+        crt.sizeDelta = new Vector2(360f, 36f);
+        statusGo.SetActive(false);
     }
 
     void UpdateWounds()
@@ -502,6 +524,25 @@ public partial class YardHud : MonoBehaviour
                     warmthWarning.gameObject.SetActive(showWarn);
                 if (showWarn)
                     warmthWarning.text = YardWarmth.Current.IsFreezing ? "FREEZING" : "COLD";
+            }
+        }
+        if (cleanStatus != null && YardClean.Current != null)
+        {
+            YardClean c = YardClean.Current;
+            bool show = c.ShowIndicator || c.IsIll;
+            if (cleanStatus.gameObject.activeSelf != show)
+                cleanStatus.gameObject.SetActive(show);
+            if (show)
+            {
+                string label = "";
+                if (c.ShowIndicator)
+                    label = (c.IsDirty ? "Dirty" : "Grimy") + " (" + Mathf.RoundToInt(c.Value) + "%)";
+                if (c.IsIll)
+                    label = string.IsNullOrEmpty(label) ? "Ill" : (label + "  |  Ill");
+                cleanStatus.text = label;
+                cleanStatus.color = c.IsIll
+                    ? new Color(0.76f, 0.90f, 0.48f, 1f)
+                    : new Color(0.86f, 0.74f, 0.50f, 1f);
             }
         }
     }

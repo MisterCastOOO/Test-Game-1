@@ -842,6 +842,7 @@ public class TopDownWalker : MonoBehaviour
     {
         if (Health <= 0) return;
         Health = Mathf.Max(0, Health - amount);
+        if (amount > 0) YardClean.OnCombatHit();
         hp = Health;
         hurt = 0.15f;
         // A heavy combat hit can cause a wound (YardWounds). Hunger, thirst, and bleeding use LoseHealth instead.
@@ -882,6 +883,7 @@ public class TopDownWalker : MonoBehaviour
         YardTime.Change("thirst", Mathf.Clamp(thirst, 0, maxThirst) - YardTime.Get("thirst"));
         YardTime.Change("hunger", Mathf.Clamp(hunger, 0, maxHunger) - YardTime.Get("hunger"));
         if (YardWarmth.Current != null) YardWarmth.Current.ResetToStart();
+        if (YardClean.Current != null) YardClean.Current.ResetToStart();
         if (body != null) body.color = Color.white;
     }
 

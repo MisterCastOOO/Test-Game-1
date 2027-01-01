@@ -1556,6 +1556,56 @@ public class PickingGroup
     public WeatherGroup weather = new WeatherGroup();
     public WarmthGroup warmth = new WarmthGroup();
 
+    public class CleanlinessGroup
+    {
+        [Tooltip("Maximum cleanliness value (100 = clean).")]
+        public float maxCleanliness = 100f;
+
+        [Tooltip("Cleanliness at the start of a new game.")]
+        public float startCleanliness = 100f;
+
+        [Tooltip("Show the cleanliness indicator on the HUD when cleanliness is below this value.")]
+        public float indicatorThreshold = 50f;
+
+        [Tooltip("At or below this value, the player is considered dirty.")]
+        public float dirtyThreshold = 40f;
+
+        [Tooltip("Cleanliness lost per axe hit on a tree.")]
+        public float dirtPerTreeHit = 0.5f;
+
+        [Tooltip("Cleanliness lost per pickaxe hit on a boulder.")]
+        public float dirtPerBoulderHit = 0.5f;
+
+        [Tooltip("Cleanliness lost per combat hit landed or received.")]
+        public float dirtPerCombatHit = 2.0f;
+
+        [Tooltip("Cleanliness lost for sleeping rough (hook for future rough sleep).")]
+        public float dirtPerRoughSleep = 20.0f;
+
+        [Tooltip("Merchant price penalty fraction when dirty (0.15 = 15% worse buy/sell prices).")]
+        public float dirtyPricePenalty = 0.15f;
+
+        [Tooltip("Daily illness roll chance (%) when clean.")]
+        public float cleanDailyIllnessChancePercent = 3.0f;
+
+        [Tooltip("Daily illness roll chance (%) when dirty.")]
+        public float dirtyDailyIllnessChancePercent = 12.0f;
+
+        [Tooltip("Base illness chance (%) when eating raw meat.")]
+        public float rawMeatIllnessChancePercent = 15.0f;
+
+        [Tooltip("Extra illness chance (percentage points) when eating raw meat while dirty.")]
+        public float dirtyRawMeatExtraChancePercent = 10.0f;
+
+        [Tooltip("How many game hours a basic illness lasts.")]
+        public float illnessDurationHours = 12.0f;
+
+        [Tooltip("Maximum stamina reduction fraction while ill (0.15 = 15% lower max stamina).")]
+        public float illnessStaminaPenalty = 0.15f;
+    }
+
+    public CleanlinessGroup cleanliness = new CleanlinessGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

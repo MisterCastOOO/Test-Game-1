@@ -473,3 +473,19 @@ MonoBehaviour:
     freezingHealthDrainPerHour: 2
     hideCloakHides: 2
     hideCloakThatch: 1
+  cleanliness:
+    maxCleanliness: 100
+    startCleanliness: 100
+    indicatorThreshold: 50
+    dirtyThreshold: 40
+    dirtPerTreeHit: 0.5
+    dirtPerBoulderHit: 0.5
+    dirtPerCombatHit: 2
+    dirtPerRoughSleep: 20
+    dirtyPricePenalty: 0.15
+    cleanDailyIllnessChancePercent: 3
+    dirtyDailyIllnessChancePercent: 12
+    rawMeatIllnessChancePercent: 15
+    dirtyRawMeatExtraChancePercent: 10
+    illnessDurationHours: 12
+    illnessStaminaPenalty: 0.15

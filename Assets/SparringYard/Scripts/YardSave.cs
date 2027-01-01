@@ -285,6 +285,10 @@ public static class YardSave
         public float hunger = 100f;
         public bool hasWarmth;
         public float warmth = 100f;
+        public bool hasCleanliness;
+        public float cleanliness = 100f;
+        public float illnessMinutesLeft;
+        public int lastCleanCheckDay;
 
         public bool hasPlayerPos;
         public float playerX;
@@ -563,6 +567,13 @@ public static class YardSave
             slot.hasWarmth = true;
             slot.warmth = YardWarmth.Current.Value;
         }
+        if (YardClean.Current != null)
+        {
+            slot.hasCleanliness = true;
+            slot.cleanliness = YardClean.Current.Value;
+            slot.illnessMinutesLeft = YardClean.Current.IllnessMinutesLeft;
+            slot.lastCleanCheckDay = YardClean.Current.LastCheckedDay;
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -692,6 +703,11 @@ public static class YardSave
         YardWorldMap.RestoreSave(slot);
 
         YardRoutineTown.RestoreTown(slot, minutes);
+        if (YardClean.Current != null)
+        {
+            if (slot.hasCleanliness) YardClean.Current.Restore(slot.cleanliness, slot.illnessMinutesLeft, slot.lastCleanCheckDay);
+            else YardClean.Current.ResetToStart();
+        }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
         return true;

@@ -43,6 +43,7 @@ public class YardStamina : MonoBehaviour
         float penalty = 0f;
         if (walker != null) penalty += Penalty(walker.Hunger);
         if (hasSleep) penalty += Penalty(sleep);
+        penalty += YardClean.StaminaMaxPenalty;
         float fraction = Mathf.Max(t.minimumMaxFraction, 1f - penalty);
         return Mathf.Max(0f, t.maxStamina) * Mathf.Clamp01(fraction);
     }
