@@ -36,7 +36,7 @@ public class YardWorkbench : MonoBehaviour
     void Start()
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        // Always keep the starter workbench in the origin chunk (0, 0), like the starter chest and pond.
+        // Always keep the starter workbench in the origin chunk (0, 0), like the starter chest.
         Vector2 offset = YardTuning.Current.durability.workbenchOffsetTiles;
         transform.position = new Vector3(offset.x * tile, offset.y * tile, 0f);
 
@@ -45,10 +45,11 @@ public class YardWorkbench : MonoBehaviour
         var body = graphic.AddComponent<SpriteRenderer>();
         Sprite art = Resources.Load<Sprite>("World/Workbench");
         body.sprite = art != null ? art : Placeholder();
-        body.sortingOrder = YardFit.FootOrder(transform.position.y);
         // Final art is 64 PPU and shown at its native scale.
         float scale = art != null ? 1f : tile;
         graphic.transform.localScale = new Vector3(scale, scale, 1f);
+        // Sort by the workbench's base, like trees and bushes, so lower objects draw in front.
+        body.sortingOrder = YardFit.FootOrder(body.bounds.min.y);
 
         var label = new GameObject("Label");
         label.transform.SetParent(transform, false);

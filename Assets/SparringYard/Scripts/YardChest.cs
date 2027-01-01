@@ -250,12 +250,9 @@ public class YardChest : MonoBehaviour, IYardStore
         if (body == null || player == null) return;
         float mine = body.bounds.min.y;
         if (body.sprite != null) mine += body.bounds.size.y * (7f / 48f);
-        bool behind = player.Feet().y >= mine;
-        SpriteRenderer playerBody = player.GetComponentInChildren<SpriteRenderer>();
-        int playerOrder = playerBody != null ? playerBody.sortingOrder : YardFit.FootOrder(player.Feet().y);
-        // Player sort uses the padded frame, which sits south of the boots.
-        // Step the chest in front of that order once the feet are behind it.
-        body.sortingOrder = behind ? playerOrder + 4 : playerOrder - 4;
+        // Sort by the chest's own base, like trees, bushes and the player, so whatever
+        // stands lower on screen (a tree in front of the chest) draws in front of it.
+        body.sortingOrder = YardFit.FootOrder(mine);
         if (panel != null && panel.activeSelf) AlignToPack();
     }
 
