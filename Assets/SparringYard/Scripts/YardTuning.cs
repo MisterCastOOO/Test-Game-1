@@ -250,10 +250,10 @@ public class YardTuning : ScriptableObject
         public float daggerHitContactSeconds = 0.15f;
 
         [Tooltip("Dagger hit circle radius, in tiles.")]
-        public float daggerHitRadiusTiles = 0.45f;
+        public float daggerHitRadiusTiles = 0.6f;
 
         [Tooltip("Dagger hit circle center, in tiles ahead of the player.")]
-        public float daggerHitAheadTiles = 0.55f;
+        public float daggerHitAheadTiles = 0.8f;
 
         [Tooltip("Spear damage per hit.")]
         public int spearDamage = 18;

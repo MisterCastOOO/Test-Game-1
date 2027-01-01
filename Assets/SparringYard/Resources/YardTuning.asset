@@ -76,8 +76,8 @@ MonoBehaviour:
     daggerDamage: 10
     daggerAttackSeconds: 0.28
     daggerHitContactSeconds: 0.15
-    daggerHitRadiusTiles: 0.45
-    daggerHitAheadTiles: 0.55
+    daggerHitRadiusTiles: 0.6
+    daggerHitAheadTiles: 0.8
     spearDamage: 18
     spearAttackSeconds: 0.56
     spearHitContactSeconds: 0.32

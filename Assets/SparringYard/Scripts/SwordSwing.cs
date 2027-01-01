@@ -95,9 +95,9 @@ public class SwordSwing : MonoBehaviour
         float reach = tile * stats.spearReachTiles;
         float half = tile * stats.spearHalfWidthTiles;
         Vector2 side = new Vector2(-aim.y, aim.x);
+        // Use the target's actual collider position, as the other weapons do.
+        // A point derived from the sprite lies below the collider and makes side thrusts miss.
         Vector2 c = col.transform.position;
-        SpriteRenderer sr = col.GetComponent<SpriteRenderer>();
-        if (sr != null && sr.sprite != null) c = new Vector2(sr.bounds.center.x, sr.bounds.min.y + tile * 0.3f);
         float body = tile * 0.35f;
         CircleCollider2D circle = col as CircleCollider2D;
         if (circle != null) body = circle.radius * Mathf.Abs(col.transform.lossyScale.x);
