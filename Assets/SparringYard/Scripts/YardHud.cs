@@ -10,12 +10,15 @@ public partial class YardHud : MonoBehaviour
     Texture2D hungerTex;
     Texture2D staminaTex;
     Texture2D sleepTex;
+    Texture2D warmthTex;
+    Text warmthWarning;
     static readonly Color StaminaColor = new Color(222f / 255f, 196f / 255f, 62f / 255f, 1f);
     float shown = -1f;
     float thirstShown = -1f;
     float hungerShown = -1f;
     float staminaShown = -1f;
     float sleepShown = -1f;
+    float warmthShown = -1f;
     Text messageText;
     float messageUntil;
     static string pendingMessage;
@@ -280,6 +283,46 @@ public partial class YardHud : MonoBehaviour
         trt.pivot = new Vector2(1f, 1f);
         trt.anchoredPosition = new Vector2(-525f, -80f);
         trt.sizeDelta = new Vector2(420f, 32f);
+
+        // Warmth bar, placeholder color using the same bar frame, stacked under Sleep.
+        var warmthRoot = new GameObject("WarmthBar");
+        warmthRoot.transform.SetParent(canvasGo.transform, false);
+        var warmthRt = warmthRoot.AddComponent<RectTransform>();
+        warmthRt.anchorMin = new Vector2(1f, 1f);
+        warmthRt.anchorMax = new Vector2(1f, 1f);
+        warmthRt.pivot = new Vector2(1f, 1f);
+        warmthRt.anchoredPosition = new Vector2(-28f, -444f);
+        warmthRt.sizeDelta = new Vector2(483f, 75f);
+
+        warmthTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        warmthTex.filterMode = FilterMode.Point;
+        warmthTex.wrapMode = TextureWrapMode.Clamp;
+        var warmthSprite = Sprite.Create(warmthTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        MakeLayer(warmthRoot.transform, "WarmthFill", warmthSprite);
+        MakeLayer(warmthRoot.transform, "WarmthFrame", bar);
+        MakeTitle(warmthRoot.transform, "Warmth");
+        Paint(warmthTex, 1f, WarmthColor);
+
+        var warnGo = new GameObject("WarmthWarning");
+        warnGo.transform.SetParent(canvasGo.transform, false);
+        warmthWarning = warnGo.AddComponent<Text>();
+        warmthWarning.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (warmthWarning.font == null) warmthWarning.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        warmthWarning.fontSize = 24;
+        warmthWarning.fontStyle = FontStyle.Bold;
+        warmthWarning.alignment = TextAnchor.UpperRight;
+        warmthWarning.color = new Color(0.62f, 0.86f, 1f, 1f);
+        warmthWarning.raycastTarget = false;
+        var wOut = warnGo.AddComponent<Outline>();
+        wOut.effectColor = new Color(0.06f, 0.10f, 0.18f, 1f);
+        wOut.effectDistance = new Vector2(2f, -2f);
+        var warmthWarnRt = warmthWarning.rectTransform;
+        warmthWarnRt.anchorMin = new Vector2(1f, 1f);
+        warmthWarnRt.anchorMax = new Vector2(1f, 1f);
+        warmthWarnRt.pivot = new Vector2(1f, 1f);
+        warmthWarnRt.anchoredPosition = new Vector2(-28f, -524f);
+        warmthWarnRt.sizeDelta = new Vector2(260f, 32f);
+        warnGo.SetActive(false);
     }
 
     void UpdateWounds()
@@ -346,6 +389,7 @@ public partial class YardHud : MonoBehaviour
     }
 
     static readonly Color SleepColor = new Color(140f / 255f, 96f / 255f, 190f / 255f, 1f);
+    static readonly Color WarmthColor = new Color(224f / 255f, 108f / 255f, 44f / 255f, 1f);
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
     {
@@ -441,6 +485,23 @@ public partial class YardHud : MonoBehaviour
             {
                 sleepShown = sleep;
                 Paint(sleepTex, sleep, SleepColor);
+            }
+        }
+        if (warmthTex != null && YardWarmth.Current != null)
+        {
+            float w = Mathf.Clamp01(YardWarmth.Current.Value / YardWarmth.Current.Max);
+            if (Mathf.Abs(w - warmthShown) >= 0.001f || ((w == 0f || w == 1f) && w != warmthShown))
+            {
+                warmthShown = w;
+                Paint(warmthTex, w, WarmthColor);
+            }
+            if (warmthWarning != null)
+            {
+                bool showWarn = YardWarmth.Current.IsCold;
+                if (warmthWarning.gameObject.activeSelf != showWarn)
+                    warmthWarning.gameObject.SetActive(showWarn);
+                if (showWarn)
+                    warmthWarning.text = YardWarmth.Current.IsFreezing ? "FREEZING" : "COLD";
             }
         }
     }

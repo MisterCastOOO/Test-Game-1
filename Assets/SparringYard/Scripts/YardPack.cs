@@ -52,6 +52,7 @@ public partial class YardPack : MonoBehaviour
     readonly Dictionary<YardEquipSlot, Stack> equip = new Dictionary<YardEquipSlot, Stack>();
     YardGrid packGrid;
     YardGridWidget packWidget;
+    public string EquippedArmorId { get { Stack a = GetEquip(YardEquipSlot.Chest); return a != null && a.count > 0 ? a.id : null; } }
 
     Stack hand;
     bool handRotated;
@@ -1261,6 +1262,7 @@ public partial class YardPack : MonoBehaviour
         defs["bowstring"] = new Def { name = "Bowstring", kind = "material", color = new Color(0.72f, 0.70f, 0.58f), mark = "Bs", stack = true };
         defs["heartyMeal"] = new Def { name = "Hearty campfire meal", kind = "food", food = bookTuning.heartyMealHunger, color = new Color(0.70f, 0.30f, 0.16f), mark = "Hm", stack = true, usable = true };
         defs["leatherArmor"] = new Def { name = "Leather armor", kind = "armor", color = new Color(0.52f, 0.32f, 0.18f), mark = "La" };
+        defs["hideCloak"] = new Def { name = "Hide cloak", kind = "armor", color = new Color(0.46f, 0.32f, 0.20f), mark = "Hc" };
         defs["bow"] = new Def { name = "Bow", kind = "weapon", color = new Color(0.65f, 0.48f, 0.28f), mark = "Bw" };
         Color[] bookColors =
         {

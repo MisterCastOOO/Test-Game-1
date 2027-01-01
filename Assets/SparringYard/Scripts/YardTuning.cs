@@ -1504,7 +1504,57 @@ public class PickingGroup
         public float fogTintAlpha = 0.24f;
     }
 
+    [System.Serializable]
+    public class WarmthGroup
+    {
+        [Tooltip("Maximum warmth value.")]
+        public float maxWarmth = 100f;
+
+        [Tooltip("Warmth value at the start of a new game.")]
+        public float startWarmth = 100f;
+
+        [Tooltip("Game hour when cold night hours begin (24h clock).")]
+        public int coldStartHour = 20;
+
+        [Tooltip("Game hour when cold night hours end (24h clock).")]
+        public int coldEndHour = 5;
+
+        [Tooltip("Warmth lost per game hour during cold night hours.")]
+        public float nightDrainPerHour = 10f;
+
+        [Tooltip("Extra warmth lost per game hour during rain.")]
+        public float rainDrainPerHour = 5f;
+
+        [Tooltip("Extra warmth lost per game hour during a storm.")]
+        public float stormDrainPerHour = 10f;
+
+        [Tooltip("Distance in tiles within which a lit campfire warms the player.")]
+        public float campfireRangeTiles = 3f;
+
+        [Tooltip("Warmth recovered per game hour near a lit campfire.")]
+        public float campfireRecoverPerHour = 30f;
+
+        [Tooltip("Warmth recovered per game hour during mild, clear daytime.")]
+        public float mildDayRecoverPerHour = 5f;
+
+        [Tooltip("Warmth drain multiplier while wearing a hide cloak (0.5 = 50% less drain).")]
+        public float cloakDrainMultiplier = 0.5f;
+
+        [Tooltip("Warmth threshold at or below which the Cold warning appears.")]
+        public float coldWarningThreshold = 25f;
+
+        [Tooltip("Health lost per game hour when warmth reaches 0.")]
+        public float freezingHealthDrainPerHour = 2f;
+
+        [Tooltip("Hides needed to craft a hide cloak.")]
+        public int hideCloakHides = 2;
+
+        [Tooltip("Thatch needed to craft a hide cloak.")]
+        public int hideCloakThatch = 1;
+    }
+
     public WeatherGroup weather = new WeatherGroup();
+    public WarmthGroup warmth = new WarmthGroup();
 
     static YardTuning current;
 
