@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Collections;
 using System.IO;
@@ -10,7 +11,6 @@ public class YardAutoplay : MonoBehaviour
 {
     static YardAutoplay instance;
     bool running;
-    YardPack hotbarPack;
     string status = "Autoplay off (F9)";
     readonly StringBuilder log = new StringBuilder();
     int passed;
@@ -49,26 +49,78 @@ public class YardAutoplay : MonoBehaviour
         StartCoroutine(Run());
     }
 
+    YardPack hotbarPack;
+    readonly List<Rect> obstacles = new List<Rect>();
+    readonly List<float> candidateX = new List<float>();
+    readonly List<float> candidateY = new List<float>();
+
     void OnGUI()
     {
         if (!Enabled) return;
         YardTuning.QaFixesGroup q = YardTuning.Current.qaFixes;
         Rect box = new Rect(q.autoplayStatusPosition.x, q.autoplayStatusPosition.y, q.autoplayStatusSize.x, q.autoplayStatusSize.y);
         if (hotbarPack == null && !YardSave.InMenu()) hotbarPack = UnityEngine.Object.FindObjectOfType<YardPack>();
-        Rect hot;
-        const float gap = 16f;
-        if (hotbarPack != null && hotbarPack.TryGetHotbarScreenRect(out hot))
+        if (hotbarPack != null)
         {
-            bool overlaps = box.x < hot.x + hot.width + gap && box.x + box.width + gap > hot.x &&
-                            box.y < hot.y + hot.height + gap && box.y + box.height + gap > hot.y;
-            if (overlaps)
+            const float gap = 16f;
+            obstacles.Clear();
+            Rect hot;
+            if (hotbarPack.TryGetHotbarScreenRect(out hot)) obstacles.Add(hot);
+            YardWindowFit.CollectOpenWindowRects(hotbarPack, obstacles);
+            if (!IsClear(box, gap, false, new Rect()))
             {
-                float right = hot.x + hot.width + gap;
-                if (right + box.width <= Screen.width - 8f) box.x = right;
-                else box.y = hot.y + hot.height + gap;
+                bool avoidHud = hotbarPack.IsOpen && YardTime.Current != null;
+                Rect hud = avoidHud ? YardStatusPanel.HudAndClockScreenRect() : new Rect();
+                candidateX.Clear();
+                candidateY.Clear();
+                candidateX.Add(box.x);
+                candidateY.Add(box.y);
+                foreach (Rect o in obstacles)
+                {
+                    candidateX.Add(o.x + o.width + gap);
+                    candidateY.Add(o.y + o.height + gap);
+                }
+                foreach (Rect o in obstacles)
+                    candidateX.Add(o.x - gap - box.width);
+                candidateY.Add(Screen.height - 8f - box.height);
+
+                bool found = FindPosition(ref box, gap, avoidHud, hud);
+                if (!found && avoidHud) found = FindPosition(ref box, gap, false, hud);
             }
         }
         GUI.Box(box, status);
+    }
+
+    bool FindPosition(ref Rect box, float gap, bool avoidHud, Rect hud)
+    {
+        foreach (float y in candidateY)
+        {
+            foreach (float x in candidateX)
+            {
+                if (x < 0f || y < 0f || x + box.width > Screen.width - 8f || y + box.height > Screen.height - 8f)
+                    continue;
+                Rect candidate = new Rect(x, y, box.width, box.height);
+                if (IsClear(candidate, gap, avoidHud, hud))
+                {
+                    box = candidate;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool IsClear(Rect box, float gap, bool avoidHud, Rect hud)
+    {
+        foreach (Rect o in obstacles)
+            if (!Separated(box, o, gap)) return false;
+        return !avoidHud || Separated(box, hud, gap);
+    }
+
+    static bool Separated(Rect a, Rect b, float gap)
+    {
+        return a.x >= b.x + b.width + gap || b.x >= a.x + a.width + gap ||
+               a.y >= b.y + b.height + gap || b.y >= a.y + a.height + gap;
     }
 
     string LogPath
