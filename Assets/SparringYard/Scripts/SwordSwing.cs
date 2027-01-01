@@ -56,11 +56,26 @@ public class SwordSwing : MonoBehaviour
         HitBoulder(aim);
     }
 
+    // Classify the swing before it starts so its stamina cost is charged only once.
+    public bool IsGatheringSwing()
+    {
+        Vector2 aim = walker != null ? walker.AimDirection() : Vector2.down;
+        YardTree tree = FindTree(aim);
+        if (tree != null) return true;
+        return FindBoulder(aim) != null;
+    }
+
     void ChopTree(Vector2 aim)
+    {
+        YardTree best = FindTree(aim);
+        if (best != null) best.Chop();
+    }
+
+    YardTree FindTree(Vector2 aim)
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
         // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
-        if (pack == null || pack.SelectedItemId() != "axe") return;
+        if (pack == null || pack.SelectedItemId() != "axe") return null;
         YardTree best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -93,7 +108,7 @@ public class SwordSwing : MonoBehaviour
             bestD = d;
             best = tree;
         }
-        if (best != null) best.Chop();
+        return best;
     }
 
     void HitBush(Vector2 aim)
@@ -118,8 +133,14 @@ public class SwordSwing : MonoBehaviour
 
     void HitBoulder(Vector2 aim)
     {
+        YardBoulder best = FindBoulder(aim);
+        if (best != null) best.Hit();
+    }
+
+    YardBoulder FindBoulder(Vector2 aim)
+    {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.SelectedItemId() != "pick") return;
+        if (pack == null || pack.SelectedItemId() != "pick") return null;
         YardBoulder best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
@@ -135,6 +156,6 @@ public class SwordSwing : MonoBehaviour
             bestD = d;
             best = rock;
         }
-        if (best != null) best.Hit();
+        return best;
     }
 }

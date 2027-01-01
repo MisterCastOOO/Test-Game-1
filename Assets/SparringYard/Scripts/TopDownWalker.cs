@@ -180,6 +180,7 @@ public class TopDownWalker : MonoBehaviour
     YardChest cachedChest;
 
     public bool Attacking { get { return attackT > 0f; } }
+    public YardStamina Stamina { get; private set; }
 
     void Awake()
     {
@@ -203,6 +204,9 @@ public class TopDownWalker : MonoBehaviour
         // Hunger empties in 36 game hours, about one meal a day.
         YardTime.Watch("thirst", Thirst, maxThirst, -100f / (survival.thirstEmptyHours * 60f), OnThirst);
         YardTime.Watch("hunger", Hunger, maxHunger, -100f / (survival.hungerEmptyHours * 60f), OnHunger);
+        Stamina = GetComponent<YardStamina>();
+        if (Stamina == null) Stamina = gameObject.AddComponent<YardStamina>();
+        Stamina.RefreshMaximum();
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -341,7 +345,18 @@ public class TopDownWalker : MonoBehaviour
                 else if (pack != null && pack.UseSelected()) attackPressed = true;
             }
         }
-        if (attackPressed && attackT <= 0f) attackT = 0.001f;
+        Stamina.RefreshMaximum();
+        bool staminaExerted = attackT > 0f;
+        if (attackPressed && attackT <= 0f && Stamina.CanExert)
+        {
+            SwordSwing swing = GetComponent<SwordSwing>();
+            bool gathering = swing != null && swing.IsGatheringSwing();
+            if (Stamina.TrySwing(gathering))
+            {
+                attackT = 0.001f;
+                staminaExerted = true;
+            }
+        }
 
         float x = 0f;
         float y = 0f;
@@ -361,7 +376,8 @@ public class TopDownWalker : MonoBehaviour
         Vector2 move = new Vector2(x, y);
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
-        bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        bool running = moving && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        Vector2 beforeMove = transform.position;
 
         if (moving)
         {
@@ -375,8 +391,18 @@ public class TopDownWalker : MonoBehaviour
         KeepOffSolids();
         StayInside();
 
+        // Only drain stamina if the player actually moved while running.
+        Vector2 moved = (Vector2)transform.position - beforeMove;
+        if (running && Time.deltaTime > 0f && Vector2.Dot(moved, move) > 0.00001f)
+        {
+            Stamina.Run(Time.deltaTime);
+            staminaExerted = true;
+        }
+
         if (attackT > 0f) attackT += Time.deltaTime;
         if (attackT >= YardTuning.Current.combat.attackSeconds) attackT = 0f;
+
+        Stamina.Tick(Time.deltaTime, staminaExerted);
 
         if (body == null) return;
         if (pixel) ShowPixel(moving, running);
@@ -593,6 +619,7 @@ public class TopDownWalker : MonoBehaviour
     void OnHunger(float value, float max)
     {
         Hunger = Mathf.RoundToInt(value);
+        if (Stamina != null) Stamina.RefreshMaximum();
     }
 
     // At 10 or below, health lasts three game days. Either need being that low is enough.

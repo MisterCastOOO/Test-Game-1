@@ -8,9 +8,12 @@ public class YardHud : MonoBehaviour
     Texture2D fillTex;
     Texture2D thirstTex;
     Texture2D hungerTex;
+    Texture2D staminaTex;
+    static readonly Color StaminaColor = new Color(222f / 255f, 196f / 255f, 62f / 255f, 1f);
     float shown = -1f;
     float thirstShown = -1f;
     float hungerShown = -1f;
+    float staminaShown = -1f;
     TopDownWalker player;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
@@ -105,6 +108,24 @@ public class YardHud : MonoBehaviour
         MakeLayer(hungerRoot.transform, "HungerFrame", bar);
         MakeTitle(hungerRoot.transform, "Hunger");
         Paint(hungerTex, 1f, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
+
+        var staminaRoot = new GameObject("StaminaBar");
+        staminaRoot.transform.SetParent(canvasGo.transform, false);
+        var staminaRt = staminaRoot.AddComponent<RectTransform>();
+        staminaRt.anchorMin = new Vector2(1f, 1f);
+        staminaRt.anchorMax = new Vector2(1f, 1f);
+        staminaRt.pivot = new Vector2(1f, 1f);
+        staminaRt.anchoredPosition = new Vector2(-28f, -276f);
+        staminaRt.sizeDelta = new Vector2(483f, 75f);
+
+        staminaTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        staminaTex.filterMode = FilterMode.Point;
+        staminaTex.wrapMode = TextureWrapMode.Clamp;
+        var staminaSprite = Sprite.Create(staminaTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        MakeLayer(staminaRoot.transform, "StaminaFill", staminaSprite);
+        MakeLayer(staminaRoot.transform, "StaminaFrame", bar);
+        MakeTitle(staminaRoot.transform, "Stamina");
+        Paint(staminaTex, 1f, StaminaColor);
     }
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
@@ -152,6 +173,18 @@ public class YardHud : MonoBehaviour
     {
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
+        if (staminaTex != null && player != null && player.Stamina != null)
+        {
+            // Show against base stamina so a reduced maximum is visible.
+            float baseMax = YardTuning.Current.stamina.maxStamina;
+            float stamina = baseMax > 0f ? Mathf.Clamp01(player.Stamina.Current / baseMax) : 0f;
+            if (Mathf.Abs(stamina - staminaShown) >= 0.001f ||
+                ((stamina == 0f || stamina == 1f) && stamina != staminaShown))
+            {
+                staminaShown = stamina;
+                Paint(staminaTex, stamina, StaminaColor);
+            }
+        }
         float frac = 1f;
         float thirst = 0.5f;
         float hunger = 1f;

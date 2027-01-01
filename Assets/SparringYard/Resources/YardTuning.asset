@@ -70,3 +70,16 @@ MonoBehaviour:
     sleepHealthPerHour: 2
     nightStartHour: 20
     nightEndHour: 5
+  stamina:
+    maxStamina: 100
+    runPerSecond: 8
+    attackCost: 8
+    chopCost: 6
+    regenPerSecond: 15
+    regenDelaySeconds: 1
+    recoverAt: 20
+    lowThreshold: 25
+    severeThreshold: 10
+    lowPenalty: 0.15
+    severePenalty: 0.3
+    minimumMaxFraction: 0.3
