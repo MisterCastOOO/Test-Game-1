@@ -52,7 +52,7 @@ public class YardDefense : MonoBehaviour
     static bool ObjectUnderCursor()
     {
         if (YardCamp.UnderCursor() != null) return true;
-        if (YardPond.UnderCursor() != null) return true;
+        if (YardWater.UnderCursor()) return true;
         if (bushUnderCursor != null)
         {
             object bush = bushUnderCursor.Invoke(null, null);

@@ -28,9 +28,7 @@ MonoBehaviour:
     waterSkinThirst: 50
     potionHealth: 35
     waterSkinDrinks: 2
-    pondOffsetTiles: {x: 6, y: -4}
-    pondRefillRangeTiles: 1.3
-    pondShimmerSeconds: 0.2
+    waterRefillRangeTiles: 1.3
   combat:
     swingDamage: 20
     attackSeconds: 0.48

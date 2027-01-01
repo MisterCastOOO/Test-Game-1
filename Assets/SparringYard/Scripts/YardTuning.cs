@@ -71,17 +71,9 @@ public class YardTuning : ScriptableObject
         [Tooltip("Drinks a full water skin holds. Each drink restores Water Skin Thirst. The skin stays in the pack when empty.")]
         public int waterSkinDrinks = 2;
 
-        // Where the pond sits, in tiles from the player's starting spot. X is right, Y is up.
-        [Tooltip("Where the pond sits, in tiles from the player's starting spot. X is right, Y is up.")]
-        public Vector2 pondOffsetTiles = new Vector2(6f, -4f);
-
-        // How close, in tiles from the pond's edge, the player must stand to refill a water skin.
-        [Tooltip("How close, in tiles from the pond's edge, the player must stand to right-click the water and refill a water skin.")]
-        public float pondRefillRangeTiles = 1.3f;
-
-        // Real seconds each pond shimmer frame is shown.
-        [Tooltip("Real seconds each frame of the pond's shimmering water animation is shown.")]
-        public float pondShimmerSeconds = 0.2f;
+        // How close, in tiles from the water's edge, the player must stand to refill a water skin.
+        [Tooltip("How close, in tiles from the water's edge, the player must stand to right-click natural water and refill a water skin.")]
+        public float waterRefillRangeTiles = 1.3f;
     }
 
     [System.Serializable]
