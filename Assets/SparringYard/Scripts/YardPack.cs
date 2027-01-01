@@ -1628,9 +1628,15 @@ public partial class YardPack : MonoBehaviour
 
         // Weight bar under the third equipment row.
         float wy = feetTop + equipCol + 30f;
-        weightText = MakeWeightText("Weight", backdrop.transform, contentL, winH - (wy - 4f), equipW * 0.45f, TextAnchor.MiddleLeft);
-        weightText.rectTransform.pivot = new Vector2(0f, 0.5f);
-        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, contentL + equipW * 0.45f, winH - (wy + 28f), equipW * 0.55f, TextAnchor.MiddleLeft);
+        weightText = MakeWeightText("Weight", backdrop.transform, contentL, winH - (wy - 4f), equipW, TextAnchor.MiddleLeft);
+        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, contentL, winH - (wy + 28f), equipW, TextAnchor.MiddleLeft);
+        if (YardCozyArt.UiEnabled)
+        {
+            // Anchor from the top so the label stays under the equipment column and never rides up over the Backpack heading.
+            PlaceTopLeft(weightText.rectTransform, contentL, wy - 16f, equipW, 22f);
+            PlaceTopLeft(weightWarning.rectTransform, contentL, wy + 16f, equipW, 22f);
+        }
+        else weightText.rectTransform.pivot = new Vector2(0f, 0.5f);
         weightText.fontSize = 15;
         weightWarning.fontSize = 14;
 
@@ -1660,6 +1666,7 @@ public partial class YardPack : MonoBehaviour
         Text packTitle = MakeText("BackpackTitle", backdrop.transform, "Backpack", 20, TextAnchor.MiddleCenter);
         PlaceTopLeft(packTitle.rectTransform, gx, contentT, gridPx.x, 22f);
         packTitle.raycastTarget = false;
+        if (YardCozyArt.UiEnabled) packTitle.color = new Color(0.20f, 0.12f, 0.06f, 1f);
 
         var gridGo = new GameObject("PackGrid");
         gridGo.transform.SetParent(backdrop.transform, false);

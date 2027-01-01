@@ -313,7 +313,9 @@ public static partial class YardCozyArt
         if (cam == null) return;
         if (!Enabled) return;
         int zoom = Zoom;
-        int scale = Mathf.Max(1, Mathf.RoundToInt(Screen.height / 1080f * zoom));
+        // The zoom step is the integer pixel scale at every resolution. Scaling it by
+        // screen height and rounding made 4x and 5x both land on 3x at 720p.
+        int scale = Mathf.Clamp(zoom, 3, 6);
         float size = Screen.height / (2f * 16f * scale);
         cam.orthographic = true;
         cam.orthographicSize = size;
@@ -421,6 +423,13 @@ public class YardCozyProp : MonoBehaviour
         visual.color = source.color;
         visual.sortingLayerID = source.sortingLayerID;
         visual.sortingOrder = source.sortingOrder;
+        if (visual.sprite != null && (kind == "bush" || kind == "boulder" || kind == "camp" || kind == "rock"))
+        {
+            // Sort these props by the bottom of the cozy sprite so a player standing south draws in front.
+            int order = YardFit.FootOrder(visual.bounds.min.y);
+            source.sortingOrder = order;
+            visual.sortingOrder = order;
+        }
         float sx = Mathf.Abs(transform.localScale.x) > 0.0001f ? 1f / transform.localScale.x : 1f;
         float sy = Mathf.Abs(transform.localScale.y) > 0.0001f ? 1f / transform.localScale.y : 1f;
         visual.transform.localScale = new Vector3(sx, sy, 1f);

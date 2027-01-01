@@ -107,11 +107,23 @@ public class YardTime : MonoBehaviour
         UpdateClockText();
     }
 
+    static Vector2 ClockPosition()
+    {
+        Vector2 pos = YardTuning.Current.statusPanel.clockPosition;
+        if (!YardCozyArt.UiEnabled) return pos;
+        // The cozy status panel is wider; keep the clock and weather text to its left.
+        float panelWidth = Mathf.Max(YardTuning.Current.statusPanel.width, 230f) + 64f;
+        float panelLeft = YardTuning.Current.statusPanel.position.x - panelWidth;
+        pos.x = Mathf.Min(pos.x, panelLeft - 12f);
+        return pos;
+    }
+
     void UpdateClockText()
     {
         if (clock == null) return;
         string suffix = YardWeather.Current != null ? "   " + YardWeather.DisplayName : "";
         clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00") + suffix;
+        clock.rectTransform.anchoredPosition = ClockPosition();
     }
 
     public static void Set(string id, float value)
@@ -252,7 +264,7 @@ public class YardTime : MonoBehaviour
         rt.anchorMin = new Vector2(1f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(1f, 1f);
-        rt.anchoredPosition = YardTuning.Current.statusPanel.clockPosition;
+        rt.anchoredPosition = ClockPosition();
         rt.sizeDelta = new Vector2(360f, 32f);
         clock.text = "Day 1   06:00";
     }

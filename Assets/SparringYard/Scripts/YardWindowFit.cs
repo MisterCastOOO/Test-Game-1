@@ -61,7 +61,8 @@ public static class YardWindowFit
                         Mathf.Max(margin + above * scale, sh - margin - body * scale));
                 }
                 if (pass == 1 || !pack.IsOpen) break;
-                hotbarRight = left + width * scale + Mathf.Max(0f, q.windowGap) + hotWidth * scale + margin <= sw;
+                // Cozy UI keeps the hotbar above the inventory, even when the right side has room (720p).
+                hotbarRight = !YardCozyArt.UiEnabled && left + width * scale + Mathf.Max(0f, q.windowGap) + hotWidth * scale + margin <= sw;
                 if (hotbarRight) break;
                 // A side container can take the room on the right; leave enough space above instead.
                 above = Mathf.Max(above, hotSize + 8f);
@@ -109,7 +110,8 @@ public static class YardWindowFit
                 // Keep container windows clear of the status HUD in the top-right corner.
                 YardTuning.StatusPanelGroup sp = YardTuning.Current.statusPanel;
                 float hudW = (sp != null ? sp.width : 230f) + 64f + 24f + 8f;
-                float hudH = 40f * 2f + 30f * 9f + 24f + 8f;
+                // Cozy rows are 32 px and the chest header plate sticks up above the window.
+                float hudH = 24f + 40f * 2f + 32f * 9f + 7f + 36f;
                 float sideRight = left + (p.sizeDelta.x + q.windowGap) * scale + s.sizeDelta.x * scale;
                 if (sideRight > sw - hudW && sideTop < hudH) sideTop = hudH;
             }

@@ -464,6 +464,16 @@ public partial class YardCraft : MonoBehaviour
         cost.rectTransform.pivot = new Vector2(0f, 1f);
         cost.color = new Color(0.96f, 0.93f, 0.82f, 1f);
         cost.fontSize = Mathf.Max(cost.fontSize, 15);
+        if (YardCozyArt.UiEnabled)
+        {
+            // Keep ingredient lists on one line inside the row instead of wrapping onto the next recipe.
+            cost.horizontalOverflow = HorizontalWrapMode.Overflow;
+            cost.verticalOverflow = VerticalWrapMode.Truncate;
+            float avail = Mathf.Max(20f, cost.rectTransform.sizeDelta.x);
+            if (r.needsWorkbench || r.needsLitCampfire) avail = Mathf.Max(20f, CraftColumnWidth() - 180f);
+            float needed = cost.text.Length * cost.fontSize * 0.52f;
+            if (needed > avail) cost.fontSize = Mathf.Max(10, Mathf.FloorToInt(avail / (cost.text.Length * 0.52f)));
+        }
         if (r.needsWorkbench || r.needsLitCampfire)
         {
             cost.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, CraftColumnWidth() - 180f), 24f);

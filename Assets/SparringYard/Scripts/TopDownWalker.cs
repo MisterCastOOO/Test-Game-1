@@ -326,8 +326,12 @@ public class TopDownWalker : MonoBehaviour
         ShowCozy(cozyMoving, cozyRunning);
         if (cozyBody != null && cozyBody.enabled && body != null)
         {
+            // Sort by the cozy feet. The hidden legacy sprite's bounds extend below them,
+            // and the practice-dummy pass can also leave the player behind nearby props.
+            int cozyOrder = YardFit.FootOrder(cozyBody.bounds.min.y);
+            body.sortingOrder = cozyOrder;
             cozyBody.sortingLayerID = body.sortingLayerID;
-            cozyBody.sortingOrder = body.sortingOrder;
+            cozyBody.sortingOrder = cozyOrder;
             if (cozyHelmet != null && cozyHelmet.enabled)
             {
                 cozyHelmet.sortingLayerID = body.sortingLayerID;
@@ -583,7 +587,8 @@ public class TopDownWalker : MonoBehaviour
         int frame = ((tick % count) + count) % count;
         if (anim == "attack")
             frame = Mathf.Clamp(Mathf.FloorToInt(attackT / Mathf.Max(0.0001f, SwingStats.attackSeconds) * count), 0, count - 1);
-        string suffix = dir + "_" + anim + "_0" + (frame + 1);
+        // West uses the east art flipped; there are no west sprite files.
+        string suffix = (dir == "west" ? "east" : dir) + "_" + anim + "_0" + (frame + 1);
         Sprite sprite = YardCozyArt.Load("Character/peasant_" + suffix);
         // A missing frame keeps the last cozy frame instead of flashing the old sprite.
         if (sprite == null && cozyBody != null) sprite = cozyBody.sprite;
