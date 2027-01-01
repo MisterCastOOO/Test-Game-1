@@ -327,7 +327,7 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
         // Always keep the starter chest in the origin chunk (0, 0).
-        if (isStarter && !isPlaced) transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        if (isStarter && !isPlaced) transform.position = new Vector3(tile * YardTuning.Current.qaFixes.startingChestPositionTiles.x, tile * YardTuning.Current.qaFixes.startingChestPositionTiles.y, 0f);
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
@@ -460,6 +460,7 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
         rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
         // Sit right beside the Pack panel so Pack + Chest are side-by-side and Crafting stays under Pack.
         rt.anchoredPosition = pr.anchoredPosition + new Vector2(pr.sizeDelta.x + 12f, 0f);
+        YardWindowFit.Apply(pack);
     }
 
     bool Near()
@@ -550,6 +551,7 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
             rim.effectDistance = new Vector2(2f, -2f);
         }
         panel = root.gameObject;
+        YardWindowFit.Register(root.rectTransform);
         panel.SetActive(false);
 
         YardTuning.GridInventoryGroup chestArt = YardTuning.Current.gridInventory;

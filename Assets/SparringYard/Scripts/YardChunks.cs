@@ -657,6 +657,8 @@ public partial class YardChunks : MonoBehaviour
 
         // Tree
         YardSave.TreeData treeData;
+        if (!chunk.savedTrees.ContainsKey(item.spawnId) && YardScatter.InStartingTreeClearance(item.worldPos, tile))
+            return false;
         if (chunk.savedTrees.TryGetValue(item.spawnId, out treeData) && treeData != null)
         {
             if (treeData.state == 2)

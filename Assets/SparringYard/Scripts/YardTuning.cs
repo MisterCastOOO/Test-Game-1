@@ -1933,6 +1933,30 @@ public class PickingGroup
 
     public StatusPanelGroup statusPanel = new StatusPanelGroup();
 
+    [System.Serializable]
+    public class QaFixesGroup
+    {
+        public Vector2 debugBannerPosition = new Vector2(16f, 16f);
+        public Vector2 autoplayStatusPosition = new Vector2(310f, 8f);
+        public Vector2 autoplayStatusSize = new Vector2(280f, 42f);
+        public float windowScreenMargin = 12f;
+        public float windowGap = 12f;
+        public float windowAboveHeight = 56f;
+        public Vector2 startingChestPositionTiles = new Vector2(-2.6f, 0.2f);
+        public float startingTreeClearRadiusTiles = 3.5f;
+        public float startingTreeFoliageHeightTiles = 6.5f;
+        public float startingTreeFoliageHalfWidthTiles = 2f;
+        public float npcLabelDistanceTiles = 4f;
+        public float npcLabelWidthPerCharacterTiles = 0.16f;
+        public float npcLabelLineHeightTiles = 0.38f;
+        public float npcLabelGapTiles = 0.1f;
+        public int npcLabelOffsetAttempts = 4;
+        public int startingSwordHotbarSlot = 0;
+        public int startingWaterHotbarSlot = 1;
+    }
+
+    public QaFixesGroup qaFixes = new QaFixesGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

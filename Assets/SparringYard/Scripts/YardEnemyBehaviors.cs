@@ -463,10 +463,10 @@ public class YardDebugBehaviorSpawn : MonoBehaviour
         label.horizontalOverflow = HorizontalWrapMode.Overflow;
         label.text = "DEBUG: press " + T.debugSpawnKey + " to spawn or remove test enemies (chaser, fleer, guard)";
         var rt = label.rectTransform;
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(16f, -16f);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.zero;
+        rt.pivot = Vector2.zero;
+        rt.anchoredPosition = YardTuning.Current.qaFixes.debugBannerPosition;
         rt.sizeDelta = new Vector2(800f, 30f);
     }
 }

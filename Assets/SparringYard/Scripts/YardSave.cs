@@ -397,6 +397,7 @@ public static class YardSave
     }
 
     static bool isolatedSave;
+    public static bool IsIsolatedSave { get { return isolatedSave; } }
 
     // Autoplay and tests stay on a separate save, including later autosaves,
     // until the player returns to the main menu or starts a normal game there.

@@ -277,6 +277,31 @@ public static class YardScatter
         }
     }
 
+    // Filtering at spawn time preserves the IDs of every other generated object.
+    public static bool InStartingTreeClearance(Vector2 pos, float tile)
+    {
+        YardTuning tune = YardTuning.Current;
+        YardTuning.QaFixesGroup q = tune.qaFixes;
+        tile = Mathf.Max(0.0001f, tile);
+        Vector2 p = pos / tile;
+        if (CoversStartingPoint(p, Vector2.zero, q)) return true;
+        if (CoversStartingPoint(p, q.startingChestPositionTiles, q)) return true;
+        if (CoversStartingPoint(p, tune.durability.workbenchOffsetTiles, q)) return true;
+        // Clear every selectable starting area so the world doesn't depend on loading order.
+        foreach (YardCharacterData.SpawnAreaDef area in YardCharacterData.SpawnAreas)
+            if (CoversStartingPoint(p, area.offsetTiles, q)) return true;
+        return false;
+    }
+
+    static bool CoversStartingPoint(Vector2 tree, Vector2 target, YardTuning.QaFixesGroup q)
+    {
+        Vector2 d = tree - target;
+        if (d.sqrMagnitude < q.startingTreeClearRadiusTiles * q.startingTreeClearRadiusTiles) return true;
+        // Tall foliage extends upward from a tree rooted below the target.
+        return d.y < 0f && -d.y < q.startingTreeFoliageHeightTiles &&
+            Mathf.Abs(d.x) < q.startingTreeFoliageHalfWidthTiles;
+    }
+
     public static GameObject SpawnPlanned(PlannedItem item, Transform parent, out SpriteRenderer sr)
     {
         EnsureSprites();

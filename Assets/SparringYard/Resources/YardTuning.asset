@@ -609,3 +609,21 @@ MonoBehaviour:
     lowColor: {r: 0.88, g: 0.66, b: 0.28, a: 1}
     criticalColor: {r: 0.88, g: 0.32, b: 0.27, a: 1}
     artTint: {r: 1, g: 1, b: 1, a: 1}
+  qaFixes:
+    debugBannerPosition: {x: 16, y: 16}
+    autoplayStatusPosition: {x: 310, y: 8}
+    autoplayStatusSize: {x: 280, y: 42}
+    windowScreenMargin: 12
+    windowGap: 12
+    windowAboveHeight: 56
+    startingChestPositionTiles: {x: -2.6, y: 0.2}
+    startingTreeClearRadiusTiles: 3.5
+    startingTreeFoliageHeightTiles: 6.5
+    startingTreeFoliageHalfWidthTiles: 2
+    npcLabelDistanceTiles: 4
+    npcLabelWidthPerCharacterTiles: 0.16
+    npcLabelLineHeightTiles: 0.38
+    npcLabelGapTiles: 0.1
+    npcLabelOffsetAttempts: 4
+    startingSwordHotbarSlot: 0
+    startingWaterHotbarSlot: 1

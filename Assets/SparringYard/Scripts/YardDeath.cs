@@ -570,6 +570,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = pr.anchoredPosition + new Vector2(0f, -(pr.sizeDelta.y + 8f));
+        YardWindowFit.Apply(pack);
     }
 
     public void ShiftClick(int index)
@@ -806,6 +807,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         rim.effectColor = new Color(0.45f, 0.50f, 0.34f, 1f);
         rim.effectDistance = new Vector2(3f, -3f);
         panel = root.gameObject;
+        YardWindowFit.Register(root.rectTransform);
 
         for (int i = 0; i < Slots; i++)
         {

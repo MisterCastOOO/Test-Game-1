@@ -51,7 +51,8 @@ public class YardAutoplay : MonoBehaviour
     void OnGUI()
     {
         if (!Enabled) return;
-        GUI.Box(new Rect(8f, 8f, 280f, 42f), status);
+        YardTuning.QaFixesGroup q = YardTuning.Current.qaFixes;
+        GUI.Box(new Rect(q.autoplayStatusPosition.x, q.autoplayStatusPosition.y, q.autoplayStatusSize.x, q.autoplayStatusSize.y), status);
     }
 
     string LogPath
@@ -70,6 +71,20 @@ public class YardAutoplay : MonoBehaviour
 
     IEnumerator Run()
     {
+        bool savingPlayer = !YardSave.IsIsolatedSave;
+        bool playerSaved = false;
+        string saveError = "";
+        if (savingPlayer)
+        {
+            try { playerSaved = YardSave.SaveCurrent(); }
+            catch (Exception e) { saveError = " (" + e.GetType().Name + ": " + e.Message + ")"; }
+        }
+        if (savingPlayer && !playerSaved)
+        {
+            Write("START autoplay cancelled: could not save the player's game" + saveError);
+            status = "Autoplay not started: save failed";
+            yield break;
+        }
         YardSave.UseIsolatedSave();
         running = true;
         passed = 0;
@@ -77,6 +92,8 @@ public class YardAutoplay : MonoBehaviour
         log.Length = 0;
         try { File.WriteAllText(LogPath, ""); } catch (Exception) { }
         Write("START autoplay");
+        Write(savingPlayer ? "Saved player's game to " + System.IO.Path.Combine(Application.persistentDataPath, "sparring-yard-save.json") : "Already using the separate autoplay save.");
+        Write("Autoplay save: " + YardSave.FilePath);
         status = "Autoplay running";
 
         yield return Step("walk", Walk);

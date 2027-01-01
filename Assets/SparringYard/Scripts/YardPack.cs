@@ -438,6 +438,23 @@ public partial class YardPack : MonoBehaviour
                 for (int i = 0; i < preset.gear.Length; i++)
                     Give(preset.gear[i].id, preset.gear[i].count);
         }
+        YardTuning.QaFixesGroup q = YardTuning.Current.qaFixes;
+        MoveStartingItemToHotbar("sword", q.startingSwordHotbarSlot);
+        MoveStartingItemToHotbar("skin", q.startingWaterHotbarSlot);
+    }
+
+    void MoveStartingItemToHotbar(string id, int slot)
+    {
+        if (slot < 0 || slot >= HotCount || hot[slot] != null) return;
+        for (int i = 0; i < packGrid.Items.Count; i++)
+        {
+            YardGridItem item = packGrid.Items[i];
+            if (item == null || item.id != id || item.count <= 0) continue;
+            hot[slot] = new Stack { id = item.id, count = item.count, fill = item.fill, durability = item.durability };
+            packGrid.Remove(item);
+            Refresh();
+            return;
+        }
     }
 
     public void SetOpen(bool value)
@@ -2213,6 +2230,7 @@ public partial class YardPack : MonoBehaviour
 
     void LateUpdate()
     {
+        YardWindowFit.Apply(this);
         CheckDropLifecycle();
         TickBrokenMessage();
         UpdateWeightUi();

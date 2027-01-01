@@ -319,6 +319,7 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
         Vector2 gridPx = YardGridWidget.GridPixelSize(grid.Cols, grid.Rows);
         rt.sizeDelta = new Vector2(gridPx.x + 76f, gridPx.y + 76f);
         rt.anchoredPosition = pr.anchoredPosition + new Vector2(pr.sizeDelta.x + 12f, 0f);
+        YardWindowFit.Apply(pack);
     }
 
     void BuildUi()
@@ -369,6 +370,7 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
             rim.effectDistance = new Vector2(2f, -2f);
         }
         panel = root.gameObject;
+        YardWindowFit.Register(root.rectTransform);
         panel.SetActive(false);
 
         YardTuning.GridInventoryGroup bodyArt = YardTuning.Current.gridInventory;

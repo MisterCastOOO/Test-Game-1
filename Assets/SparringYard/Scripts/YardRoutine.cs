@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 // Reusable daily routine component for townsfolk NPCs driven by YardTime.
 // Supports Sleep, Wander, Work, and Eat schedule blocks, schedule staggering,
 // waypoint walking, routine interruption/resumption, time-skip snapping, and saving.
-public class YardRoutine : MonoBehaviour
+public partial class YardRoutine : MonoBehaviour
 {
     public enum Activity
     {
@@ -389,6 +389,24 @@ public class YardRoutine : MonoBehaviour
         }
     }
 
+    public void CollectLabel(List<YardRoutineTown.PlaceholderLabel> list)
+    {
+        if (label == null || labelRend == null) return;
+        labelEntry.text = label;
+        labelEntry.renderer = labelRend;
+        labelEntry.owner = transform;
+        if (!labelBaseSaved)
+        {
+            labelEntry.basePosition = label.transform.localPosition;
+            labelBaseSaved = true;
+        }
+        labelRend.enabled = false;
+        if (!hiddenAtHome) list.Add(labelEntry);
+    }
+
+    readonly YardRoutineTown.PlaceholderLabel labelEntry = new YardRoutineTown.PlaceholderLabel();
+    bool labelBaseSaved;
+
     ScheduleEntry EntryForGameMinutes(float gameMinutes)
     {
         float minuteOfDay = gameMinutes - Mathf.Floor(gameMinutes / 1440f) * 1440f;
@@ -642,6 +660,8 @@ public partial class YardRoutineTown : MonoBehaviour
         tm.color = new Color(0.92f, 0.88f, 0.78f, 0.9f);
         var rend = lblGo.GetComponent<MeshRenderer>();
         if (rend != null) rend.sortingOrder = Mathf.Max(8000, YardFit.FootOrder(pos.y) + 1);
+        markerLabels.Add(new PlaceholderLabel { text = tm, renderer = rend, owner = go.transform, basePosition = lblGo.transform.localPosition });
+        if (rend != null) rend.enabled = false;
     }
 
     public static List<YardSave.NpcRoutineData> CaptureAll()
