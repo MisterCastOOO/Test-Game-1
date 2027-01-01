@@ -597,6 +597,7 @@ public class YardWorldMap : MonoBehaviour
             }
             terrainPixels = new Color[texW * texH];
             fogPixels = new Color[texW * texH];
+            terrainDrawn = false;
         }
         RefreshTextures();
         LayoutMapRect();
