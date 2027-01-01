@@ -1,8 +1,8 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// A small pond in the yard. Press E next to it to refill the water skins
-// in the pack and hotbar. The player cannot walk into the water.
+// A small pond in the yard. Right-click the water when next to it to refill
+// the water skins in the pack and hotbar. The player cannot walk into the water.
 [DefaultExecutionOrder(130)]
 public class YardPond : MonoBehaviour
 {
@@ -12,8 +12,6 @@ public class YardPond : MonoBehaviour
     const int ShimmerFrames = 4;
 
     SpriteRenderer body;
-    TextMesh prompt;
-    MeshRenderer promptRend;
     TopDownWalker player;
     YardPack cachedPack;
     YardChest cachedChest;
@@ -88,25 +86,6 @@ public class YardPond : MonoBehaviour
         }
 
         ClearScatter();
-
-        var label = new GameObject("Prompt");
-        label.transform.SetParent(transform, false);
-        float top = Mathf.Max(HeightTiles * tile * 0.5f, body.bounds.max.y - transform.position.y);
-        label.transform.localPosition = new Vector3(0f, (top + 0.3f) / Mathf.Max(0.0001f, transform.localScale.y), 0f);
-        // Counter the pond's own scale so the prompt keeps its normal size.
-        label.transform.localScale = new Vector3(1f / transform.localScale.x, 1f / transform.localScale.y, 1f);
-        prompt = label.AddComponent<TextMesh>();
-        prompt.text = "E  Refill";
-        prompt.anchor = TextAnchor.MiddleCenter;
-        prompt.alignment = TextAlignment.Center;
-        prompt.characterSize = 0.16f;
-        prompt.fontSize = 32;
-        prompt.color = new Color(0.96f, 0.94f, 0.88f, 1f);
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font != null) prompt.font = font;
-        promptRend = prompt.GetComponent<MeshRenderer>();
-        promptRend.sortingOrder = 8000;
-        label.SetActive(false);
     }
 
     // Remove scattered trees, bushes, rocks, and pickups that landed on or right beside the pond.
@@ -133,26 +112,62 @@ public class YardPond : MonoBehaviour
             int frame = Mathf.Clamp(Mathf.FloorToInt(shimmerT / step), 0, shimmer.Length - 1);
             if (body.sprite != shimmer[frame]) body.sprite = shimmer[frame];
         }
-        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
-        if (player == null || prompt == null) return;
-        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        float range = Mathf.Max(0.2f, YardTuning.Current.consumables.pondRefillRangeTiles) * tile;
-        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
-        YardPack pack = cachedPack;
-        bool near = EdgeDistance(player.Feet()) <= range;
-        bool show = near && pack != null && pack.HasWaterSkin() && !ChestClaims(tile);
-        prompt.gameObject.SetActive(show);
-        if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
-        pack.RefillWaterSkins();
     }
 
-    bool ChestClaims(float tile)
+    bool Near()
+    {
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) return false;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        float range = Mathf.Max(0.2f, YardTuning.Current.consumables.pondRefillRangeTiles) * tile;
+        return EdgeDistance(player.Feet()) <= range;
+    }
+
+    bool ChestOpen()
     {
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
-        YardChest chest = cachedChest;
-        if (chest == null) return false;
-        if (chest.IsOpen) return true;
-        return player != null && Vector2.Distance(chest.transform.position, player.transform.position) <= tile * 1.25f;
+        return cachedChest != null && cachedChest.IsOpen;
+    }
+
+    // The pond under the cursor, if the cursor is on the water and the player is next to it.
+    public static YardPond UnderCursor()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return null;
+        Vector3 world = cam.ScreenToWorldPoint(Input.mousePosition);
+        Vector2 point = new Vector2(world.x, world.y);
+        foreach (YardPond pond in YardSolids.Ponds)
+        {
+            if (pond == null || pond.body == null) continue;
+            if (pond.EdgeDistance(point) <= 0f && pond.Near()) return pond;
+        }
+        return null;
+    }
+
+    // Same style as the bush menu: unavailable actions are hidden.
+    public void OpenMenu()
+    {
+        if (!Near() || ChestOpen() || YardCamp.IsMoving || YardCamp.Opened() != null)
+        {
+            YardAct.Hide();
+            return;
+        }
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack == null || !cachedPack.HasRefillableWaterSkin())
+        {
+            YardAct.Hide();
+            return;
+        }
+        var choices = new System.Collections.Generic.List<YardAct.Choice>();
+        choices.Add(new YardAct.Choice { label = "Fill water skin", act = Fill });
+        YardAct.Show(Input.mousePosition, choices);
+    }
+
+    void Fill()
+    {
+        if (this == null || !Near() || ChestOpen()) return;
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack != null) cachedPack.RefillWaterSkins();
     }
 
     // Distance from a point to the pond's edge. 0 inside the water.

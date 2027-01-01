@@ -1038,6 +1038,17 @@ public class YardPack : MonoBehaviour
         return false;
     }
 
+    // True if the pack, hotbar, or cursor holds a water skin that is not full.
+    public bool HasRefillableWaterSkin()
+    {
+        if (IsSkin(hand) && SkinDrinks(hand) < SkinCapacity) return true;
+        for (int i = 0; i < bag.Length; i++)
+            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) < SkinCapacity) return true;
+        for (int i = 0; i < hot.Length; i++)
+            if (IsSkin(hot[i]) && SkinDrinks(hot[i]) < SkinCapacity) return true;
+        return false;
+    }
+
     // Fills every water skin in the pack, hotbar, and on the cursor. Returns how many were not full.
     public int RefillWaterSkins()
     {

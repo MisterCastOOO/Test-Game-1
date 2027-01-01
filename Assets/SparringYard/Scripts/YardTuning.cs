@@ -75,8 +75,8 @@ public class YardTuning : ScriptableObject
         [Tooltip("Where the pond sits, in tiles from the player's starting spot. X is right, Y is up.")]
         public Vector2 pondOffsetTiles = new Vector2(6f, -4f);
 
-        // How close, in tiles from the pond's edge, the player must stand to refill with E.
-        [Tooltip("How close, in tiles from the pond's edge, the player must stand to refill a water skin with E.")]
+        // How close, in tiles from the pond's edge, the player must stand to refill a water skin.
+        [Tooltip("How close, in tiles from the pond's edge, the player must stand to right-click the water and refill a water skin.")]
         public float pondRefillRangeTiles = 1.3f;
 
         // Real seconds each pond shimmer frame is shown.

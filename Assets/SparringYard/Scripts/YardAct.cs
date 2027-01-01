@@ -85,7 +85,12 @@ public class YardAct : MonoBehaviour
             {
                 YardCamp camp = YardCamp.UnderCursor();
                 if (camp != null) camp.OpenMenu();
-                else Close();
+                else
+                {
+                    YardPond pond = YardPond.UnderCursor();
+                    if (pond != null) pond.OpenMenu();
+                    else Close();
+                }
             }
         }
         if (!open || openedFrame == Time.frameCount) return;
