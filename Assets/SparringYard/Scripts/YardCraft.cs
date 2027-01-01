@@ -43,6 +43,7 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } },
         new Recipe { id = "crudeAxe", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 2, 1 } },
         new Recipe { id = "crudePick", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 3, 1 } },
+        new Recipe { id = "hoe", needs = new[] { "twig", "stone", "thatch" }, counts = new[] { 3, 2, 1 } },
         new Recipe { id = "stick", needs = new[] { "log" }, counts = new[] { 1 }, output = 2 },
         new Recipe { id = "dagger", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 1, 1, 1 } },
         new Recipe { id = "spear", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 3, 1, 1 } },
@@ -109,6 +110,11 @@ public partial class YardCraft : MonoBehaviour
             else if (r.id == "heartyMeal") r.counts = new[] { Mathf.Max(1, books.heartyMealBread) };
             else if (r.id == "leatherArmor") r.counts = new[] { Mathf.Max(1, books.leatherArmorLeather) };
             else if (r.id == "bow") r.counts = new[] { Mathf.Max(1, books.bowLogs), Mathf.Max(1, books.bowStrings) };
+            else if (r.id == "hoe")
+            {
+                YardTuning.FarmingGroup farm = YardTuning.Current.farming != null ? YardTuning.Current.farming : new YardTuning.FarmingGroup();
+                r.counts = new[] { Mathf.Max(1, farm.hoeTwigCost), Mathf.Max(1, farm.hoeStoneCost), Mathf.Max(1, farm.hoeThatchCost) };
+            }
         }
     }
 

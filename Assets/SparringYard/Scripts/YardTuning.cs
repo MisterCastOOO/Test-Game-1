@@ -921,7 +921,31 @@ public class YardTuning : ScriptableObject
 
     public StaminaGroup stamina = new StaminaGroup();
 
+    [System.Serializable]
+    public class FarmingGroup
+    {
+        public float tillRangeTiles = 1.8f;
+        public float plantRangeTiles = 1.8f;
+        public float waterRangeTiles = 1.8f;
+        public float harvestRangeTiles = 1.8f;
+        public int plotsPerWaterDrink = 3;
+        public float wateringDurationDays = 1f;
+        public float turnipGrowDays = 3f;
+        public float wheatGrowDays = 4f;
+        public int harvestMinCrops = 2;
+        public int harvestMaxCrops = 3;
+        public int harvestSeedBonus = 1;
+        public float wildSeedDropChance = 0.20f;
+        public int turnipHunger = 20;
+        public int wheatPerBread = 2;
+        public float wheatCookMinutes = 15f;
+        public int hoeTwigCost = 3;
+        public int hoeStoneCost = 2;
+        public int hoeThatchCost = 1;
+    }
+
     public DefenseGroup defense = new DefenseGroup();
+    public FarmingGroup farming = new FarmingGroup();
 
     static YardTuning current;
 

@@ -93,7 +93,9 @@ public class YardAct : MonoBehaviour
                 if (camp != null) camp.OpenMenu();
                 else
                 {
-                    if (YardWater.UnderCursor()) YardWater.OpenMenu();
+                    YardFarmPlot plot = YardFarmPlot.UnderCursor();
+                    if (plot != null) plot.OpenMenu();
+                    else if (YardWater.UnderCursor()) YardWater.OpenMenu();
                     else Close();
                 }
             }

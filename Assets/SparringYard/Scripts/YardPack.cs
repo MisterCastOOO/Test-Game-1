@@ -437,6 +437,29 @@ public partial class YardPack : MonoBehaviour
         Stack slot = hot[selectedHot];
         if (slot == null || !defs.ContainsKey(slot.id)) return true;
         Def def = defs[slot.id];
+        if (slot.id == "hoe")
+        {
+            TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+            YardFarmPlot.TryTill(p);
+            return false;
+        }
+        if (def.kind == "seed")
+        {
+            TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+            if (YardFarmPlot.TryPlant(p, slot.id))
+            {
+                slot.count--;
+                if (slot.count <= 0) hot[selectedHot] = null;
+                Refresh();
+            }
+            return false;
+        }
+        if (def.kind == "water" && YardFarmPlot.UnderCursor() != null)
+        {
+            TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+            YardFarmPlot.TryWaterWithSkin(p, this);
+            return false;
+        }
         if (def.kind == "book")
         {
             // Reading a book never swings, even when the recipe is already known.
@@ -592,6 +615,12 @@ public partial class YardPack : MonoBehaviour
         defs["cookedmeat"].sprite = Resources.Load<Sprite>("Items/CookedMeat");
         defs["berries"].sprite = Resources.Load<Sprite>("Items/Berries");
         defs["driedberries"].sprite = Resources.Load<Sprite>("Items/DriedBerries");
+        YardTuning.FarmingGroup farm = YardTuning.Current.farming != null ? YardTuning.Current.farming : new YardTuning.FarmingGroup();
+        defs["hoe"] = new Def { name = "Hoe", kind = "tool", color = new Color(0.55f, 0.42f, 0.24f), mark = "Ho", stack = false };
+        defs["turnipSeed"] = new Def { name = "Turnip seeds", kind = "seed", color = new Color(0.68f, 0.46f, 0.64f), mark = "ts", stack = true };
+        defs["wheatSeed"] = new Def { name = "Wheat seeds", kind = "seed", color = new Color(0.84f, 0.74f, 0.34f), mark = "ws", stack = true };
+        defs["turnip"] = new Def { name = "Turnip", kind = "food", food = farm.turnipHunger, color = new Color(0.74f, 0.44f, 0.70f), mark = "Tu", stack = true, usable = true };
+        defs["wheat"] = new Def { name = "Wheat", kind = "material", color = new Color(0.90f, 0.76f, 0.24f), mark = "Wh", stack = true };
     }
 
     void Start()
@@ -1518,6 +1547,74 @@ public partial class YardPack : MonoBehaviour
     static bool IsSkin(Stack stack)
     {
         return stack != null && stack.id == "skin";
+    }
+
+    // Consumes 1 drink from a water skin (preferring selected hotbar slot, then hotbar, then bag).
+    public bool ConsumeWaterSkinDrink()
+    {
+        if (IsSkin(hot[selectedHot]) && SkinDrinks(hot[selectedHot]) > 0)
+        {
+            hot[selectedHot].fill = SkinDrinks(hot[selectedHot]) - 1;
+            Refresh();
+            return true;
+        }
+        for (int i = 0; i < hot.Length; i++)
+        {
+            if (IsSkin(hot[i]) && SkinDrinks(hot[i]) > 0)
+            {
+                hot[i].fill = SkinDrinks(hot[i]) - 1;
+                Refresh();
+                return true;
+            }
+        }
+        for (int i = 0; i < bag.Length; i++)
+        {
+            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) > 0)
+            {
+                bag[i].fill = SkinDrinks(bag[i]) - 1;
+                Refresh();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Checks whether two item grants (e.g. harvested crops + seed) can both fit in hotbar/bag.
+    public bool HasFitForTwo(string idA, int countA, string idB, int countB)
+    {
+        int freeSlots = 0;
+        bool hasA = false;
+        bool hasB = false;
+        for (int i = 0; i < hot.Length; i++)
+        {
+            if (hot[i] == null) freeSlots++;
+            else
+            {
+                if (hot[i].id == idA) hasA = true;
+                if (hot[i].id == idB) hasB = true;
+            }
+        }
+        for (int i = 0; i < bag.Length; i++)
+        {
+            if (bag[i] == null) freeSlots++;
+            else
+            {
+                if (bag[i].id == idA) hasA = true;
+                if (bag[i].id == idB) hasB = true;
+            }
+        }
+        int needed = 0;
+        if (countA > 0 && !string.IsNullOrEmpty(idA))
+        {
+            if (Stacks(idA)) { if (!hasA) needed++; }
+            else needed += countA;
+        }
+        if (countB > 0 && !string.IsNullOrEmpty(idB))
+        {
+            if (Stacks(idB)) { if (!hasB && idB != idA) needed++; }
+            else needed += countB;
+        }
+        return freeSlots >= needed;
     }
 
     // True if the pack, hotbar, or cursor holds at least one water skin.

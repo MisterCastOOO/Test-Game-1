@@ -267,3 +267,22 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  farming:
+    tillRangeTiles: 1.8
+    plantRangeTiles: 1.8
+    waterRangeTiles: 1.8
+    harvestRangeTiles: 1.8
+    plotsPerWaterDrink: 3
+    wateringDurationDays: 1
+    turnipGrowDays: 3
+    wheatGrowDays: 4
+    harvestMinCrops: 2
+    harvestMaxCrops: 3
+    harvestSeedBonus: 1
+    wildSeedDropChance: 0.2
+    turnipHunger: 20
+    wheatPerBread: 2
+    wheatCookMinutes: 15
+    hoeTwigCost: 3
+    hoeStoneCost: 2
+    hoeThatchCost: 1

@@ -113,6 +113,17 @@ public static class YardSave
     }
 
     [Serializable]
+    public class FarmPlotData
+    {
+        public float x;
+        public float y;
+        public string cropId;
+        public float growthMinutes;
+        public float waterLeftMinutes;
+        public float lastGameMinutes;
+    }
+
+    [Serializable]
     public class ChunkData
     {
         public int cx;
@@ -123,6 +134,7 @@ public static class YardSave
         public List<int> takenPickups = new List<int>();
         public List<CampData> campfires = new List<CampData>();
         public List<DropData> drops = new List<DropData>();
+        public List<FarmPlotData> farmPlots = new List<FarmPlotData>();
 
         public bool HasChanges()
         {
@@ -131,7 +143,8 @@ public static class YardSave
                 || (brokenBoulders != null && brokenBoulders.Count > 0)
                 || (takenPickups != null && takenPickups.Count > 0)
                 || (campfires != null && campfires.Count > 0)
-                || (drops != null && drops.Count > 0);
+                || (drops != null && drops.Count > 0)
+                || (farmPlots != null && farmPlots.Count > 0);
         }
     }
 
@@ -188,6 +201,7 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public int farmWaterCharges;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -330,6 +344,7 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
         }
 
         if (YardChunks.Current != null)
@@ -380,6 +395,7 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
         }
 
         if (YardChunks.Current != null)
