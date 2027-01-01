@@ -208,7 +208,7 @@ public class YardScatter : MonoBehaviour
             SpriteRenderer sr = trees[i];
             if (sr == null || sr.sprite == null) continue;
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
-            YardTree felled = sr.GetComponent<YardTree>();
+            YardTree felled = i < spawnedTrees.Count ? spawnedTrees[i] : sr.GetComponent<YardTree>();
             if (felled != null && felled.Down)
             {
                 Color solid = sr.color;

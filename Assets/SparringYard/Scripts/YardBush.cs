@@ -2,6 +2,16 @@ using UnityEngine;
 
 public class YardBush : MonoBehaviour
 {
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Bushes, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Bushes, this);
+    }
+
     int left;
     float flash;
     float die;
