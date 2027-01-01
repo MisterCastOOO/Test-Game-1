@@ -531,3 +531,24 @@ MonoBehaviour:
     sneakDetectionFraction: 0.5
     skeletonDetectionTiles: 6
     skeletonLoseInterestTiles: 9
+  enemyBehaviors:
+    attackReachTiles: 1.3
+    attackCooldownSeconds: 1
+    chaseDetectionTiles: 6
+    chaseGiveUpTiles: 10
+    chaseSpeedTilesPerSecond: 1.6
+    chaseDamage: 8
+    fleeDetectionTiles: 5
+    fleeSpeedTilesPerSecond: 2.4
+    fleeAfterHitSeconds: 3
+    guardRadiusTiles: 4
+    guardGiveUpTiles: 6
+    guardLeashTiles: 7
+    guardSpeedTilesPerSecond: 1.8
+    guardReturnSpeedTilesPerSecond: 1.2
+    guardDamage: 10
+    debugSpawnKeyEnabled: 1
+    debugSpawnKey: 289
+    debugSpawnDistanceTiles: 5
+    debugActorHealth: 40
+    debugActorSizeTiles: 0.7

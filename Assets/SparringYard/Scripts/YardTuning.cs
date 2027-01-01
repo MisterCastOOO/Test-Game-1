@@ -1742,6 +1742,73 @@ public class PickingGroup
         public float skeletonLoseInterestTiles = 9f;
     }
 
+    public EnemyBehaviorsGroup enemyBehaviors = new EnemyBehaviorsGroup();
+
+    [System.Serializable]
+    public class EnemyBehaviorsGroup
+    {
+        // Reusable enemy and animal behaviors (card/enemy-behaviors). Distances are in tiles.
+        [Tooltip("How close an enemy must be to hit the player, in tiles.")]
+        public float attackReachTiles = 1.3f;
+
+        [Tooltip("Real seconds between an enemy's attacks.")]
+        public float attackCooldownSeconds = 1f;
+
+        [Tooltip("Chase: how far away a chaser notices the player, in tiles. Sneaking shortens this.")]
+        public float chaseDetectionTiles = 6f;
+
+        [Tooltip("Chase: a chaser gives up when the player gets farther than this, in tiles.")]
+        public float chaseGiveUpTiles = 10f;
+
+        [Tooltip("Chase: chase speed, in tiles per second.")]
+        public float chaseSpeedTilesPerSecond = 1.6f;
+
+        [Tooltip("Chase: damage of one hit on the player.")]
+        public int chaseDamage = 8;
+
+        [Tooltip("Flee: how close the player can get before the fleer runs away, in tiles. Sneaking shortens this.")]
+        public float fleeDetectionTiles = 5f;
+
+        [Tooltip("Flee: run-away speed, in tiles per second.")]
+        public float fleeSpeedTilesPerSecond = 2.4f;
+
+        [Tooltip("Flee: seconds a fleer keeps running after being hit, even if the player is not close.")]
+        public float fleeAfterHitSeconds = 3f;
+
+        [Tooltip("Guard: a guard chases a player who comes within this distance of its post, in tiles. Sneaking shortens this.")]
+        public float guardRadiusTiles = 4f;
+
+        [Tooltip("Guard: an engaged guard gives up when the player is farther than this from the post, in tiles.")]
+        public float guardGiveUpTiles = 6f;
+
+        [Tooltip("Guard: a guard never goes farther than this from its post, in tiles.")]
+        public float guardLeashTiles = 7f;
+
+        [Tooltip("Guard: chase speed, in tiles per second.")]
+        public float guardSpeedTilesPerSecond = 1.8f;
+
+        [Tooltip("Guard: speed when walking back to its post, in tiles per second.")]
+        public float guardReturnSpeedTilesPerSecond = 1.2f;
+
+        [Tooltip("Guard: damage of one hit on the player.")]
+        public int guardDamage = 10;
+
+        [Tooltip("DEBUG ONLY. Shows the debug hint and lets the debug key spawn test enemies. Turn off before moving to main.")]
+        public bool debugSpawnKeyEnabled = true;
+
+        [Tooltip("DEBUG ONLY. Key that spawns one test chaser, fleer and guard near the player, or removes them if they are already there.")]
+        public KeyCode debugSpawnKey = KeyCode.F8;
+
+        [Tooltip("DEBUG ONLY. How far from the player the test enemies appear, in tiles.")]
+        public float debugSpawnDistanceTiles = 5f;
+
+        [Tooltip("DEBUG ONLY. Health of each test enemy.")]
+        public int debugActorHealth = 40;
+
+        [Tooltip("DEBUG ONLY. Size of each test enemy placeholder square, in tiles.")]
+        public float debugActorSizeTiles = 0.7f;
+    }
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
