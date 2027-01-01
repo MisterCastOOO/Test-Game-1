@@ -558,7 +558,19 @@ public class YardPack : MonoBehaviour
 
     void BuildHand(Transform canvas)
     {
-        handIcon = NewImage("Hand", canvas, null);
+        // Draw the held item above the campfire window (140), below the action menu (220).
+        // No GraphicRaycaster: clicks pass through to the slots underneath.
+        var handCanvasGo = new GameObject("HandCanvas");
+        handCanvasGo.transform.SetParent(canvas.parent, false);
+        var handCanvas = handCanvasGo.AddComponent<Canvas>();
+        handCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        handCanvas.sortingOrder = 150;
+        var handScaler = handCanvasGo.AddComponent<CanvasScaler>();
+        handScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        handScaler.referenceResolution = new Vector2(1920f, 1080f);
+        handScaler.matchWidthOrHeight = 0.5f;
+
+        handIcon = NewImage("Hand", handCanvasGo.transform, null);
         handRt = handIcon.rectTransform;
         handRt.anchorMin = new Vector2(0.5f, 0.5f);
         handRt.anchorMax = new Vector2(0.5f, 0.5f);
