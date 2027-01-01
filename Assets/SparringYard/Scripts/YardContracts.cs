@@ -280,7 +280,7 @@ public class YardContracts : MonoBehaviour
                 YardInteract.ConsumeEsc();
                 Close();
             }
-            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed) { YardInteract.ConsumeE(); Close(); }
+            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.ClosedWindow)) { YardInteract.ConsumeE(); Close(); }
             else if (Input.GetKeyDown(KeyCode.Alpha1)) selected = 0;
             else if (Input.GetKeyDown(KeyCode.Alpha2)) selected = 1;
             else if (Input.GetKeyDown(KeyCode.Alpha3)) selected = 2;
@@ -292,9 +292,8 @@ public class YardContracts : MonoBehaviour
         else
         {
             YardGeneratedTowns.Town board = NearestBoard();
-            if (board != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
-                && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
-                && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), BoardPos(board))))
+            if (board != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.Board) && !YardInteract.BlocksWorldE
+                && !YardTownServices.AnyWindowOpen)
             {
                 YardInteract.ConsumeE();
                 if (YardNotoriety.RefusesService)
@@ -371,10 +370,16 @@ public class YardContracts : MonoBehaviour
         }
     }
 
+    public bool IsWindowOpen { get { return openTown != null; } }
+    public static bool AnyWindowOpen { get { return Current != null && Current.IsWindowOpen; } }
+    public void CloseWindow() { Close(); }
+
     void Close()
     {
         openTown = null;
-        if (canvasGo != null) canvasGo.SetActive(false);
+        Show(boardText, false);
+        if (canvasGo != null) canvasGo.SetActive(true);
+        DrawTracker();
     }
 
     // ------------------------------------------------------------ display
@@ -488,6 +493,7 @@ public class YardContracts : MonoBehaviour
             if (c.tracked && (c.state == Accepted || c.state == Ready)) { tracked = c; break; }
         if (tracked == null && canvasGo == null) return;
         EnsureUi();
+        if (tracked != null) canvasGo.SetActive(true);
         Show(trackerText, tracked != null);
         if (tracked == null) return;
         RefreshProgress();

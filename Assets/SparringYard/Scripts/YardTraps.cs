@@ -100,7 +100,8 @@ public class YardTraps : MonoBehaviour
             foreach (Trap trap in traps)
             {
                 if (trap.kind != "snare" || trap.sprung) continue;
-                if (Vector2.Distance(animal.transform.position, trap.pos) > radius) continue;
+                Vector2 ground = new Vector2(animal.State.x, animal.State.y);
+                if (Vector2.Distance(ground, trap.pos) > radius) continue;
                 trap.sprung = true;
                 trap.sr.color = new Color(0.7f, 0.55f, 0.45f, 1f);
                 animal.Hit(9999);
@@ -111,7 +112,7 @@ public class YardTraps : MonoBehaviour
 
     void Collect()
     {
-        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE || YardInteract.EConsumed || YardInteract.BlocksWorldE) return;
+        if (!Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumedFor(YardInteract.EKind.Trap) || YardInteract.BlocksWorldE) return;
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
         YardPack pack = FindObjectOfType<YardPack>();
         if (player == null || pack == null) return;
@@ -123,7 +124,6 @@ public class YardTraps : MonoBehaviour
             if (d <= bestD) { bestD = d; best = trap; }
         }
         if (best == null) return;
-        if (YardInteract.HasCloserTarget(this, player.Feet(), bestD)) return;
         YardInteract.ConsumeE();
         if (best.kind == "snare" && best.sprung)
         {

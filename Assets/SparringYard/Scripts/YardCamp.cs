@@ -369,7 +369,7 @@ public class YardCamp : MonoBehaviour
         if (handledFrame == Time.frameCount) return;
         handledFrame = Time.frameCount;
         claimed = false;
-        if (YardDeathBag.ClaimedE || YardLootBody.ClaimedE || YardInteract.EConsumed) return;
+        if (YardInteract.EConsumedFor(YardInteract.EKind.Camp)) return;
         if (!Input.GetKeyDown(KeyCode.E)) return;
         if (YardInteract.BlocksWorldE)
         {
@@ -388,11 +388,8 @@ public class YardCamp : MonoBehaviour
             claimFrame = Time.frameCount;
             return;
         }
-        if (YardBuild.HasPriorityE()) return;
         YardCamp nearest = NearestAny();
         if (nearest == null || !nearest.Near()) return;
-        if (chest != null && ChestCloser(chest, nearest)) return;
-        if (player != null && YardInteract.HasCloserTarget(nearest, player.transform.position, Vector2.Distance(nearest.transform.position, player.transform.position))) return;
         nearest.Open();
         YardInteract.ConsumeE();
         claimed = true;

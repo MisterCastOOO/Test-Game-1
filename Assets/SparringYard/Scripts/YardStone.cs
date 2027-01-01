@@ -24,6 +24,7 @@ public class YardStone : MonoBehaviour
     YardPack cachedPack;
     public string itemId = "stone";
     bool taken;
+    public bool Taken { get { return taken; } }
     public bool IsTaken { get { return taken; } }
 
     void Awake()
@@ -70,7 +71,7 @@ public class YardStone : MonoBehaviour
         bool near = player != null && Vector2.Distance(transform.position, player.transform.position) <= tile * 1.15f;
         bool show = near && this == Nearest(tile) && !ChestClaims(tile);
         if (prompt != null) prompt.gameObject.SetActive(show);
-        if (!show || !Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumed || YardCamp.ClaimedE || YardLootBody.ClaimedE || YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardBuild.HasPriorityE()) return;
+        if (!near || !Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumedFor(YardInteract.EKind.Pickup, this) || YardSkills.BlocksInput || YardWorldMap.BlocksInput || YardDeath.InDeath || YardSleep.IsSleeping) return;
 
         if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         int amount = itemId == "stick" ? Mathf.Max(1, YardTuning.Current.crafting.branchSticks) : 1;

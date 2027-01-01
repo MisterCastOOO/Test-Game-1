@@ -110,9 +110,8 @@ public class YardNotoriety : MonoBehaviour
             }
         }
 
-        if (nearest != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
-            && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
-            && !YardInteract.HasCloserTarget(this, player.Feet(), best))
+        if (nearest != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.Crate) && !YardInteract.BlocksWorldE
+            && !YardTownServices.AnyWindowOpen && !YardContracts.AnyWindowOpen)
         {
             YardInteract.ConsumeE();
             Steal(nearest);

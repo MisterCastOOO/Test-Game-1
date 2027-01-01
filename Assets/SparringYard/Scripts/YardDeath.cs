@@ -448,7 +448,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         if (prompt != null) prompt.gameObject.SetActive(!open && near && this == Nearest());
 
         if (YardDeath.InDeath) return;
-        if (YardPauseMenu.BlocksInput || YardWorldMap.BlocksInput || !Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumed || YardCamp.ClaimedE || YardLootBody.ClaimedE || claimedFrame == Time.frameCount) return;
+        if (YardPauseMenu.BlocksInput || YardWorldMap.BlocksInput || !Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumedFor(YardInteract.EKind.DeathBag, this) || claimedFrame == Time.frameCount) return;
         if (open)
         {
             Close();
@@ -456,15 +456,7 @@ public class YardDeathBag : MonoBehaviour, IYardStore
             YardInteract.ConsumeE();
             return;
         }
-        if (!near || this != Nearest()) return;
-        if (YardBuild.HasPriorityE()) return;
-        YardChest chest = YardChest.Relevant();
-        if (chest != null && chest.IsOpen) return;
-        if (YardCamp.Opened() != null) return;
-        // Only open if no campfire or the chest is closer.
-        if (CloserOtherNear()) return;
-        TopDownWalker bagPlayer = Object.FindObjectOfType<TopDownWalker>();
-        if (bagPlayer != null && YardInteract.HasCloserTownTarget(bagPlayer.Feet(), Vector2.Distance(transform.position, bagPlayer.Feet()))) return;
+        if (!near) return;
         Open();
         claimedFrame = Time.frameCount;
         YardInteract.ConsumeE();

@@ -133,7 +133,7 @@ public class YardTownServices : MonoBehaviour
                 Close();
             }
             else if (Input.GetKeyDown(KeyCode.Escape)) { YardInteract.ConsumeEsc(); Close(); }
-            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed) { YardInteract.ConsumeE(); Close(); }
+            else if (Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.ClosedWindow)) { YardInteract.ConsumeE(); Close(); }
             else
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) selected = 0;
@@ -147,9 +147,8 @@ public class YardTownServices : MonoBehaviour
         }
 
         YardRoutine npc = NearestServiceNpc();
-        if (npc != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE
-            && !YardCamp.ClaimedE && !YardLootBody.ClaimedE && !YardBuild.ClaimedE && !YardDeathBag.ClaimedE
-            && !YardInteract.HasCloserTarget(this, player.Feet(), Vector2.Distance(player.Feet(), npc.transform.position)))
+        if (npc != null && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.Service) && !YardInteract.BlocksWorldE
+            && !YardContracts.AnyWindowOpen)
         {
             YardInteract.ConsumeE();
             if (YardNotoriety.RefusesService)
@@ -244,6 +243,10 @@ public class YardTownServices : MonoBehaviour
             YardSleep.BeginAtTavern();
         }
     }
+
+    public bool IsWindowOpen { get { return openNpc != null; } }
+    public static bool AnyWindowOpen { get { return Current != null && Current.IsWindowOpen; } }
+    public void CloseWindow() { Close(); }
 
     void Close()
     {

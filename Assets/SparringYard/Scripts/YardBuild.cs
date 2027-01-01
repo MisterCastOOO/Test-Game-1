@@ -341,9 +341,7 @@ public class YardBuild : MonoBehaviour
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool packOpen = pack != null && pack.IsOpen;
-        if (near && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumed && !YardInteract.BlocksWorldE && !YardCamp.ClaimedE
-            && !YardDeathBag.ClaimedE && !YardLootBody.ClaimedE && !ClaimedE && !packOpen && !YardAct.IsOpen
-            && !YardInteract.HasCloserTarget(this, walker.Feet(), Vector2.Distance(transform.position, walker.Feet())))
+        if (near && Input.GetKeyDown(KeyCode.E) && !YardInteract.EConsumedFor(YardInteract.EKind.Build, this) && !YardInteract.BlocksWorldE && !ClaimedE && !packOpen && !YardAct.IsOpen)
         {
             buildClaimFrame = Time.frameCount;
             YardInteract.ConsumeE();

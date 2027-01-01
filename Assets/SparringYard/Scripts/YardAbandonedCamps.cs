@@ -104,7 +104,7 @@ public class YardAbandonedCamps : MonoBehaviour
 
     void ReadNote()
     {
-        if (!Input.GetKeyDown(KeyCode.E) || YardDeathBag.ClaimedE || YardInteract.EConsumed || YardInteract.BlocksWorldE) return;
+        if (!Input.GetKeyDown(KeyCode.E) || YardInteract.EConsumedFor(YardInteract.EKind.CampNote) || YardInteract.BlocksWorldE) return;
         TopDownWalker player = FindObjectOfType<TopDownWalker>();
         if (player == null) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
@@ -116,7 +116,6 @@ public class YardAbandonedCamps : MonoBehaviour
             if (d <= bestD) { bestD = d; best = c; }
         }
         if (best == null) return;
-        if (YardInteract.HasCloserTarget(this, player.Feet(), bestD)) return;
         YardInteract.ConsumeE();
         YardChunks world = YardChunks.Current;
         var plan = world != null ? YardWorldGen.GetPlan(world.WorldSeed) : null;
