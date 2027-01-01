@@ -356,8 +356,7 @@ public class TopDownWalker : MonoBehaviour
             if (cozyTool != null && cozyTool.enabled)
             {
                 cozyTool.sortingLayerID = body.sortingLayerID;
-                bool north = cozyTool.sprite != null && PixelLibrary.Facing(aim) == "north";
-                cozyTool.sortingOrder = body.sortingOrder + (north ? -1 : 2);
+                cozyTool.sortingOrder = body.sortingOrder + (cozyToolBehind ? -1 : 2);
             }
         }
     }
@@ -586,19 +585,32 @@ public class TopDownWalker : MonoBehaviour
     SpriteRenderer cozyBody;
     SpriteRenderer cozyTool;
     bool cozyShown;
-    // {0} = item id, {1} = direction_animation_frame, for example Character/tool_axe_east_attack_01.
-    // Adjust this pattern when the tool overlay files are named.
+    // {0} = tool art (axe, pickaxe, sword), {1} = {south,north,east}_attack_{01..04}.
     const string CozyToolPattern = "Character/tool_{0}_{1}";
     readonly System.Collections.Generic.Dictionary<string, bool> missingCozyTools = new System.Collections.Generic.Dictionary<string, bool>();
+    bool cozyToolBehind;
+
+    static string CozyToolArt(string id)
+    {
+        switch (id)
+        {
+            case "axe":
+            case "crudeAxe": return "axe";
+            case "pick":
+            case "crudePick": return "pickaxe";
+            case "sword": return "sword";
+            default: return null;
+        }
+    }
 
     void ShowCozyTool(string suffix, bool flip)
     {
-        string id = attackT > 0f ? swingItemId : SwingItemId();
         Sprite sprite = null;
-        // Only equipped weapons and tools have an overlay; missing future art stays hidden.
-        if (!string.IsNullOrEmpty(id) && !(attackT > 0f && BareHandSwing))
+        string art = attackT > 0f && !BareHandSwing && suffix.Contains("_attack_")
+            ? CozyToolArt(SwingItemId()) : null;
+        if (art != null)
         {
-            string path = string.Format(CozyToolPattern, id, suffix);
+            string path = string.Format(CozyToolPattern, art, suffix);
             if (!missingCozyTools.ContainsKey(path))
             {
                 sprite = YardCozyArt.Load(path);
@@ -625,7 +637,8 @@ public class TopDownWalker : MonoBehaviour
         cozyTool.color = body.color;
         cozyTool.sortingLayerID = cozyBody.sortingLayerID;
         // Facing north, the tool is drawn behind the body.
-        cozyTool.sortingOrder = cozyBody.sortingOrder + (suffix.StartsWith("north_") ? -1 : 2);
+        cozyToolBehind = suffix.StartsWith("north_");
+        cozyTool.sortingOrder = cozyBody.sortingOrder + (cozyToolBehind ? -1 : 2);
     }
 
     bool ShowCozy(bool moving, bool running)
