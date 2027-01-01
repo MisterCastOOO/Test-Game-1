@@ -184,6 +184,7 @@ public class YardBuild : MonoBehaviour
         {
             body = gameObject.AddComponent<SpriteRenderer>();
             body.sprite = YardDryingRack.PlaceholderSprite();
+            YardCozyArt.AttachProp(gameObject, "dryingRack");
             body.sortingOrder = YardFit.FootOrder(transform.position.y);
             transform.localScale = new Vector3(tile, tile, 1f);
             rack = gameObject.AddComponent<YardDryingRack>();

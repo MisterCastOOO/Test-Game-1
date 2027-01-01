@@ -92,6 +92,8 @@ public class YardActor : MonoBehaviour
         BuildLabel();
         BuildBar();
         if (kind == YardActorKind.Chaser) YardCozyArt.AttachWolf(gameObject, this);
+        else if (kind == YardActorKind.Guard) YardCozyArt.AttachActorNpc(gameObject, this, "guard");
+        else if (kind == YardActorKind.Fleer) YardCozyArt.AttachActorNpc(gameObject, this, "bandit");
     }
 
     public static Color KindColor(YardActorKind k)

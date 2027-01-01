@@ -431,6 +431,20 @@ public static class YardTownPieces
             sr.color = ColorFor(piece.kind);
             bool ground = piece.kind == "path";
             sr.sortingOrder = ground ? -14 : YardFit.FootOrder((piece.centerTiles.y - piece.sizeTiles.y * 0.5f) * tile);
+            Sprite cozyTown = YardCozyArt.TownPieceSprite(piece.kind, piece.centerTiles, piece.sizeTiles);
+            if (cozyTown != null)
+            {
+                sr.enabled = false;
+                var artGo = new GameObject("CozyTownArt");
+                artGo.transform.SetParent(go.transform, false);
+                artGo.transform.localPosition = new Vector3(0f, -0.5f, 0f);
+                float sx = Mathf.Abs(go.transform.localScale.x) > 0.0001f ? 1f / go.transform.localScale.x : 1f;
+                float sy = Mathf.Abs(go.transform.localScale.y) > 0.0001f ? 1f / go.transform.localScale.y : 1f;
+                artGo.transform.localScale = new Vector3(sx, sy, 1f);
+                var artSr = artGo.AddComponent<SpriteRenderer>();
+                artSr.sprite = cozyTown;
+                artSr.sortingOrder = sr.sortingOrder;
+            }
 
             string label = LabelFor(piece.kind);
             if (label == null) return;

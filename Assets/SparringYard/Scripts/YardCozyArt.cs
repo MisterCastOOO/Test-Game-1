@@ -274,7 +274,7 @@ public static partial class YardCozyArt
         else if (id == "starter") name = "starter";
         else if (id == "skin") name = "waterskin";
         if (name != null) return Load("Items/" + name + "_icon");
-        return Phase1Icon(id);
+        return Phase1Icon(id) ?? Phase3Icon(id);
     }
 
     // Pixel-perfect camera: exact 4x (or 5x) at 1080p, integer scale at other heights.
@@ -467,6 +467,9 @@ public class YardCozyProp : MonoBehaviour
         if (kind == "campRoof") return YardCozyArt.Load("Camp/camp_roof_tile");
         if (kind == "deathBag") return YardCozyArt.Load("Resources/death_bag");
         if (kind == "arrowFlight") return YardCozyArt.Load("Resources/arrow_flight");
+        if (kind == "dryingRack") return YardCozyArt.ExtraSprite("dryingRack");
+        if (kind == "snare") return YardCozyArt.ExtraSprite("snare");
+        if (kind == "caltrops") return YardCozyArt.ExtraSprite("caltrops");
         return null;
     }
 }

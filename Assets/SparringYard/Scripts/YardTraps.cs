@@ -75,6 +75,7 @@ public class YardTraps : MonoBehaviour
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = Placeholder(kind);
         sr.sortingOrder = 2;
+        YardCozyArt.AttachProp(go, kind == "snare" ? "snare" : "caltrops");
         var trap = new Trap { kind = kind, pos = pos, sprung = sprung, usesLeft = uses, go = go, sr = sr };
         if (sprung) sr.color = new Color(0.7f, 0.55f, 0.45f, 1f);
         traps.Add(trap);

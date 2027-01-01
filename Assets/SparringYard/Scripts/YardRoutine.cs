@@ -51,6 +51,10 @@ public partial class YardRoutine : MonoBehaviour
     public Activity CurrentActivity { get { return currentActivity; } }
     public bool IsHiddenAtHome { get { return hiddenAtHome; } }
     public bool IsInterrupted { get { return interruptLeft > 0f; } }
+    public bool IsMoving { get { return cozyMoving; } }
+    public Vector2 FacingDir { get { return cozyFacing; } }
+    bool cozyMoving;
+    Vector2 cozyFacing = Vector2.down;
 
     // Reusable availability hook for future shop hours & witnessing systems.
     public bool IsAtWorkplace
@@ -83,6 +87,7 @@ public partial class YardRoutine : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         body = gameObject.AddComponent<SpriteRenderer>();
         body.sprite = MakeNpcSprite(tunicColor);
+        YardCozyArt.AttachRoutineNpc(gameObject, this, "villager");
         transform.localScale = new Vector3(tile * 0.9f, tile * 0.9f, 1f);
 
         var lblGo = new GameObject("Label");
@@ -324,6 +329,9 @@ public partial class YardRoutine : MonoBehaviour
                 else movement = 0f;
             }
         }
+        Vector2 moveDelta = next - pos;
+        cozyMoving = moveDelta.sqrMagnitude > 0.000001f;
+        if (cozyMoving) cozyFacing = moveDelta.normalized;
         transform.position = new Vector3(next.x, next.y, 0f);
 
         if (Vector2.Distance(next, target) <= tile * t.arrivalRadiusTiles)
