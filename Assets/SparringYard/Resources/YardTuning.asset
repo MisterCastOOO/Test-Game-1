@@ -890,3 +890,7 @@ MonoBehaviour:
     maxLabelLength: 24
     selectRadiusTiles: 3
     markerColor: {r: 0.95, g: 0.78, b: 0.25, a: 1}
+  quickStore:
+    enabled: 1
+    key: 103
+    rangeTiles: 3

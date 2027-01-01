@@ -2302,6 +2302,16 @@ public class PickingGroup
 
     public PlayerMarkersGroup playerMarkers = new PlayerMarkersGroup();
 
+    [System.Serializable]
+    public class QuickStoreGroup
+    {
+        public bool enabled = true;
+        public KeyCode key = KeyCode.G;
+        public float rangeTiles = 3f;
+    }
+
+    public QuickStoreGroup quickStore = new QuickStoreGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.
