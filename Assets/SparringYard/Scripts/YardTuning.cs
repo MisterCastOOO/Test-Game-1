@@ -273,6 +273,46 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class SleepGroup
+    {
+        [Tooltip("Max sleep (full bar). Sleep runs from 0 to this value.")]
+        public int maxSleep = 100;
+
+        [Tooltip("Sleep at the start of a new game.")]
+        public int startSleep = 100;
+
+        [Tooltip("Sleep lost per game hour while awake. 5 means a full bar lasts 20 game hours.")]
+        public float sleepDrainPerHour = 5f;
+
+        [Tooltip("Sleep restored per game hour while asleep, up to max sleep.")]
+        public float sleepRestorePerHour = 15f;
+
+        [Tooltip("Health restored per game hour slept.")]
+        public float healthPerHourSlept = 2f;
+
+        [Tooltip("Hour night starts (20 means 20:00). Sleep is offered from this hour.")]
+        public float nightStartHour = 20f;
+
+        [Tooltip("Hour night ends (5 means 05:00). Sleep is offered before this hour.")]
+        public float nightEndHour = 5f;
+
+        [Tooltip("Hour the player wakes up after sleeping (6 means 06:00).")]
+        public float wakeHour = 6f;
+
+        [Tooltip("Sleep at or below this value: the player is exhausted and moves slower.")]
+        public float exhaustedThreshold = 10f;
+
+        [Tooltip("How much slower an exhausted player moves. 0.15 means 15% slower.")]
+        public float exhaustedSlowFraction = 0.15f;
+
+        [Tooltip("How far from a lit campfire the player can be and still sleep, in tiles.")]
+        public float sleepRangeTiles = 1.35f;
+
+        [Tooltip("Real seconds the sleep fade takes, fade out and fade in together.")]
+        public float fadeSeconds = 1.2f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -285,14 +325,6 @@ public class YardTuning : ScriptableObject
         [Tooltip("PROPOSED, NOT USED YET. Planned hunger restored by berries. Changing it does nothing today.")]
         public int berriesHunger = 8;
 
-        [Tooltip("PROPOSED, NOT USED YET. Planned health restored per game hour of sleep. Changing it does nothing today.")]
-        public float sleepHealthPerHour = 2f;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hour night starts (20 means 20:00). Changing it does nothing today.")]
-        public float nightStartHour = 20f;
-
-        [Tooltip("PROPOSED, NOT USED YET. Planned hour night ends (5 means 05:00). Changing it does nothing today.")]
-        public float nightEndHour = 5f;
     }
 
     [System.Serializable]
@@ -477,6 +509,7 @@ public class YardTuning : ScriptableObject
     public SaveGroup save = new SaveGroup();
     public WorldGroup world = new WorldGroup();
     public BiomeGroup biomes = new BiomeGroup();
+    public SleepGroup sleep = new SleepGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

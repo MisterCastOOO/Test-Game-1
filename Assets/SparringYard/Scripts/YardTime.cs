@@ -67,6 +67,8 @@ public class YardTime : MonoBehaviour
 
     void Update()
     {
+        // The bracket keys do nothing while the player is asleep.
+        if (YardSleep.IsSleeping) return;
         if (Input.GetKeyDown(KeyCode.LeftBracket)) AddMinutes(-YardTuning.Current.time.skipMinutes);
         if (Input.GetKeyDown(KeyCode.RightBracket)) AddMinutes(YardTuning.Current.time.skipMinutes);
         if (realSecondsPerGameMinute <= 0f) return;
@@ -145,6 +147,15 @@ public class YardTime : MonoBehaviour
         if (Current == null) return 0f;
         Need n = Current.Find(id);
         return n == null ? 0f : n.value;
+    }
+
+    // Changes how fast a watched need moves, per game minute. Negative drains, positive restores.
+    public static void SetRate(string id, float perGameMinute)
+    {
+        if (Current == null) return;
+        Need n = Current.Find(id);
+        if (n == null) return;
+        n.perMinute = perGameMinute;
     }
 
     public static void Change(string id, float amount)

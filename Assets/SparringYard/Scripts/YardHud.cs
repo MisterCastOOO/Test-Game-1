@@ -9,11 +9,13 @@ public class YardHud : MonoBehaviour
     Texture2D thirstTex;
     Texture2D hungerTex;
     Texture2D staminaTex;
+    Texture2D sleepTex;
     static readonly Color StaminaColor = new Color(222f / 255f, 196f / 255f, 62f / 255f, 1f);
     float shown = -1f;
     float thirstShown = -1f;
     float hungerShown = -1f;
     float staminaShown = -1f;
+    float sleepShown = -1f;
     TopDownWalker player;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
@@ -126,7 +128,28 @@ public class YardHud : MonoBehaviour
         MakeLayer(staminaRoot.transform, "StaminaFrame", bar);
         MakeTitle(staminaRoot.transform, "Stamina");
         Paint(staminaTex, 1f, StaminaColor);
+
+        // Sleep bar, same frame and label style, stacked under Stamina.
+        var sleepRoot = new GameObject("SleepBar");
+        sleepRoot.transform.SetParent(canvasGo.transform, false);
+        var sleepRt = sleepRoot.AddComponent<RectTransform>();
+        sleepRt.anchorMin = new Vector2(1f, 1f);
+        sleepRt.anchorMax = new Vector2(1f, 1f);
+        sleepRt.pivot = new Vector2(1f, 1f);
+        sleepRt.anchoredPosition = new Vector2(-28f, -360f);
+        sleepRt.sizeDelta = new Vector2(483f, 75f);
+
+        sleepTex = new Texture2D(161, 25, TextureFormat.RGBA32, false);
+        sleepTex.filterMode = FilterMode.Point;
+        sleepTex.wrapMode = TextureWrapMode.Clamp;
+        var sleepSprite = Sprite.Create(sleepTex, new Rect(0f, 0f, 161f, 25f), new Vector2(0.5f, 0.5f), 100f);
+        MakeLayer(sleepRoot.transform, "SleepFill", sleepSprite);
+        MakeLayer(sleepRoot.transform, "SleepFrame", bar);
+        MakeTitle(sleepRoot.transform, "Sleep");
+        Paint(sleepTex, 1f, SleepColor);
     }
+
+    static readonly Color SleepColor = new Color(140f / 255f, 96f / 255f, 190f / 255f, 1f);
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
     {
@@ -208,6 +231,17 @@ public class YardHud : MonoBehaviour
         {
             hungerShown = hunger;
             Paint(hungerTex, hunger, new Color(196f / 255f, 122f / 255f, 42f / 255f, 1f));
+        }
+        if (sleepTex != null)
+        {
+            float sleep = 1f;
+            if (player != null && player.maxSleep > 0)
+                sleep = Mathf.Clamp01(player.Sleep / player.maxSleep);
+            if (Mathf.Abs(sleep - sleepShown) >= 0.001f)
+            {
+                sleepShown = sleep;
+                Paint(sleepTex, sleep, SleepColor);
+            }
         }
     }
 

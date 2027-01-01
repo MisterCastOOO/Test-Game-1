@@ -43,6 +43,7 @@ public class YardCamp : MonoBehaviour
     Font font;
 
     public bool IsOpen { get { return menu; } }
+    public bool IsLit { get { return stage == Stage.Lit; } }
 
     public YardSave.CampData Capture()
     {
@@ -159,6 +160,9 @@ public class YardCamp : MonoBehaviour
         if (stage != Stage.Lit)
             choices.Add(new YardAct.Choice { label = HasStarter(pack) ? "Light" : "Light (need starter)", act = Light });
         choices.Add(new YardAct.Choice { label = "Move", act = BeginMove });
+        // Sleep sits next to Move, only beside a lit campfire at night.
+        if (YardSleep.CanSleepAt(this))
+            choices.Add(new YardAct.Choice { label = "Sleep", act = () => YardSleep.Begin(this) });
         YardAct.Show(Input.mousePosition, choices);
     }
 
