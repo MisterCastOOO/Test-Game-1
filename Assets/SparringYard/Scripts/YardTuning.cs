@@ -515,6 +515,37 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+public class PickingGroup
+    {
+        [Tooltip("Real seconds one berry pick takes. A progress bar shows above the berry bush.")]
+        public float pickSeconds = 3f;
+    }
+
+    [System.Serializable]
+    public class BerriesGroup
+    {
+        // Share of bushes that are berry bushes (0.333 means about 1 in 3).
+        [Tooltip("Share of bushes that are berry bushes. 0.333 means about 1 in 3.")]
+        public float berryBushChance = 0.333f;
+
+        // Fewest berries dropped by one pick of a berry bush.
+        [Tooltip("Fewest berries dropped by one pick of a berry bush.")]
+        public int berriesMin = 2;
+
+        // Most berries dropped by one pick of a berry bush.
+        [Tooltip("Most berries dropped by one pick of a berry bush.")]
+        public int berriesMax = 3;
+
+        // How many times a berry bush can be picked before it has to regrow.
+        [Tooltip("How many times a berry bush can be picked before it has to regrow. A bare berry bush can still be broken.")]
+        public int berryPicksPerGrowth = 1;
+
+        // Game days until a picked berry bush grows berries again, counted from its pick.
+        [Tooltip("Game days until a picked berry bush grows berries again, counted from its pick. 1 game day is 24 game hours.")]
+        public float berryRegrowDays = 2f;
+    }
+
+    [System.Serializable]
     public class CookingGroup
     {
         // Hunger restored by one raw meat.
@@ -1288,6 +1319,8 @@ public class YardTuning : ScriptableObject
     public SkillsGroup skills = new SkillsGroup();
     public DeathGroup death = new DeathGroup();
     public DebugGroup debug = new DebugGroup();
+    public PickingGroup picking = new PickingGroup();
+    public BerriesGroup berries = new BerriesGroup();
     public CookingGroup cooking = new CookingGroup();
     public DurabilityGroup durability = new DurabilityGroup();
     public WeaponsGroup weapons = new WeaponsGroup();

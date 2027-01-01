@@ -76,6 +76,14 @@ MonoBehaviour:
     felledPineLogs: 3
     boulderHits: 3
     boulderStones: 3
+  picking:
+    pickSeconds: 3
+  berries:
+    berryBushChance: 0.333
+    berriesMin: 2
+    berriesMax: 3
+    berryPicksPerGrowth: 1
+    berryRegrowDays: 2
   fire:
     startingFuelMinutes: 30
     twigBurnMinutes: 10

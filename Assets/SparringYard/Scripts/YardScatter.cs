@@ -298,7 +298,19 @@ public static class YardScatter
             var pickup = go.AddComponent<YardStone>();
             pickup.itemId = item.kind;
         }
-        else if (item.kind == "bush") go.AddComponent<YardBush>();
+        else if (item.kind == "bush")
+        {
+            go.transform.localScale = Vector3.one;
+            YardBush bushComp = go.AddComponent<YardBush>();
+            int hx = Mathf.RoundToInt(go.transform.position.x * 100f);
+            int hy = Mathf.RoundToInt(go.transform.position.y * 100f);
+            unchecked
+            {
+                int bh = (hx * 73856093) ^ (hy * 19349663) ^ ((YardChunks.Current != null ? YardChunks.Current.WorldSeed : 0) * 83492791);
+                if (bh < 0) bh = -bh;
+                if (bh % 3 == 0) bushComp.MakeBerry();
+            }
+        }
         else if (item.kind == "boulder") go.AddComponent<YardBoulder>();
         else go.AddComponent<YardTree>();
         return go;
