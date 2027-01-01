@@ -63,6 +63,9 @@ public class YardWeather : MonoBehaviour
 
     YardWeatherKind kind = YardWeatherKind.Clear;
     int lastSlot = -1;
+    // Highest weather slot the clock has reached. Moving the clock backward ( [ ) does not
+    // change the weather; it only changes again once the clock passes this slot.
+    int highestSlot = -1;
     readonly Dictionary<YardCamp, float> campRainExposure = new Dictionary<YardCamp, float>();
 
     // Placeholder overlay UI (kept below HUD sorting orders, raycastTarget = false).
@@ -132,7 +135,14 @@ public class YardWeather : MonoBehaviour
         float elapsed = time.GameMinutes - startMinutes;
         int slot = elapsed < intervalMinutes ? 0 : Mathf.FloorToInt(elapsed / intervalMinutes);
         if (slot == lastSlot) return;
+        // Clock moved backward: keep the current weather instead of reversing it.
+        if (highestSlot >= 0 && slot < highestSlot)
+        {
+            lastSlot = slot;
+            return;
+        }
         lastSlot = slot;
+        highestSlot = Mathf.Max(highestSlot, slot);
         YardWeatherKind next = EvaluateSlot(slot);
         if (next != kind)
         {
@@ -173,15 +183,74 @@ public class YardWeather : MonoBehaviour
         }
     }
 
+    static int SlotOf(float gameMinutes)
+    {
+        YardTuning.WeatherGroup g = Tuning();
+        float intervalMinutes = Mathf.Max(15f, g.rollIntervalHours * 60f);
+        float startMinutes = YardTuning.Current.time.startHour * 60f;
+        float elapsed = gameMinutes - startMinutes;
+        return elapsed < intervalMinutes ? 0 : Mathf.FloorToInt(elapsed / intervalMinutes);
+    }
+
+    static float SlotEnd(int slot)
+    {
+        YardTuning.WeatherGroup g = Tuning();
+        float intervalMinutes = Mathf.Max(15f, g.rollIntervalHours * 60f);
+        float startMinutes = YardTuning.Current.time.startHour * 60f;
+        return startMinutes + (slot + 1) * intervalMinutes;
+    }
+
+    // Weather that applied during a slot, respecting the no-reverse rule for rewound time.
+    YardWeatherKind KindForSlot(int slot)
+    {
+        // Only while the clock is currently rewound below the highest slot reached does the
+        // frozen weather apply. Otherwise each slot uses its own seeded roll, so a forward
+        // skip across several slots sees each slot's weather.
+        YardTime time = YardTime.Current;
+        int nowSlot = time != null ? SlotOf(time.GameMinutes) : slot;
+        if (highestSlot >= 0 && nowSlot < highestSlot && slot < highestSlot) return kind;
+        return EvaluateSlot(slot);
+    }
+
+    // Weather at a game minute, for systems that integrate across a time skip.
+    public YardWeatherKind KindAt(float gameMinutes)
+    {
+        return KindForSlot(SlotOf(gameMinutes));
+    }
+
+    public static bool IsWet(YardWeatherKind k)
+    {
+        return k == YardWeatherKind.Rain || k == YardWeatherKind.Storm;
+    }
+
     void HandleForwardMinutes(float minutes)
     {
         if (minutes <= 0f) return;
+        YardTime time = YardTime.Current;
+        float end = time != null ? time.GameMinutes : 0f;
+        float start = end - minutes;
         RefreshFromClock();
-        if (!IsRaining)
+
+        // Walk the skipped span slot by slot so a skip that crosses a weather change
+        // only counts the minutes that were actually rainy.
+        float cursor = start;
+        int guard = 0;
+        while (cursor < end - 0.0001f && guard++ < 10000)
         {
-            if (campRainExposure.Count > 0) campRainExposure.Clear();
-            return;
+            int slot = SlotOf(cursor + 0.0001f);
+            float segmentEnd = Mathf.Min(end, SlotEnd(slot));
+            if (segmentEnd <= cursor) segmentEnd = end;
+            float span = segmentEnd - cursor;
+            YardWeatherKind k = KindForSlot(slot);
+            if (IsWet(k)) AddRainExposure(span);
+            else if (campRainExposure.Count > 0) campRainExposure.Clear();
+            cursor = segmentEnd;
         }
+    }
+
+    void AddRainExposure(float minutes)
+    {
+        if (minutes <= 0f) return;
         YardTuning.WeatherGroup g = Tuning();
         float limit = Mathf.Max(0.5f, g.rainExtinguishMinutes);
         var active = YardCamp.ActiveCamps;
@@ -208,16 +277,33 @@ public class YardWeather : MonoBehaviour
         }
     }
 
+    int savedHighestSlot = -1;
+
     public int CaptureKind()
     {
         return (int)kind;
     }
 
+    public int CaptureHighestSlot()
+    {
+        return highestSlot;
+    }
+
+    public void SetSavedHighestSlot(int slot)
+    {
+        savedHighestSlot = slot;
+    }
+
     public void RestoreKind(int savedKind)
     {
         if (savedKind >= 0 && savedKind <= 3) kind = (YardWeatherKind)savedKind;
-        lastSlot = -1;
-        RefreshFromClock();
+        // Trust the saved weather. Re-rolling here would undo a weather that was kept
+        // while the clock had been moved backward before saving.
+        YardTime time = YardTime.Current;
+        int slot = time != null ? SlotOf(time.GameMinutes) : 0;
+        lastSlot = slot;
+        highestSlot = savedHighestSlot >= 0 ? Mathf.Max(savedHighestSlot, slot) : slot;
+        savedHighestSlot = -1;
         ApplyVisuals();
     }
 

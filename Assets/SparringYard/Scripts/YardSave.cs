@@ -144,6 +144,7 @@ public static class YardSave
         public float minutes = 360f;
         public bool hasWeather;
         public int weatherKind;
+        public int weatherHighestSlot = -1;
         public float health = 100f;
         public float thirst = 50f;
         public float hunger = 100f;
@@ -340,6 +341,7 @@ public static class YardSave
         {
             slot.hasWeather = true;
             slot.weatherKind = YardWeather.Current.CaptureKind();
+            slot.weatherHighestSlot = YardWeather.Current.CaptureHighestSlot();
         }
         if (YardWarmth.Current != null)
         {
@@ -402,7 +404,11 @@ public static class YardSave
         }
         if (YardWeather.Current != null)
         {
-            if (slot.hasWeather) YardWeather.Current.RestoreKind(slot.weatherKind);
+            if (slot.hasWeather)
+            {
+                YardWeather.Current.SetSavedHighestSlot(slot.weatherHighestSlot);
+                YardWeather.Current.RestoreKind(slot.weatherKind);
+            }
             else YardWeather.Current.RefreshFromClock();
         }
         if (YardWarmth.Current != null)
