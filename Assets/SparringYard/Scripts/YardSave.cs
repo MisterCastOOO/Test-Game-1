@@ -8,7 +8,7 @@ public static class YardSave
 {
     public const string MenuScene = "MainMenu";
     public const string YardScene = "SampleScene";
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     // Set by YardMainMenu.ContinueGame before loading SampleScene.
     public static bool PendingLoad;
@@ -51,6 +51,40 @@ public static class YardSave
     }
 
     [Serializable]
+    public class DropData
+    {
+        public string id;
+        public string spritePath;
+        public float lengthTiles = 0.5f;
+        public float x;
+        public float y;
+        public int count = 1;
+    }
+
+    [Serializable]
+    public class ChunkData
+    {
+        public int cx;
+        public int cy;
+        public List<TreeData> trees = new List<TreeData>();
+        public List<int> brokenBushes = new List<int>();
+        public List<int> brokenBoulders = new List<int>();
+        public List<int> takenPickups = new List<int>();
+        public List<CampData> campfires = new List<CampData>();
+        public List<DropData> drops = new List<DropData>();
+
+        public bool HasChanges()
+        {
+            return (trees != null && trees.Count > 0)
+                || (brokenBushes != null && brokenBushes.Count > 0)
+                || (brokenBoulders != null && brokenBoulders.Count > 0)
+                || (takenPickups != null && takenPickups.Count > 0)
+                || (campfires != null && campfires.Count > 0)
+                || (drops != null && drops.Count > 0);
+        }
+    }
+
+    [Serializable]
     public class Slot
     {
         public int version = CurrentVersion;
@@ -80,12 +114,18 @@ public static class YardSave
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();
 
+        // Legacy v2 single-yard world fields (kept for migrating old saves gracefully).
         public bool hasWorld;
         public List<CampData> campfires = new List<CampData>();
         public List<TreeData> trees = new List<TreeData>();
         public List<int> brokenBushes = new List<int>();
         public List<int> brokenBoulders = new List<int>();
         public List<int> takenPickups = new List<int>();
+
+        // v3 chunk-streamed open world fields.
+        public int worldSeed;
+        public bool hasChunks;
+        public List<ChunkData> chunks = new List<ChunkData>();
     }
 
     public static bool InMenu()
@@ -134,6 +174,7 @@ public static class YardSave
         slot.health = table.survival.maxHealth;
         slot.thirst = table.survival.startThirst;
         slot.hunger = table.survival.startHunger;
+        slot.worldSeed = table.world != null ? table.world.worldSeed : 41;
         slot.created = DateTime.UtcNow.ToString("o");
         slot.volume = Volume();
         if (!WriteSlot(slot)) return false;
@@ -207,15 +248,10 @@ public static class YardSave
             slot.chest = chest.CaptureLoot();
         }
 
-        slot.hasWorld = true;
-        YardCamp[] camps = UnityEngine.Object.FindObjectsOfType<YardCamp>();
-        for (int i = 0; i < camps.Length; i++)
+        if (YardChunks.Current != null)
         {
-            if (camps[i] != null) slot.campfires.Add(camps[i].Capture());
+            YardChunks.Current.CaptureAllChunks(slot);
         }
-
-        YardScatter scatter = UnityEngine.Object.FindObjectOfType<YardScatter>();
-        if (scatter != null) scatter.CaptureWorld(slot);
 
         return WriteSlot(slot);
     }
@@ -258,23 +294,9 @@ public static class YardSave
             if (chest != null) chest.RestoreLoot(slot.chest);
         }
 
-        if (slot.hasWorld)
+        if (YardChunks.Current != null)
         {
-            YardScatter scatter = UnityEngine.Object.FindObjectOfType<YardScatter>();
-            if (scatter != null) scatter.RestoreWorld(slot);
-
-            YardCamp[] existing = UnityEngine.Object.FindObjectsOfType<YardCamp>();
-            for (int i = 0; i < existing.Length; i++)
-            {
-                if (existing[i] != null) UnityEngine.Object.Destroy(existing[i].gameObject);
-            }
-            if (slot.campfires != null)
-            {
-                for (int i = 0; i < slot.campfires.Count; i++)
-                {
-                    if (slot.campfires[i] != null) YardCamp.Restore(slot.campfires[i], minutes);
-                }
-            }
+            YardChunks.Current.RestoreFromSave(slot, minutes);
         }
 
         Debug.Log("Save loaded from " + FilePath + " (v" + slot.version + ")");
@@ -373,10 +395,16 @@ public class YardSaveRunner : MonoBehaviour
             }
             if (!loaded)
             {
-                // Keep the existing file instead of overwriting it with a fresh or partial yard.
+                // Keep the existing file instead of overwriting it with a fresh or partial yard,
+                // but still stream chunks so the player isn't left in an empty scene.
                 YardSave.LoadFailed = true;
+                if (YardChunks.Current != null) YardChunks.Current.EnsureStarted();
                 return;
             }
+        }
+        else
+        {
+            if (YardChunks.Current != null) YardChunks.Current.EnsureStarted();
         }
         ready = true;
         autosaveTimer = 0f;

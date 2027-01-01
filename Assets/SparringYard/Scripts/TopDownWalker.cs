@@ -66,21 +66,27 @@ public static class PixelLibrary
 public static class YardFit
 {
     public const float TilePixels = 64f;
-
-    // The tile size never changes while the yard is loaded, but working it out
-    // scans every sprite in the scene. Remember the ground and reuse its size.
-    static SpriteRenderer cachedGround;
     static float cachedTileWorld = -1f;
 
+    public static void SetTileWorld(float value)
+    {
+        cachedTileWorld = value > 0.0001f ? value : 1f;
+    }
+
+    public static void Reset()
+    {
+        cachedTileWorld = -1f;
+    }
+
+    // Same cache as Reset: the chunk world remembers its own tile size.
     public static void ResetTileWorld()
     {
-        cachedGround = null;
-        cachedTileWorld = -1f;
+        Reset();
     }
 
     public static float TileWorld()
     {
-        if (cachedGround != null && cachedTileWorld > 0f) return cachedTileWorld;
+        if (cachedTileWorld > 0.0001f) return cachedTileWorld;
         SpriteRenderer ground = null;
         float biggest = 0f;
         foreach (var r in Object.FindObjectsOfType<SpriteRenderer>())
@@ -100,15 +106,8 @@ public static class YardFit
             }
         }
         if (ground == null || ground.sprite == null) return 1f;
-        float size = TilePixels / ground.sprite.pixelsPerUnit * ground.transform.lossyScale.x;
-        // Only remember the real yard floor, never the fallback guess.
-        bool yard = ground.gameObject.name == "Yard" || ground.sprite.name.ToLower().Contains("ground");
-        if (yard && size > 0f)
-        {
-            cachedGround = ground;
-            cachedTileWorld = size;
-        }
-        return size;
+        cachedTileWorld = TilePixels / ground.sprite.pixelsPerUnit * ground.transform.lossyScale.x;
+        return cachedTileWorld;
     }
 
     // opaquePixels is the drawn body, feet to head. Two tiles (6 feet) tall.
@@ -179,6 +178,7 @@ public class TopDownWalker : MonoBehaviour
     float zoom = 5.5f;
     PracticeDummy cachedDummy;
     YardChest cachedChest;
+    readonly List<YardChunks.LoadedChunk> nearbyChunks = new List<YardChunks.LoadedChunk>(4);
 
     public bool Attacking { get { return attackT > 0f; } }
     public YardStamina Stamina { get; private set; }
@@ -255,8 +255,7 @@ public class TopDownWalker : MonoBehaviour
     bool MenusOpen()
     {
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
-        YardChest chest = cachedChest;
-        if (chest != null && chest.IsOpen) return true;
+        if (cachedChest != null && cachedChest.IsOpen) return true;
         return YardCamp.Opened() != null;
     }
 
@@ -459,8 +458,7 @@ public class TopDownWalker : MonoBehaviour
     {
         if (stopGap <= 0.0001f) return;
         if (cachedDummy == null) cachedDummy = Object.FindObjectOfType<PracticeDummy>();
-        PracticeDummy dummy = cachedDummy;
-        if (dummy != null) PushOut(dummy.transform.position, stopGap);
+        if (cachedDummy != null) PushOut(cachedDummy.transform.position, stopGap);
     }
 
     void KeepOffSolids()
@@ -468,43 +466,94 @@ public class TopDownWalker : MonoBehaviour
         float span = Mathf.Max(0.0001f, tile);
         Vector2 feet = Feet();
         Vector2 at = feet;
-        foreach (YardTree tree in YardSolids.Trees)
+        if (YardChunks.Current != null)
         {
-            if (tree == null) continue;
-            SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            if (tree.Down)
+            YardChunks.Current.FillNearbyChunks(feet, span * 3f, nearbyChunks);
+            for (int c = 0; c < nearbyChunks.Count; c++)
             {
-                at = PushRect(at, tree.FallenBody(), span * 0.04f);
-                continue;
+                YardChunks.LoadedChunk chunk = nearbyChunks[c];
+                for (int i = 0; i < chunk.trees.Count; i++)
+                {
+                    YardTree tree = chunk.trees[i];
+                    if (tree == null) continue;
+                    SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
+                    if (sr == null || sr.sprite == null) continue;
+                    if (tree.Down)
+                    {
+                        at = PushRect(at, tree.FallenBody(), span * 0.04f);
+                        continue;
+                    }
+                    Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                    at = PushCircle(at, trunk, span * 0.72f);
+                }
+                for (int i = 0; i < chunk.bushes.Count; i++)
+                {
+                    YardBush bush = chunk.bushes[i];
+                    if (bush == null) continue;
+                    SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
+                    if (sr == null || sr.sprite == null) continue;
+                    Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                    at = PushCircle(at, stump, span * 0.32f);
+                }
+                for (int i = 0; i < chunk.boulders.Count; i++)
+                {
+                    YardBoulder rock = chunk.boulders[i];
+                    if (rock == null) continue;
+                    SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
+                    if (sr == null || sr.sprite == null) continue;
+                    Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                    at = PushCircle(at, foot, span * 0.42f);
+                }
+                for (int i = 0; i < chunk.stumps.Count; i++)
+                {
+                    YardStump stump = chunk.stumps[i];
+                    if (stump == null) continue;
+                    SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
+                    if (sr == null || sr.sprite == null) continue;
+                    Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
+                    at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
+                }
             }
-            // One tile at the trunk base. The rest of the canopy stays walkable.
-            Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-            at = PushCircle(at, trunk, span * 0.72f);
         }
-        foreach (YardBush bush in YardSolids.Bushes)
+        else
         {
-            if (bush == null) continue;
-            SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-            at = PushCircle(at, stump, span * 0.32f);
-        }
-        foreach (YardBoulder rock in YardSolids.Boulders)
-        {
-            if (rock == null) continue;
-            SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
-            at = PushCircle(at, foot, span * 0.42f);
-        }
-        foreach (YardStump stump in YardSolids.Stumps)
-        {
-            if (stump == null) continue;
-            SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
-            at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
+            foreach (YardTree tree in YardSolids.Trees)
+            {
+                if (tree == null) continue;
+                SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
+                if (sr == null || sr.sprite == null) continue;
+                if (tree.Down)
+                {
+                    at = PushRect(at, tree.FallenBody(), span * 0.04f);
+                    continue;
+                }
+                Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                at = PushCircle(at, trunk, span * 0.72f);
+            }
+            foreach (YardBush bush in YardSolids.Bushes)
+            {
+                if (bush == null) continue;
+                SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
+                if (sr == null || sr.sprite == null) continue;
+                Vector2 stump = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                at = PushCircle(at, stump, span * 0.32f);
+            }
+            foreach (YardBoulder rock in YardSolids.Boulders)
+            {
+                if (rock == null) continue;
+                SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
+                if (sr == null || sr.sprite == null) continue;
+                Vector2 foot = new Vector2(sr.bounds.center.x, sr.bounds.min.y);
+                at = PushCircle(at, foot, span * 0.42f);
+            }
+            foreach (YardStump stump in YardSolids.Stumps)
+            {
+                if (stump == null) continue;
+                SpriteRenderer sr = stump.GetComponent<SpriteRenderer>();
+                if (sr == null || sr.sprite == null) continue;
+                Vector2 mid = new Vector2(sr.bounds.center.x, sr.bounds.min.y + sr.bounds.size.y * 0.35f);
+                at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
+            }
         }
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
         YardChest chest = cachedChest;

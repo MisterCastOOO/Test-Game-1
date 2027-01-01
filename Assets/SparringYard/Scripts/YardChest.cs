@@ -96,8 +96,8 @@ public class YardChest : MonoBehaviour
             System.Array.Sort(frames, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
-        Vector3 origin = player != null ? player.transform.position : Vector3.zero;
-        transform.position = origin + new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        // Always keep the starter chest in the origin chunk (0, 0).
+        transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);

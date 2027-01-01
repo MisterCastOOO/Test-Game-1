@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,6 +16,7 @@ public class YardCamp : MonoBehaviour
     static YardCamp moving;
     static int ateClickFrame = -1;
 
+    public static readonly List<YardCamp> ActiveCamps = new List<YardCamp>();
     public static bool IsMoving { get { return moving != null; } }
     public static bool AteClick { get { return ateClickFrame == Time.frameCount; } }
 
@@ -60,9 +62,10 @@ public class YardCamp : MonoBehaviour
         };
     }
 
-    public static YardCamp Restore(YardSave.CampData data, float gameMinutes)
+    public static YardCamp Restore(YardSave.CampData data, float gameMinutes, Transform parent = null)
     {
         var go = new GameObject("Campfire");
+        if (parent != null) go.transform.SetParent(parent, false);
         go.transform.position = new Vector3(data.x, data.y, 0f);
         YardCamp camp = go.AddComponent<YardCamp>();
         camp.ApplySaved(data, gameMinutes);
@@ -94,7 +97,7 @@ public class YardCamp : MonoBehaviour
 
     public static YardCamp Opened()
     {
-        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        foreach (YardCamp camp in ActiveCamps)
             if (camp.menu) return camp;
         return null;
     }
@@ -106,7 +109,7 @@ public class YardCamp : MonoBehaviour
         if (!CursorTile(out at)) return false;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (Vector2.Distance(walker.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return false;
-        foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
+        foreach (YardCamp other in ActiveCamps)
         {
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return false;
         }
@@ -138,7 +141,7 @@ public class YardCamp : MonoBehaviour
         YardCamp best = null;
         float bestD = 999f;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        foreach (YardCamp camp in ActiveCamps)
         {
             float d = Vector2.Distance(world, camp.transform.position);
             if (d > tile * 0.85f || d >= bestD) continue;
@@ -156,6 +159,17 @@ public class YardCamp : MonoBehaviour
             choices.Add(new YardAct.Choice { label = HasStarter(pack) ? "Light" : "Light (need starter)", act = Light });
         choices.Add(new YardAct.Choice { label = "Move", act = BeginMove });
         YardAct.Show(Input.mousePosition, choices);
+    }
+
+    void OnEnable()
+    {
+        if (!ActiveCamps.Contains(this)) ActiveCamps.Add(this);
+    }
+
+    void OnDestroy()
+    {
+        ActiveCamps.Remove(this);
+        if (moving == this) moving = null;
     }
 
     void Awake()
@@ -324,7 +338,7 @@ public class YardCamp : MonoBehaviour
         if (!CursorTile(out at)) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         if (player != null && Vector2.Distance(player.Feet(), at) > tile * YardTuning.Current.fire.placementRangeTiles) return;
-        foreach (YardCamp other in Object.FindObjectsOfType<YardCamp>())
+        foreach (YardCamp other in ActiveCamps)
         {
             if (other == this) continue;
             if (Vector2.Distance(other.transform.position, at) < tile * 0.75f) return;
@@ -379,7 +393,7 @@ public class YardCamp : MonoBehaviour
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         YardCamp best = null;
         float bestD = tile * 1.35f;
-        foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())
+        foreach (YardCamp camp in ActiveCamps)
         {
             float d = Vector2.Distance(camp.transform.position, player.Feet());
             if (d <= bestD)

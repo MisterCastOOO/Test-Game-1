@@ -65,6 +65,12 @@ MonoBehaviour:
     skipMinutes: 60
   save:
     autosaveSeconds: 60
+  world:
+    chunkSizeTiles: 32
+    loadRadiusChunks: 1
+    unloadDistanceChunks: 2
+    spawnsPerFrame: 24
+    worldSeed: 41
   future:
     stackLimit: 99
     cookedMeatHunger: 45

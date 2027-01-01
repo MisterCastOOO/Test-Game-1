@@ -1,8 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DefaultExecutionOrder(120)]
 public class YardStone : MonoBehaviour
 {
+    static readonly List<YardChunks.LoadedChunk> nearbyChunks = new List<YardChunks.LoadedChunk>(4);
+
     void OnEnable()
     {
         YardSolids.Add(YardSolids.Stones, this);
@@ -17,6 +20,8 @@ public class YardStone : MonoBehaviour
     TextMesh prompt;
     MeshRenderer promptRend;
     TopDownWalker player;
+    YardChest cachedChest;
+    YardPack cachedPack;
     public string itemId = "stone";
     bool taken;
     public bool IsTaken { get { return taken; } }
@@ -67,21 +72,43 @@ public class YardStone : MonoBehaviour
         if (prompt != null) prompt.gameObject.SetActive(show);
         if (!show || !Input.GetKeyDown(KeyCode.E) || YardCamp.ClaimedE) return;
 
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give(itemId, 1)) return;
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack == null || !cachedPack.Give(itemId, 1)) return;
         taken = true;
         Destroy(gameObject);
     }
 
     YardStone Nearest(float tile)
     {
+        if (player == null) return null;
         YardStone best = null;
         float bestD = tile * 1.15f;
+        Vector3 p = player.transform.position;
+        if (YardChunks.Current != null)
+        {
+            YardChunks.Current.FillNearbyChunks(p, tile * 2f, nearbyChunks);
+            for (int c = 0; c < nearbyChunks.Count; c++)
+            {
+                List<YardStone> list = nearbyChunks[c].pickups;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    YardStone stone = list[i];
+                    if (stone == null || stone.taken) continue;
+                    float d = Vector2.Distance(stone.transform.position, p);
+                    if (d <= bestD)
+                    {
+                        bestD = d;
+                        best = stone;
+                    }
+                }
+            }
+            return best;
+        }
         foreach (YardStone stone in YardSolids.Stones)
         {
             if (stone == null) continue;
-            if (stone.taken || player == null) continue;
-            float d = Vector2.Distance(stone.transform.position, player.transform.position);
+            if (stone.taken) continue;
+            float d = Vector2.Distance(stone.transform.position, p);
             if (d <= bestD)
             {
                 bestD = d;
@@ -94,9 +121,9 @@ public class YardStone : MonoBehaviour
     bool ChestClaims(float tile)
     {
         if (player == null) return false;
-        YardChest chest = Object.FindObjectOfType<YardChest>();
-        if (chest == null) return false;
-        if (chest.IsOpen) return true;
-        return Vector2.Distance(chest.transform.position, player.transform.position) <= tile * 1.25f;
+        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        if (cachedChest == null) return false;
+        if (cachedChest.IsOpen) return true;
+        return Vector2.Distance(cachedChest.transform.position, player.transform.position) <= tile * 1.25f;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class SwordSwing : MonoBehaviour
@@ -10,9 +11,11 @@ public class SwordSwing : MonoBehaviour
     static float ContactTime { get { return YardTuning.Current.combat.hitContactSeconds; } }
 
     TopDownWalker walker;
+    YardPack cachedPack;
     bool hitThis;
     float swingStart = -1f;
     float tile = 1f;
+    readonly List<YardChunks.LoadedChunk> nearbyChunks = new List<YardChunks.LoadedChunk>(4);
 
     void Awake()
     {
@@ -85,42 +88,59 @@ public class SwordSwing : MonoBehaviour
 
     YardTree FindTree(Vector2 aim)
     {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
         // Empty hands punch. Only the axe, selected on the hotbar, cuts a tree.
-        if (pack == null || pack.SelectedItemId() != "axe") return null;
+        if (cachedPack == null || cachedPack.SelectedItemId() != "axe") return null;
         YardTree best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
-        foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
+        if (YardChunks.Current != null)
         {
-            SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            if (tree.Down)
+            YardChunks.Current.FillNearbyChunks(from, tile * 3f, nearbyChunks);
+            for (int c = 0; c < nearbyChunks.Count; c++)
             {
-                Bounds box = tree.FallenBody();
-                Vector2 point = new Vector2(
-                    Mathf.Clamp(from.x, box.min.x, box.max.x),
-                    Mathf.Clamp(from.y, box.min.y, box.max.y));
-                float gap = Vector2.Distance(from, point);
-                if (gap > tile * 1.2f) continue;
-                if (gap > 0.05f && Vector2.Dot((point - from).normalized, aim) < 0.05f) continue;
-                if (gap < bestD)
-                {
-                    bestD = gap;
-                    best = tree;
-                }
-                continue;
+                List<YardTree> list = nearbyChunks[c].trees;
+                for (int i = 0; i < list.Count; i++)
+                    ConsiderTree(list[i], from, aim, ref best, ref bestD);
             }
-            // The pivot sits on the ground. Aim from the feet so the south side connects.
-            Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y + tile * 0.2f);
-            Vector2 to = trunk - from;
-            float d = to.magnitude;
-            if (d > bestD || d < 0.01f) continue;
-            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
-            bestD = d;
-            best = tree;
+        }
+        else
+        {
+            foreach (YardTree tree in Object.FindObjectsOfType<YardTree>())
+                ConsiderTree(tree, from, aim, ref best, ref bestD);
         }
         return best;
+    }
+
+    void ConsiderTree(YardTree tree, Vector2 from, Vector2 aim, ref YardTree best, ref float bestD)
+    {
+        if (tree == null) return;
+        SpriteRenderer sr = tree.GetComponent<SpriteRenderer>();
+        if (sr == null || sr.sprite == null) return;
+        if (tree.Down)
+        {
+            Bounds box = tree.FallenBody();
+            Vector2 point = new Vector2(
+                Mathf.Clamp(from.x, box.min.x, box.max.x),
+                Mathf.Clamp(from.y, box.min.y, box.max.y));
+            float gap = Vector2.Distance(from, point);
+            if (gap > tile * 1.2f) return;
+            if (gap > 0.05f && Vector2.Dot((point - from).normalized, aim) < 0.05f) return;
+            if (gap < bestD)
+            {
+                bestD = gap;
+                best = tree;
+            }
+            return;
+        }
+        // The pivot sits on the ground. Aim from the feet so the south side connects.
+        Vector2 trunk = new Vector2(sr.bounds.center.x, sr.bounds.min.y + tile * 0.2f);
+        Vector2 to = trunk - from;
+        float d = to.magnitude;
+        if (d > bestD || d < 0.01f) return;
+        if (Vector2.Dot(to.normalized, aim) < 0.05f) return;
+        bestD = d;
+        best = tree;
     }
 
     void HitBush(Vector2 aim)
@@ -128,19 +148,36 @@ public class SwordSwing : MonoBehaviour
         YardBush best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
-        foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
+        if (YardChunks.Current != null)
         {
-            SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            Vector2 at = sr.bounds.center;
-            Vector2 to = at - from;
-            float d = to.magnitude;
-            if (d > bestD || d < 0.01f) continue;
-            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
-            bestD = d;
-            best = bush;
+            YardChunks.Current.FillNearbyChunks(from, tile * 2.5f, nearbyChunks);
+            for (int c = 0; c < nearbyChunks.Count; c++)
+            {
+                List<YardBush> list = nearbyChunks[c].bushes;
+                for (int i = 0; i < list.Count; i++)
+                    ConsiderBush(list[i], from, aim, ref best, ref bestD);
+            }
+        }
+        else
+        {
+            foreach (YardBush bush in Object.FindObjectsOfType<YardBush>())
+                ConsiderBush(bush, from, aim, ref best, ref bestD);
         }
         if (best != null) best.Hit();
+    }
+
+    void ConsiderBush(YardBush bush, Vector2 from, Vector2 aim, ref YardBush best, ref float bestD)
+    {
+        if (bush == null) return;
+        SpriteRenderer sr = bush.GetComponent<SpriteRenderer>();
+        if (sr == null || sr.sprite == null) return;
+        Vector2 at = sr.bounds.center;
+        Vector2 to = at - from;
+        float d = to.magnitude;
+        if (d > bestD || d < 0.01f) return;
+        if (Vector2.Dot(to.normalized, aim) < 0.05f) return;
+        bestD = d;
+        best = bush;
     }
 
     void HitBoulder(Vector2 aim)
@@ -151,23 +188,40 @@ public class SwordSwing : MonoBehaviour
 
     YardBoulder FindBoulder(Vector2 aim)
     {
-        YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || pack.SelectedItemId() != "pick") return null;
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack == null || cachedPack.SelectedItemId() != "pick") return null;
         YardBoulder best = null;
         float bestD = tile * 1.35f;
         Vector2 from = walker != null ? walker.Feet() : (Vector2)transform.position;
-        foreach (YardBoulder rock in Object.FindObjectsOfType<YardBoulder>())
+        if (YardChunks.Current != null)
         {
-            SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
-            if (sr == null || sr.sprite == null) continue;
-            Vector2 at = sr.bounds.center;
-            Vector2 to = at - from;
-            float d = to.magnitude;
-            if (d > bestD || d < 0.01f) continue;
-            if (Vector2.Dot(to.normalized, aim) < 0.05f) continue;
-            bestD = d;
-            best = rock;
+            YardChunks.Current.FillNearbyChunks(from, tile * 2.5f, nearbyChunks);
+            for (int c = 0; c < nearbyChunks.Count; c++)
+            {
+                List<YardBoulder> list = nearbyChunks[c].boulders;
+                for (int i = 0; i < list.Count; i++)
+                    ConsiderBoulder(list[i], from, aim, ref best, ref bestD);
+            }
+        }
+        else
+        {
+            foreach (YardBoulder rock in Object.FindObjectsOfType<YardBoulder>())
+                ConsiderBoulder(rock, from, aim, ref best, ref bestD);
         }
         return best;
+    }
+
+    void ConsiderBoulder(YardBoulder rock, Vector2 from, Vector2 aim, ref YardBoulder best, ref float bestD)
+    {
+        if (rock == null) return;
+        SpriteRenderer sr = rock.GetComponent<SpriteRenderer>();
+        if (sr == null || sr.sprite == null) return;
+        Vector2 at = sr.bounds.center;
+        Vector2 to = at - from;
+        float d = to.magnitude;
+        if (d > bestD || d < 0.01f) return;
+        if (Vector2.Dot(to.normalized, aim) < 0.05f) return;
+        bestD = d;
+        best = rock;
     }
 }
