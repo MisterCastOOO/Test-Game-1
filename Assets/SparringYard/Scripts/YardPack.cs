@@ -403,6 +403,35 @@ public partial class YardPack : MonoBehaviour
         return s == null ? null : new Stack { id = s.id, count = s.count, fill = s.fill, durability = s.durability };
     }
 
+    public void ApplyDefaultStartingItems()
+    {
+        EnsureGrid();
+        SetEquip(YardEquipSlot.Chest, new Stack { id = "mail", count = 1 });
+        hot[0] = new Stack { id = "tonic", count = 3 };
+        packGrid.TryAutoPlace("tonic", 1, -1, -1, true, StackLimit);
+    }
+
+    // Called from Start or when continuing a save made before the first game save.
+    public void ApplyStartingCharacter()
+    {
+        YardCharacterData.MarkPackApplied();
+        if (YardCharacterData.Active == null) return;
+        EnsureGrid();
+        hand = null;
+        dragging = false;
+        equip.Clear();
+        selectedHot = 0;
+        for (int i = 0; i < HotCount; i++) hot[i] = null;
+        for (int i = packGrid.Items.Count - 1; i >= 0; i--) packGrid.Remove(packGrid.Items[i]);
+        if (!YardCharacterData.Active.isWilderness)
+        {
+            YardCharacterData.PresetDef preset = YardCharacterData.FindPreset(YardCharacterData.Active.presetId);
+            if (preset != null && preset.gear != null)
+                for (int i = 0; i < preset.gear.Length; i++)
+                    Give(preset.gear[i].id, preset.gear[i].count);
+        }
+    }
+
     public void SetOpen(bool value)
     {
         if (dropPending) CancelDropPicker();
@@ -1298,9 +1327,10 @@ public partial class YardPack : MonoBehaviour
     void Start()
     {
         EnsureGrid();
-        SetEquip(YardEquipSlot.Chest, new Stack { id = "mail", count = 1 });
-        hot[0] = new Stack { id = "tonic", count = 3 };
-        packGrid.TryAutoPlace("tonic", 1, -1, -1, true, StackLimit);
+        if (YardCharacterData.PendingPack && YardCharacterData.Active != null)
+            ApplyStartingCharacter();
+        else
+            ApplyDefaultStartingItems();
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -2074,8 +2104,8 @@ public partial class YardPack : MonoBehaviour
         {
             YardTuning.CarryWeightGroup tuning = YardTuning.Current.carryWeight;
             float total = TotalWeight;
-            if (total > tuning.farOverLimitKg) return 2;
-            if (total > tuning.carryLimitKg) return 1;
+            if (total > tuning.farOverLimitKg + YardCharacterData.CarryLimitBonusKg()) return 2;
+            if (total > CarryLimitKg()) return 1;
             return 0;
         }
     }
@@ -2142,7 +2172,7 @@ public partial class YardPack : MonoBehaviour
         Color color = level == 2 ? new Color(0.95f, 0.45f, 0.36f, 1f)
             : level == 1 ? new Color(0.96f, 0.78f, 0.35f, 1f) : Ink;
 
-        SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(YardTuning.Current.carryWeight.carryLimitKg) + " kg");
+        SetText(weightText, "Weight: " + FormatKg(total) + " / " + FormatKg(CarryLimitKg()) + " kg");
         UpdateWeightBar(total, level);
         SetText(weightWarning, warning);
         weightText.color = color;
@@ -2245,6 +2275,11 @@ public partial class YardPack : MonoBehaviour
     }
 
     // True if the pack, hotbar, or cursor holds at least one water skin.
+    public static float CarryLimitKg()
+    {
+        return YardTuning.Current.carryWeight.carryLimitKg + YardCharacterData.CarryLimitBonusKg();
+    }
+
     public bool HasWaterSkin()
     {
         EnsureGrid();

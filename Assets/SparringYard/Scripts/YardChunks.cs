@@ -183,6 +183,95 @@ public partial class YardChunks : MonoBehaviour
         LogWorldBounds();
     }
 
+    // Uses the deterministic world plan, so the result does not depend on which Start runs first.
+    public Vector3 FindCharacterSpawn(Vector3 original, Vector3 target)
+    {
+        int seed;
+        bool biomes;
+        if (started && seedChosen)
+        {
+            seed = WorldSeed;
+            biomes = UsesBiomes;
+        }
+        else if (YardSave.PeekNewWorld(out seed))
+            biomes = true;
+        else
+            return original;
+        return FindCharacterSpawn(original, target, seed, biomes);
+    }
+
+    public Vector3 FindCharacterSpawn(Vector3 original, Vector3 target, int seed, bool biomes)
+    {
+        float t = Mathf.Max(0.0001f, YardFit.TileWorld());
+        YardTuning.WorldGroup world = YardTuning.Current.world;
+        float cw = (world != null ? Mathf.Max(16, world.chunkSizeTiles) : 32) * t;
+        YardTuning.CharacterCreationGroup tuning = YardCharacterData.Tuning();
+        int radius = Mathf.Clamp(tuning.spawnSearchRadiusTiles, 0, 40);
+        float clearance = Mathf.Max(0f, tuning.spawnClearanceTiles) * t;
+        var plans = new Dictionary<ChunkCoord, List<YardScatter.PlannedItem>>();
+
+        for (int ring = 0; ring <= radius; ring++)
+        {
+            bool found = false;
+            float best = float.MaxValue;
+            Vector3 chosen = original;
+            for (int dy = -ring; dy <= ring; dy++)
+            {
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
+                    Vector3 candidate = target + new Vector3(dx * t, dy * t, 0f);
+                    Vector2 feet = new Vector2(candidate.x, candidate.y - t);
+                    var ground = biomes ? YardWorldGen.At(seed, feet.x / t, feet.y / t) : new YardWorldGen.Sample();
+                    if (ground.water > tuning.spawnMaxWater) continue;
+
+                    var center = new ChunkCoord(Mathf.FloorToInt(feet.x / cw + 0.5f), Mathf.FloorToInt(feet.y / cw + 0.5f));
+                    bool blocked = false;
+                    for (int cy = center.y - 1; cy <= center.y + 1 && !blocked; cy++)
+                    {
+                        for (int cx = center.x - 1; cx <= center.x + 1 && !blocked; cx++)
+                        {
+                            // Skip neighboring chunks unless the point is close to their border.
+                            float localX = (feet.x - center.x * cw);
+                            float localY = (feet.y - center.y * cw);
+                            if (cx < center.x && localX + cw * 0.5f > clearance) continue;
+                            if (cx > center.x && cw * 0.5f - localX > clearance) continue;
+                            if (cy < center.y && localY + cw * 0.5f > clearance) continue;
+                            if (cy > center.y && cw * 0.5f - localY > clearance) continue;
+                            var coord = new ChunkCoord(cx, cy);
+                            List<YardScatter.PlannedItem> plan;
+                            if (!plans.TryGetValue(coord, out plan))
+                            {
+                                plan = YardScatter.PlanChunk(seed, cx, cy, cw, t, biomes);
+                                plans[coord] = plan;
+                            }
+                            for (int i = 0; i < plan.Count; i++)
+                            {
+                                string kind = plan[i].kind;
+                                if (kind != "tree" && kind != "boulder" && kind != "bush") continue;
+                                if ((plan[i].worldPos - feet).sqrMagnitude < clearance * clearance)
+                                {
+                                    blocked = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (blocked) continue;
+                    float distance = dx * dx + dy * dy;
+                    if (!found || distance < best)
+                    {
+                        found = true;
+                        best = distance;
+                        chosen = candidate;
+                    }
+                }
+            }
+            if (found) return chosen;
+        }
+        return original;
+    }
+
     public float ChunkWorld()
     {
         YardTuning.WorldGroup world = YardTuning.Current.world;

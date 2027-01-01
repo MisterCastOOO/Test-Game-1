@@ -90,6 +90,34 @@ public class YardSkills : MonoBehaviour
         return (int)skill >= 0 && (int)skill < All.Length;
     }
 
+    public static void ApplyStartingLevels(int[] starting)
+    {
+        if (starting == null) return;
+        YardSkills s = Ensure();
+        for (int i = 0; i < s.levels.Length && i < starting.Length; i++)
+        {
+            s.levels[i] = Mathf.Clamp(starting[i], 0, MaxLevel);
+            s.xp[i] = 0;
+        }
+    }
+
+    public static void Export(out int[] outLevels, out int[] outXps)
+    {
+        YardSkills s = Ensure();
+        outLevels = (int[])s.levels.Clone();
+        outXps = (int[])s.xp.Clone();
+    }
+
+    public static void Import(int[] inLevels, int[] inXps)
+    {
+        YardSkills s = Ensure();
+        for (int i = 0; i < s.levels.Length; i++)
+        {
+            s.levels[i] = (inLevels != null && i < inLevels.Length) ? Mathf.Clamp(inLevels[i], 0, MaxLevel) : 0;
+            s.xp[i] = (inXps != null && i < inXps.Length) ? Mathf.Max(0, inXps[i]) : 0;
+        }
+    }
+
     public static int GetLevel(YardSkill skill)
     {
         if (!Valid(skill)) return 0;
@@ -121,7 +149,8 @@ public class YardSkills : MonoBehaviour
         int i = (int)skill;
         if (s.levels[i] >= MaxLevel) return;
         int before = s.levels[i];
-        long total = (long)s.xp[i] + amount;
+        int scaled = Mathf.Max(1, Mathf.RoundToInt(amount * YardCharacterData.SkillXpMultiplier()));
+        long total = (long)s.xp[i] + scaled;
         while (s.levels[i] < MaxLevel)
         {
             int need = XpToNext(skill);
