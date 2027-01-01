@@ -76,7 +76,7 @@ public class YardTuning : ScriptableObject
         public int swingDamage = 20;
 
         // Seconds one attack animation lasts. The player cannot move during it.
-        [Tooltip("Real seconds one attack lasts. The player cannot move during it.")]
+        [Tooltip("Real seconds one attack lasts. The player cannot move during it. All six punch and tool-swing frames are spread evenly across this time: 0.48 seconds is 12.5 frames per second.")]
         public float attackSeconds = 0.48f;
 
         // Seconds after the attack starts before the hit lands.
@@ -110,6 +110,18 @@ public class YardTuning : ScriptableObject
         // Running (hold Shift) speed multiplier on top of walking speed.
         [Tooltip("Running speed (hold Shift) as a multiple of walking speed.")]
         public float runMultiplier = 1.8f;
+
+        // Idle animation frames per real second.
+        [Tooltip("Idle breathing animation frames per real second. About 7.14 means 140 milliseconds per frame; the 4-frame loop takes 0.56 seconds.")]
+        public float idleAnimationFps = 7.142857f;
+
+        // Walking animation frames per real second.
+        [Tooltip("Walking animation frames per real second. The peasant's 6-frame walk loops every 0.6 seconds at 10.")]
+        public float walkAnimationFps = 10f;
+
+        // Running animation frames per real second.
+        [Tooltip("Running animation frames per real second. At 12.5, each frame lasts 80 milliseconds and the 8-frame peasant run loops every 0.64 seconds.")]
+        public float runAnimationFps = 12.5f;
     }
 
     [System.Serializable]
