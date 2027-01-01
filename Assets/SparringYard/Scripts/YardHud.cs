@@ -13,6 +13,8 @@ public class YardHud : MonoBehaviour
     float hungerShown = -1f;
     Text woundsText;
     string woundsShown = "";
+    readonly Image[] woundIcons = new Image[3];
+    Text woundTip;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -130,6 +132,112 @@ public class YardHud : MonoBehaviour
         wrt.pivot = new Vector2(1f, 1f);
         wrt.anchoredPosition = new Vector2(-525f, -30f);
         wrt.sizeDelta = new Vector2(420f, 110f);
+
+        // Wound icons at their native size, just left of the health bar.
+        string[] woundArt = { "WoundUI/Cut", "WoundUI/Bruise", "WoundUI/Fracture" };
+        for (int i = 0; i < woundIcons.Length; i++)
+        {
+            var iconGo = new GameObject("Wound" + (YardWounds.Wound)i);
+            iconGo.transform.SetParent(canvasGo.transform, false);
+            var icon = iconGo.AddComponent<Image>();
+            icon.sprite = Resources.Load<Sprite>(woundArt[i]);
+            icon.color = Color.white;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            var irt = icon.rectTransform;
+            irt.anchorMin = new Vector2(1f, 1f);
+            irt.anchorMax = new Vector2(1f, 1f);
+            irt.pivot = new Vector2(1f, 1f);
+            if (icon.sprite != null)
+                irt.sizeDelta = new Vector2(icon.sprite.rect.width, icon.sprite.rect.height);
+            woundIcons[i] = icon;
+            iconGo.SetActive(false);
+        }
+
+        var tipGo = new GameObject("WoundTooltip");
+        tipGo.transform.SetParent(canvasGo.transform, false);
+        woundTip = tipGo.AddComponent<Text>();
+        woundTip.font = woundsText.font;
+        woundTip.fontSize = 20;
+        woundTip.fontStyle = FontStyle.Bold;
+        woundTip.alignment = TextAnchor.UpperRight;
+        woundTip.horizontalOverflow = HorizontalWrapMode.Overflow;
+        woundTip.verticalOverflow = VerticalWrapMode.Overflow;
+        woundTip.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+        woundTip.raycastTarget = false;
+        woundTip.text = "";
+        var tipOutline = tipGo.AddComponent<Outline>();
+        tipOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
+        tipOutline.effectDistance = new Vector2(2f, -2f);
+        var trt = woundTip.rectTransform;
+        trt.anchorMin = new Vector2(1f, 1f);
+        trt.anchorMax = new Vector2(1f, 1f);
+        trt.pivot = new Vector2(1f, 1f);
+        trt.anchoredPosition = new Vector2(-525f, -80f);
+        trt.sizeDelta = new Vector2(420f, 32f);
+    }
+
+    void UpdateWounds()
+    {
+        YardWounds wounds = YardWounds.Current;
+        const float right = -525f;
+        const float gap = 6f;
+
+        // Measure first so the active icons sit together, left to right, against the health bar.
+        float total = 0f;
+        for (int i = 0; i < woundIcons.Length; i++)
+        {
+            if (wounds != null && woundIcons[i].sprite != null &&
+                wounds.HudLine((YardWounds.Wound)i).Length > 0)
+            {
+                if (total > 0f) total += gap;
+                total += woundIcons[i].rectTransform.sizeDelta.x;
+            }
+        }
+
+        string fallback = "";
+        string tip = "";
+        float x = right - total;
+        for (int i = 0; i < woundIcons.Length; i++)
+        {
+            Image icon = woundIcons[i];
+            RectTransform rt = icon.rectTransform;
+            string line = wounds != null ? wounds.HudLine((YardWounds.Wound)i) : "";
+            bool show = line.Length > 0 && icon.sprite != null;
+            if (icon.gameObject.activeSelf != show) icon.gameObject.SetActive(show);
+            if (show)
+            {
+                x += rt.sizeDelta.x;
+                var pos = new Vector2(x, -50f);
+                if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
+                x += gap;
+
+                Vector2 local;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, Input.mousePosition, null, out local))
+                {
+                    Rect area = rt.rect;
+                    if (local.x >= area.x && local.x <= area.x + area.width &&
+                        local.y >= area.y && local.y <= area.y + area.height)
+                        tip = line;
+                }
+            }
+            else if (line.Length > 0)
+            {
+                if (fallback.Length > 0) fallback += "\n";
+                fallback += line;
+            }
+        }
+
+        float textRight = total > 0f ? right - total - 10f : right;
+        var textPos = new Vector2(textRight, -30f);
+        if (woundsText.rectTransform.anchoredPosition != textPos)
+            woundsText.rectTransform.anchoredPosition = textPos;
+        if (fallback != woundsShown)
+        {
+            woundsShown = fallback;
+            woundsText.text = fallback;
+        }
+        if (woundTip.text != tip) woundTip.text = tip;
     }
 
     static Image MakeLayer(Transform parent, string name, Sprite sprite)
@@ -175,15 +283,7 @@ public class YardHud : MonoBehaviour
 
     void Update()
     {
-        if (woundsText != null)
-        {
-            string w = YardWounds.Current != null ? YardWounds.Current.HudText() : "";
-            if (w != woundsShown)
-            {
-                woundsShown = w;
-                woundsText.text = w;
-            }
-        }
+        if (woundsText != null) UpdateWounds();
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
         TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;

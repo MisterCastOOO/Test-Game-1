@@ -216,9 +216,21 @@ public class YardWounds : MonoBehaviour
     public string HudText()
     {
         string s = "";
-        if (cut) s += "Cut: bleeding\n";
-        if (bruise) s += "Bruise: " + HoursMinutes(bruiseLeft) + "\n";
-        if (fracture) s += splinted ? "Fracture (splinted): " + HoursMinutes(fractureLeft) + "\n" : "Fracture: needs splint\n";
+        for (int i = 0; i < 3; i++)
+        {
+            string line = HudLine((Wound)i);
+            if (line.Length > 0) s += line + "\n";
+        }
         return s.TrimEnd('\n');
+    }
+
+    // The description of one active wound, or an empty string when the player doesn't have it.
+    public string HudLine(Wound kind)
+    {
+        if (kind == Wound.Cut && cut) return "Cut: bleeding";
+        if (kind == Wound.Bruise && bruise) return "Bruise: " + HoursMinutes(bruiseLeft);
+        if (kind == Wound.Fracture && fracture)
+            return splinted ? "Fracture (splinted): " + HoursMinutes(fractureLeft) : "Fracture: needs splint";
+        return "";
     }
 }

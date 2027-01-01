@@ -336,7 +336,7 @@ public class YardPack : MonoBehaviour
         defs["flint"] = new Def { name = "Flint", kind = "material", color = new Color(0.35f, 0.36f, 0.38f), mark = "f", stack = true };
         defs["starter"] = new Def { name = "Fire starter", kind = "tool", color = new Color(0.85f, 0.55f, 0.22f), mark = "F", stack = true };
         defs["camp"] = new Def { name = "Campfire", kind = "place", color = new Color(0.55f, 0.32f, 0.16f), mark = "C", stack = true };
-        // Wound treatments. Placeholder icons (colored square with a letter) until art arrives.
+        // Wound treatments. The colored square is only a fallback if the art fails to load.
         defs["bandage"] = new Def { name = "Bandage", kind = "treatment", color = new Color(0.92f, 0.90f, 0.82f), mark = "+", stack = true, usable = true };
         defs["splint"] = new Def { name = "Splint", kind = "treatment", color = new Color(0.62f, 0.45f, 0.24f), mark = "=", stack = true, usable = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
@@ -351,6 +351,8 @@ public class YardPack : MonoBehaviour
         defs["flint"].sprite = Resources.Load<Sprite>("Items/Flint");
         defs["starter"].sprite = Resources.Load<Sprite>("Items/Starter");
         defs["camp"].sprite = Resources.Load<Sprite>("World/CampFresh");
+        defs["bandage"].sprite = Resources.Load<Sprite>("Items/Bandage");
+        defs["splint"].sprite = Resources.Load<Sprite>("Items/Splint");
     }
 
     void Start()
