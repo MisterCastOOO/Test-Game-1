@@ -328,3 +328,21 @@ MonoBehaviour:
     deerHides: 2
     rabbitKillXp: 20
     deerKillXp: 40
+  wounds:
+    heavyHitDamage: 10
+    woundChancePercent: 50
+    cutWeight: 50
+    bruiseWeight: 35
+    fractureWeight: 15
+    bleedDamage: 1
+    bleedEveryMinutes: 5
+    bruiseSlowPercent: 10
+    bruiseHealHours: 6
+    fractureSlowPercent: 30
+    splintedFractureHealHours: 24
+    minSpeedPercent: 50
+    bandageThatch: 2
+    splintTwigs: 2
+    splintThatch: 1
+    debugSpawnTestSkeleton: 0
+    debugForceWound: 0

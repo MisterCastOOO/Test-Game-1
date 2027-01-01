@@ -49,7 +49,9 @@ public partial class YardCraft : MonoBehaviour
         // Provisional ingredients until the final meals, leather, armor, and bows exist.
         new Recipe { id = "heartyMeal", needs = new[] { "bread" }, counts = new[] { 1 }, knownByDefault = false, needsLitCampfire = true },
         new Recipe { id = "leatherArmor", needs = new[] { "leather" }, counts = new[] { 3 }, knownByDefault = false },
-        new Recipe { id = "bow", needs = new[] { "log", "bowstring" }, counts = new[] { 1, 1 }, knownByDefault = false }
+        new Recipe { id = "bow", needs = new[] { "log", "bowstring" }, counts = new[] { 1, 1 }, knownByDefault = false },
+        new Recipe { id = "bandage", needs = new[] { "thatch" }, counts = new[] { 2 } },
+        new Recipe { id = "splint", needs = new[] { "twig", "thatch" }, counts = new[] { 2, 1 } }
     };
 
     Font font;
@@ -109,6 +111,8 @@ public partial class YardCraft : MonoBehaviour
             else if (r.id == "heartyMeal") r.counts = new[] { Mathf.Max(1, books.heartyMealBread) };
             else if (r.id == "leatherArmor") r.counts = new[] { Mathf.Max(1, books.leatherArmorLeather) };
             else if (r.id == "bow") r.counts = new[] { Mathf.Max(1, books.bowLogs), Mathf.Max(1, books.bowStrings) };
+            else if (r.id == "bandage") r.counts = new[] { YardTuning.Current.wounds.bandageThatch };
+            else if (r.id == "splint") r.counts = new[] { YardTuning.Current.wounds.splintTwigs, YardTuning.Current.wounds.splintThatch };
         }
     }
 

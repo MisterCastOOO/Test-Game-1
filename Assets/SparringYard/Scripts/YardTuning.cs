@@ -665,6 +665,61 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class WoundsGroup
+    {
+        [Tooltip("A combat hit of at least this much damage is a heavy hit and can cause a wound.")]
+        public int heavyHitDamage = 10;
+
+        [Tooltip("Percent chance that a heavy hit which leaves the player alive causes one wound.")]
+        public float woundChancePercent = 50f;
+
+        [Tooltip("Relative chance that a wound is a cut (bleeds until bandaged).")]
+        public float cutWeight = 50f;
+
+        [Tooltip("Relative chance that a wound is a bruise (slightly slower, heals on its own).")]
+        public float bruiseWeight = 35f;
+
+        [Tooltip("Relative chance that a wound is a fracture (much slower and cannot run until splinted).")]
+        public float fractureWeight = 15f;
+
+        [Tooltip("Health lost to bleeding from a cut, each bleed tick.")]
+        public float bleedDamage = 1f;
+
+        [Tooltip("Game minutes between bleed ticks while a cut is untreated.")]
+        public float bleedEveryMinutes = 5f;
+
+        [Tooltip("Percent slower the player moves with a bruise.")]
+        public float bruiseSlowPercent = 10f;
+
+        [Tooltip("Game hours until a bruise heals on its own.")]
+        public float bruiseHealHours = 6f;
+
+        [Tooltip("Percent slower the player moves with an unsplinted fracture.")]
+        public float fractureSlowPercent = 30f;
+
+        [Tooltip("Game hours after a splint is applied until the fracture finishes healing.")]
+        public float splintedFractureHealHours = 24f;
+
+        [Tooltip("Lowest movement speed, as a percent of normal, when wound slowdowns combine.")]
+        public float minSpeedPercent = 50f;
+
+        [Tooltip("Thatch needed to craft a bandage.")]
+        public int bandageThatch = 2;
+
+        [Tooltip("Twigs needed to craft a splint.")]
+        public int splintTwigs = 2;
+
+        [Tooltip("Thatch needed to craft a splint.")]
+        public int splintThatch = 1;
+
+        [Tooltip("TESTING ONLY. Spawns one skeleton when the yard starts so you can get hit. Leave off for normal play. Normal skeleton spawning stays disabled.")]
+        public bool debugSpawnTestSkeleton = false;
+
+        [Tooltip("TESTING ONLY. 0 = normal random wounds. 1 = every heavy hit causes a cut, 2 = a bruise, 3 = a fracture.")]
+        public int debugForceWound = 0;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -1083,6 +1138,7 @@ public class YardTuning : ScriptableObject
     public SkillBooksGroup skillBooks = new SkillBooksGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
+    public WoundsGroup wounds = new WoundsGroup();
 
     public StaminaGroup stamina = new StaminaGroup();
 

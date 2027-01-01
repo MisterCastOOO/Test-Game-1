@@ -437,9 +437,9 @@ public partial class YardPack : MonoBehaviour
         Stack slot = hot[selectedHot];
         if (slot == null || !defs.ContainsKey(slot.id)) return true;
         Def def = defs[slot.id];
-        if (def.kind == "book")
+        if (def.kind == "book" || def.kind == "treatment")
         {
-            // Reading a book never swings, even when the recipe is already known.
+            // Reading a book or using a bandage/splint never swings.
             ConsumeSelected();
             return false;
         }
@@ -475,6 +475,11 @@ public partial class YardPack : MonoBehaviour
         else if (def.kind == "book")
         {
             if (slot.count <= 0 || !YardSkillBooks.Read(slot.id, ItemName(def.bookRecipe))) return false;
+        }
+        else if (def.kind == "treatment")
+        {
+            // Only consumed when it treats a matching wound.
+            if (player == null || !player.Alive || YardWounds.Current == null || !YardWounds.Current.TryTreat(slot.id)) return false;
         }
         else return false;
         slot.count--;
@@ -564,6 +569,9 @@ public partial class YardPack : MonoBehaviour
                 sprite = Resources.Load<Sprite>(book.sprite)
             };
         }
+        // Wound treatments. The colored square is only a fallback if the art fails to load.
+        defs["bandage"] = new Def { name = "Bandage", kind = "treatment", color = new Color(0.92f, 0.90f, 0.82f), mark = "+", stack = true, usable = true };
+        defs["splint"] = new Def { name = "Splint", kind = "treatment", color = new Color(0.62f, 0.45f, 0.24f), mark = "=", stack = true, usable = true };
         defs["tonic"].sprite = Resources.Load<Sprite>("Items/HealthPotion");
         defs["stone"].sprite = Resources.Load<Sprite>("Items/Stone");
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
@@ -593,6 +601,8 @@ public partial class YardPack : MonoBehaviour
         defs["cookedmeat"].sprite = Resources.Load<Sprite>("Items/CookedMeat");
         defs["berries"].sprite = Resources.Load<Sprite>("Items/Berries");
         defs["driedberries"].sprite = Resources.Load<Sprite>("Items/DriedBerries");
+        defs["bandage"].sprite = Resources.Load<Sprite>("Items/Bandage");
+        defs["splint"].sprite = Resources.Load<Sprite>("Items/Splint");
     }
 
     void Start()

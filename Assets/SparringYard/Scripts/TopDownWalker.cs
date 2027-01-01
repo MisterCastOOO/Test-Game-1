@@ -445,12 +445,16 @@ public class TopDownWalker : MonoBehaviour
         if (carryPack == null) carryPack = Object.FindObjectOfType<YardPack>();
         int carryLevel = carryPack != null ? carryPack.CarryLoadLevel : 0;
         bool running = moving && !blocking && carryLevel < 2 && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        // An unsplinted fracture stops running.
+        if (running && YardWounds.Current != null && !YardWounds.Current.CanRun()) running = false;
         Vector3 beforeMove = transform.position;
         if (moving)
         {
             // Combine all movement slowdowns here; multiply any other slowdown into this value.
             float movementMultiplier = 1f - YardPack.CarrySlowdown(carryLevel);
             if (Exhausted) movementMultiplier *= 1f - Mathf.Clamp01(YardTuning.Current.sleep.exhaustedSlowFraction);
+            // Bruises and unsplinted fractures slow movement.
+            if (YardWounds.Current != null) movementMultiplier *= YardWounds.Current.SpeedMultiplier();
             float pace = speed * movementMultiplier;
             if (blocking) pace *= YardTuning.Current.defense.blockMoveFraction;
             else if (running) pace *= YardTuning.Current.movement.runMultiplier;
@@ -788,6 +792,21 @@ public class TopDownWalker : MonoBehaviour
         Health = Mathf.Max(0, Health - amount);
         hp = Health;
         hurt = 0.15f;
+        // A heavy combat hit can cause a wound (YardWounds). Hunger, thirst, and bleeding use LoseHealth instead.
+        if (YardWounds.Current != null) YardWounds.Current.OnCombatHit(amount, Alive);
+    }
+
+    // Health loss that is not a combat hit (bleeding). Never causes a wound.
+    public void LoseHealth(float amount)
+    {
+        if (Health <= 0 || amount <= 0f) return;
+        hp = Mathf.Max(0f, hp - amount);
+        Health = Mathf.CeilToInt(hp);
+        if (Health <= 0)
+        {
+            Health = 0;
+            hp = 0f;
+        }
     }
 
     // Combat damage only. Hunger and thirst drain health separately and ignore defense.
