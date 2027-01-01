@@ -140,6 +140,7 @@ public static class YardSolids
     public static readonly System.Collections.Generic.List<YardBoulder> Boulders = new System.Collections.Generic.List<YardBoulder>();
     public static readonly System.Collections.Generic.List<YardStump> Stumps = new System.Collections.Generic.List<YardStump>();
     public static readonly System.Collections.Generic.List<YardStone> Stones = new System.Collections.Generic.List<YardStone>();
+    public static readonly System.Collections.Generic.List<YardPond> Ponds = new System.Collections.Generic.List<YardPond>();
 
     public static void Add<T>(System.Collections.Generic.List<T> list, T item) where T : class
     {
@@ -460,8 +461,11 @@ public class TopDownWalker : MonoBehaviour
             at = PushCircle(at, mid, sr.bounds.extents.x * 0.82f);
         }
         // The pond is solid: the player stops at the water's edge.
-        foreach (YardPond pond in Object.FindObjectsOfType<YardPond>())
+        foreach (YardPond pond in YardSolids.Ponds)
+        {
+            if (pond == null) continue;
             at = pond.PushOut(at, span * 0.05f);
+        }
         if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
         YardChest chest = cachedChest;
         if (chest != null)

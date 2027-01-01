@@ -15,6 +15,18 @@ public class YardPond : MonoBehaviour
     TextMesh prompt;
     MeshRenderer promptRend;
     TopDownWalker player;
+    YardPack cachedPack;
+    YardChest cachedChest;
+
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Ponds, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Ponds, this);
+    }
     Sprite[] shimmer;
     float shimmerT;
 
@@ -125,7 +137,8 @@ public class YardPond : MonoBehaviour
         if (player == null || prompt == null) return;
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         float range = Mathf.Max(0.2f, YardTuning.Current.consumables.pondRefillRangeTiles) * tile;
-        YardPack pack = Object.FindObjectOfType<YardPack>();
+        if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+        YardPack pack = cachedPack;
         bool near = EdgeDistance(player.Feet()) <= range;
         bool show = near && pack != null && pack.HasWaterSkin() && !ChestClaims(tile);
         prompt.gameObject.SetActive(show);
@@ -135,7 +148,8 @@ public class YardPond : MonoBehaviour
 
     bool ChestClaims(float tile)
     {
-        YardChest chest = Object.FindObjectOfType<YardChest>();
+        if (cachedChest == null) cachedChest = Object.FindObjectOfType<YardChest>();
+        YardChest chest = cachedChest;
         if (chest == null) return false;
         if (chest.IsOpen) return true;
         return player != null && Vector2.Distance(chest.transform.position, player.transform.position) <= tile * 1.25f;
