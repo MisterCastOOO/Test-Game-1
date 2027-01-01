@@ -86,9 +86,44 @@ public class YardDeath : MonoBehaviour
 
     // Called by YardCamp.Light. The most recently lit campfire is the respawn point,
     // even after it burns out. Moving it moves the respawn point with it.
+    static bool hasRespawnBed;
+    static Vector2 respawnBedPos;
+    static bool useBedRespawn;
+
     public static void RememberLit(YardCamp camp)
     {
-        if (camp != null) lastLit = camp;
+        if (camp != null)
+        {
+            lastLit = camp;
+            useBedRespawn = false;
+        }
+    }
+
+    public static void RememberBed(YardBuild bed)
+    {
+        if (bed != null)
+        {
+            hasRespawnBed = true;
+            respawnBedPos = bed.transform.position;
+            useBedRespawn = true;
+        }
+    }
+
+    public static void CaptureRespawnBed(YardSave.Slot slot)
+    {
+        if (slot == null) return;
+        slot.hasRespawnBed = hasRespawnBed;
+        slot.respawnBedX = respawnBedPos.x;
+        slot.respawnBedY = respawnBedPos.y;
+        slot.useBedRespawn = useBedRespawn;
+    }
+
+    public static void RestoreRespawnBed(YardSave.Slot slot)
+    {
+        if (slot == null) { hasRespawnBed = false; useBedRespawn = false; return; }
+        hasRespawnBed = slot.hasRespawnBed;
+        respawnBedPos = new Vector2(slot.respawnBedX, slot.respawnBedY);
+        useBedRespawn = slot.useBedRespawn;
     }
 
     public static YardCamp LastLit { get { return lastLit; } }
@@ -204,7 +239,17 @@ public class YardDeath : MonoBehaviour
         if (clock != null && tune.respawnSkipHours > 0f) clock.AddMinutes(tune.respawnSkipHours * 60f);
 
         Vector3 spot = startSpot;
-        if (lastLit != null)
+        bool usedBed = false;
+        if (useBedRespawn && hasRespawnBed)
+        {
+            YardBuild bed = YardBuild.FindBedNear(respawnBedPos);
+            if (bed != null && YardBuild.IsBedSheltered(bed))
+            {
+                spot = bed.transform.position;
+                usedBed = true;
+            }
+        }
+        if (!usedBed && lastLit != null)
         {
             // Stand just south of the fire so the player is not inside it.
             float tile = Mathf.Max(0.0001f, YardFit.TileWorld());

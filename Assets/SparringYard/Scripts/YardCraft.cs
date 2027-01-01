@@ -39,6 +39,11 @@ public partial class YardCraft : MonoBehaviour
     readonly Recipe[] recipes =
     {
         new Recipe { id = "camp", needs = new[] { "twig", "thatch" }, counts = new[] { 6, 2 } },
+        new Recipe { id = "campWall", needs = new[] { "log", "thatch" }, counts = new[] { 1, 1 } },
+        new Recipe { id = "campDoor", needs = new[] { "log", "thatch" }, counts = new[] { 2, 2 } },
+        new Recipe { id = "campBed", needs = new[] { "log", "thatch" }, counts = new[] { 2, 6 } },
+        new Recipe { id = "campChest", needs = new[] { "log" }, counts = new[] { 8 } },
+        new Recipe { id = "campBench", needs = new[] { "log" }, counts = new[] { 10 } },
         new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } },
         new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } },
         new Recipe { id = "crudeAxe", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 2, 1 } },
@@ -109,6 +114,31 @@ public partial class YardCraft : MonoBehaviour
             else if (r.id == "heartyMeal") r.counts = new[] { Mathf.Max(1, books.heartyMealBread) };
             else if (r.id == "leatherArmor") r.counts = new[] { Mathf.Max(1, books.leatherArmorLeather) };
             else if (r.id == "bow") r.counts = new[] { Mathf.Max(1, books.bowLogs), Mathf.Max(1, books.bowStrings) };
+            else if (r.id == "campWall")
+            {
+                YardTuning.CampBuildGroup cb = YardTuning.Current.campBuild != null ? YardTuning.Current.campBuild : new YardTuning.CampBuildGroup();
+                r.counts = new[] { Mathf.Max(1, cb.wallLogs), Mathf.Max(1, cb.wallThatch) };
+            }
+            else if (r.id == "campDoor")
+            {
+                YardTuning.CampBuildGroup cb = YardTuning.Current.campBuild != null ? YardTuning.Current.campBuild : new YardTuning.CampBuildGroup();
+                r.counts = new[] { Mathf.Max(1, cb.doorLogs), Mathf.Max(1, cb.doorThatch) };
+            }
+            else if (r.id == "campBed")
+            {
+                YardTuning.CampBuildGroup cb = YardTuning.Current.campBuild != null ? YardTuning.Current.campBuild : new YardTuning.CampBuildGroup();
+                r.counts = new[] { Mathf.Max(1, cb.bedLogs), Mathf.Max(1, cb.bedThatch) };
+            }
+            else if (r.id == "campChest")
+            {
+                YardTuning.CampBuildGroup cb = YardTuning.Current.campBuild != null ? YardTuning.Current.campBuild : new YardTuning.CampBuildGroup();
+                r.counts = new[] { Mathf.Max(1, cb.chestLogs) };
+            }
+            else if (r.id == "campBench")
+            {
+                YardTuning.CampBuildGroup cb = YardTuning.Current.campBuild != null ? YardTuning.Current.campBuild : new YardTuning.CampBuildGroup();
+                r.counts = new[] { Mathf.Max(1, cb.workbenchLogs) };
+            }
         }
     }
 

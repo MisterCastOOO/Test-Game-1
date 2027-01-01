@@ -347,6 +347,14 @@ public class YardChunks : MonoBehaviour
                     if (dd != null) YardTwig.Restore(dd, chunk.root.transform);
                 }
             }
+            if (saved.buildPieces != null)
+            {
+                for (int i = 0; i < saved.buildPieces.Count; i++)
+                {
+                    YardSave.BuildPieceData bp = saved.buildPieces[i];
+                    if (bp != null) YardBuild.Restore(bp, chunk.root.transform);
+                }
+            }
         }
 
         chunk.plan = YardScatter.PlanChunk(WorldSeed, coord.x, coord.y, cw, tile, UsesBiomes);
@@ -504,6 +512,15 @@ public class YardChunks : MonoBehaviour
                 Destroy(drop.gameObject);
             }
         }
+        for (int i = YardBuild.ActivePieces.Count - 1; i >= 0; i--)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece != null && WorldToChunk(piece.transform.position) == chunk.coord)
+            {
+                YardBuild.ActivePieces.RemoveAt(i);
+                Destroy(piece.gameObject);
+            }
+        }
 
         ReleaseBiomeGround(chunk);
         if (chunk.root != null) Destroy(chunk.root);
@@ -578,6 +595,14 @@ public class YardChunks : MonoBehaviour
             YardTwig drop = YardTwig.ActiveDrops[i];
             if (drop != null && !drop.IsCollected && WorldToChunk(drop.GroundPos) == chunk.coord)
                 data.drops.Add(drop.Capture());
+        }
+
+        // 7. Player-built camp pieces in this chunk
+        for (int i = 0; i < YardBuild.ActivePieces.Count; i++)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece != null && WorldToChunk(piece.transform.position) == chunk.coord)
+                data.buildPieces.Add(piece.Capture());
         }
 
         if (data.HasChanges()) savedChunks[chunk.coord] = data;

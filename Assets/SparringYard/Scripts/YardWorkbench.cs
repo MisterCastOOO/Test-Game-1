@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 // Temporary workbench near the start, until craftable workbenches are added.
 public class YardWorkbench : MonoBehaviour
 {
+    public bool isPlaced;
     static readonly List<YardWorkbench> benches = new List<YardWorkbench>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -37,8 +38,11 @@ public class YardWorkbench : MonoBehaviour
     {
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
         // Always keep the starter workbench in the origin chunk (0, 0), like the starter chest.
-        Vector2 offset = YardTuning.Current.durability.workbenchOffsetTiles;
-        transform.position = new Vector3(offset.x * tile, offset.y * tile, 0f);
+        if (!isPlaced)
+        {
+            Vector2 offset = YardTuning.Current.durability.workbenchOffsetTiles;
+            transform.position = new Vector3(offset.x * tile, offset.y * tile, 0f);
+        }
 
         var graphic = new GameObject("Visual");
         graphic.transform.SetParent(transform, false);

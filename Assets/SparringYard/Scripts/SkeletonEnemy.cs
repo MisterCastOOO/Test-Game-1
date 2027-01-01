@@ -72,6 +72,7 @@ public class SkeletonEnemy : MonoBehaviour
             return;
         }
 
+        if (YardSleep.IsSafeInShelter) return;
         Vector2 to = player != null ? (Vector2)player.transform.position - (Vector2)transform.position : Vector2.down;
         float dist = to.magnitude;
         if (to.sqrMagnitude > 0.0001f) facing = PixelLibrary.Facing(to);

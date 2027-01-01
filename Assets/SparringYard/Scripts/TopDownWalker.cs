@@ -410,12 +410,20 @@ public class TopDownWalker : MonoBehaviour
             {
                 if (YardCamp.TryPlace(this)) pack.ConsumeHeldOne();
             }
+            else if (pack != null && pack.Holding && YardBuild.IsBuildItem(pack.HeldId))
+            {
+                if (YardBuild.TryPlace(this, pack.HeldId)) pack.ConsumeHeldOne();
+            }
             else
             {
                 string held = pack != null ? pack.SelectedItemId() : null;
                 if (held == "camp")
                 {
                     if (YardCamp.TryPlace(this)) pack.ConsumeSelectedOne();
+                }
+                else if (YardBuild.IsBuildItem(held))
+                {
+                    if (YardBuild.TryPlace(this, held)) pack.ConsumeSelectedOne();
                 }
                 else if (pack != null && pack.UseSelected()) attackPressed = true;
             }
@@ -634,6 +642,12 @@ public class TopDownWalker : MonoBehaviour
                     new Vector3(wood.max.x + span * gap, wood.max.y, wood.max.z));
                 at = PushRect(at, wider, span * 0.02f);
             }
+        }
+        for (int i = 0; i < YardBuild.ActivePieces.Count; i++)
+        {
+            YardBuild piece = YardBuild.ActivePieces[i];
+            if (piece == null || !piece.BlocksMovement) continue;
+            at = PushRect(at, piece.SolidBounds(), span * 0.04f);
         }
         Vector2 delta = at - feet;
         if (delta.sqrMagnitude > 0f)

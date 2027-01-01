@@ -921,7 +921,24 @@ public class YardTuning : ScriptableObject
 
     public StaminaGroup stamina = new StaminaGroup();
 
+    [System.Serializable]
+    public class CampBuildGroup
+    {
+        public float placementRangeTiles = 2.2f;
+        public float interactRangeTiles = 1.6f;
+        public int maxShelterTiles = 64;
+        public int wallLogs = 1;
+        public int wallThatch = 1;
+        public int doorLogs = 2;
+        public int doorThatch = 2;
+        public int bedLogs = 2;
+        public int bedThatch = 6;
+        public int chestLogs = 8;
+        public int workbenchLogs = 10;
+    }
+
     public DefenseGroup defense = new DefenseGroup();
+    public CampBuildGroup campBuild = new CampBuildGroup();
 
     static YardTuning current;
 

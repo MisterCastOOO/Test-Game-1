@@ -113,6 +113,16 @@ public static class YardSave
     }
 
     [Serializable]
+    public class BuildPieceData
+    {
+        public float x;
+        public float y;
+        public int kind;
+        public bool isOpen;
+        public List<SlotItem> chestItems = new List<SlotItem>();
+    }
+
+    [Serializable]
     public class ChunkData
     {
         public int cx;
@@ -123,6 +133,7 @@ public static class YardSave
         public List<int> takenPickups = new List<int>();
         public List<CampData> campfires = new List<CampData>();
         public List<DropData> drops = new List<DropData>();
+        public List<BuildPieceData> buildPieces = new List<BuildPieceData>();
 
         public bool HasChanges()
         {
@@ -131,7 +142,8 @@ public static class YardSave
                 || (brokenBoulders != null && brokenBoulders.Count > 0)
                 || (takenPickups != null && takenPickups.Count > 0)
                 || (campfires != null && campfires.Count > 0)
-                || (drops != null && drops.Count > 0);
+                || (drops != null && drops.Count > 0)
+                || (buildPieces != null && buildPieces.Count > 0);
         }
     }
 
@@ -188,6 +200,10 @@ public static class YardSave
         public int[] weaponSkillLevels;
         public int[] weaponSkillXps;
         public List<string> learnedRecipes = new List<string>();
+        public bool hasRespawnBed;
+        public float respawnBedX;
+        public float respawnBedY;
+        public bool useBedRespawn;
         public bool hasChunks;
         public List<ChunkData> chunks = new List<ChunkData>();
     }
@@ -330,6 +346,7 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        YardDeath.CaptureRespawnBed(slot);
         }
 
         if (YardChunks.Current != null)
@@ -380,6 +397,7 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        YardDeath.RestoreRespawnBed(slot);
         }
 
         if (YardChunks.Current != null)

@@ -21,7 +21,14 @@ public class YardChest : MonoBehaviour, IYardStore
     int frame;
     int closeFrom;
 
+    public bool isPlaced;
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
+    public bool IsEmpty()
+    {
+        for (int i = 0; i < LootSlots; i++)
+            if (!string.IsNullOrEmpty(lootId[i]) && lootCount[i] > 0) return false;
+        return true;
+    }
     public RectTransform PanelRoot { get { return panel != null ? panel.GetComponent<RectTransform>() : null; } }
 
     public List<YardSave.SlotItem> CaptureLoot()
@@ -125,11 +132,12 @@ public class YardChest : MonoBehaviour, IYardStore
         player = Object.FindObjectOfType<TopDownWalker>();
         tile = YardFit.TileWorld();
         // Always keep the starter chest in the origin chunk (0, 0).
-        transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
+        if (!isPlaced) transform.position = new Vector3(-tile * 2.6f, tile * 0.2f, 0f);
         Show(0);
         if (body != null && body.sprite != null)
             YardFit.FitPixels(transform, transform, 70f, body.sprite.pixelsPerUnit);
 
+        if (isPlaced) return;
         lootId[0] = "tonic";
         lootCount[0] = 2;
         lootId[1] = "axe";

@@ -267,3 +267,15 @@ MonoBehaviour:
     bowLogs: 1
     bowStrings: 1
     messageSeconds: 3
+  campBuild:
+    placementRangeTiles: 2.2
+    interactRangeTiles: 1.6
+    maxShelterTiles: 64
+    wallLogs: 1
+    wallThatch: 1
+    doorLogs: 2
+    doorThatch: 2
+    bedLogs: 2
+    bedThatch: 6
+    chestLogs: 8
+    workbenchLogs: 10
