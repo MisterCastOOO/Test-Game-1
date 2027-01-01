@@ -43,7 +43,8 @@ public class YardScatter : MonoBehaviour
 
         Fill(origin, tile, map, rng, taken, "Tree", tree, tile * 6.3f, "tree", 3.4f, 0.85f, 1.15f, 0.3125f);
         Fill(origin, tile, map, rng, taken, "Boulder", boulder, tile * 0.95f, "boulder", 5.4f, 1.05f, 0.85f, 1f);
-        Fill(origin, tile, map, rng, taken, "Bush", bush, tile * 1.05f, "bush", 3.8f, 0.9f, 0.7f, 0.8f);
+        // Bushes use their native sprite size (64 pixels per tile), so no target height is needed.
+        Fill(origin, tile, map, rng, taken, "Bush", bush, 0f, "bush", 3.8f, 0.9f, 0.7f, 0.8f);
         Fill(origin, tile, map, rng, taken, "Stone", stone, tile * 0.42f, "stone", 3.1f, 0.8f, 0.45f, 0.72f);
         Sprite flint = Resources.Load<Sprite>("Items/Flint");
         if (flint == null) flint = stone;
@@ -169,7 +170,7 @@ public class YardScatter : MonoBehaviour
         sr.sprite = sprite;
         float world = sprite.rect.height / Mathf.Max(1f, sprite.pixelsPerUnit);
         float s = height / Mathf.Max(0.0001f, world);
-        go.transform.localScale = new Vector3(s, s, 1f);
+        go.transform.localScale = kind == "bush" ? Vector3.one : new Vector3(s, s, 1f);
         if (kind == "stone" || kind == "flint")
         {
             var pickup = go.AddComponent<YardStone>();

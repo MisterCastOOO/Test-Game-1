@@ -169,6 +169,7 @@ public class YardBush : MonoBehaviour
 
     protected virtual void ShowPickedLook()
     {
+        transform.localScale = Vector3.one;
         if (berry)
         {
             if (body != null && picks > 0 && bareSprite != null) body.sprite = bareSprite;
@@ -179,6 +180,7 @@ public class YardBush : MonoBehaviour
 
     protected virtual void ShowFullLook()
     {
+        transform.localScale = Vector3.one;
         if (berry)
         {
             if (body != null && berrySprite != null) body.sprite = berrySprite;
