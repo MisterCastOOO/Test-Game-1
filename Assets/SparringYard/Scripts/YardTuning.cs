@@ -747,6 +747,45 @@ public class PickingGroup
         [Tooltip("Relative chance that a wound is a fracture (much slower and cannot run until splinted).")]
         public float fractureWeight = 15f;
 
+        [Tooltip("Minimum hit damage required for a wound to roll a fracture.")]
+        public float fractureMinDamage = 15f;
+
+        [Tooltip("Percent slower stamina regen from a head cut, bruise or splinted fracture.")]
+        public float headStaminaRegenPenaltyPercent = 20f;
+        [Tooltip("Percent slower stamina regen from an unsplinted head fracture.")]
+        public float headFractureStaminaRegenPenaltyPercent = 35f;
+        [Tooltip("Lateral sway amplitude while sprinting with an unsplinted head fracture.")]
+        public float headDizzinessSwayAmplitude = 0.28f;
+        [Tooltip("Lateral sway frequency (rad/s) while sprinting with an unsplinted head fracture.")]
+        public float headDizzinessSwayFreq = 5.5f;
+
+        [Tooltip("Percent lower max stamina from a torso injury.")]
+        public float torsoMaxStaminaPenaltyPercent = 15f;
+        [Tooltip("Percent lower max stamina from an unsplinted torso fracture.")]
+        public float torsoFractureMaxStaminaPenaltyPercent = 25f;
+        [Tooltip("Percent lower carry limit from an unsplinted torso fracture.")]
+        public float torsoFractureCarryLimitPenaltyPercent = 20f;
+        [Tooltip("Extra percent slower stamina regen when overloaded with an unsplinted torso fracture.")]
+        public float torsoFractureOverloadRegenPenaltyPercent = 15f;
+
+        [Tooltip("Percent slower swing speed from a right arm injury.")]
+        public float rightArmSwingSlowPercent = 15f;
+        [Tooltip("Percent slower swing speed from an unsplinted right arm fracture.")]
+        public float rightArmFractureSwingSlowPercent = 30f;
+        [Tooltip("Percent lower melee damage from a right arm injury.")]
+        public float rightArmDamagePenaltyPercent = 15f;
+        [Tooltip("Percent lower melee damage from an unsplinted right arm fracture.")]
+        public float rightArmFractureDamagePenaltyPercent = 30f;
+
+        [Tooltip("Percent extra block stamina cost from a left arm injury.")]
+        public float leftArmBlockCostIncreasePercent = 25f;
+        [Tooltip("Percent extra block stamina cost from an unsplinted left arm fracture.")]
+        public float leftArmFractureBlockCostIncreasePercent = 50f;
+        [Tooltip("Percent weaker block damage reduction from a left arm injury.")]
+        public float leftArmBlockReductionPenaltyPercent = 20f;
+        [Tooltip("Percent weaker block damage reduction from an unsplinted left arm fracture.")]
+        public float leftArmFractureBlockReductionPenaltyPercent = 40f;
+
         [Tooltip("Health lost to bleeding from a cut, each bleed tick.")]
         public float bleedDamage = 1f;
 
@@ -1916,9 +1955,9 @@ public class PickingGroup
         [Tooltip("Message position measured from the top-right corner.")]
         public Vector2 messagePosition = new Vector2(-266.0f, -250.0f);
         [Tooltip("At or below this fraction, a stat is low.")]
-        public float lowThreshold = 0.4f;
+        public float lowThreshold = 0.30f;
         [Tooltip("At or below this fraction, a stat is critical.")]
-        public float criticalThreshold = 0.2f;
+        public float criticalThreshold = 0.10f;
         public Color backgroundColor = new Color(0.09f, 0.08f, 0.07f, 0.92f);
         public Color borderColor = new Color(0.43f, 0.35f, 0.24f, 1.0f);
         public Color trackColor = new Color(0.22f, 0.2f, 0.18f, 1.0f);
@@ -1932,6 +1971,23 @@ public class PickingGroup
     }
 
     public StatusPanelGroup statusPanel = new StatusPanelGroup();
+
+    [System.Serializable]
+    public class ManaGroup
+    {
+        [Tooltip("Maximum mana.")]
+        public float maxMana = 100f;
+        [Tooltip("Passive mana regenerated per game hour.")]
+        public float baseRegenPerHour = 4f;
+        [Tooltip("Mana regenerated per game hour while resting near a lit campfire.")]
+        public float campfireRegenPerHour = 18f;
+        [Tooltip("Distance in tiles from a lit campfire for faster mana regeneration.")]
+        public float campfireRangeTiles = 4f;
+        [Tooltip("Mana regeneration multiplier when mental state is low.")]
+        public float lowMentalMultiplier = 0.5f;
+    }
+
+    public ManaGroup mana = new ManaGroup();
 
     [System.Serializable]
     public class QaFixesGroup

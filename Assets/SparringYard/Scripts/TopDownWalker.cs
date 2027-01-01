@@ -501,7 +501,7 @@ public class TopDownWalker : MonoBehaviour
                 BeginSwing();
                 if (bow) YardBow.BeginShot(swingStats);
                 attackT = 0.001f;
-                attackSpeed = YardSkills.ToolSpeed();
+                attackSpeed = YardSkills.ToolSpeed() * (YardWounds.Current != null ? YardWounds.Current.AttackSpeedMultiplier() : 1f);
                 staminaExerted = true;
             }
         }
@@ -530,7 +530,15 @@ public class TopDownWalker : MonoBehaviour
             float pace = speed * movementMultiplier;
             if (blocking) pace *= YardTuning.Current.defense.blockMoveFraction;
             else if (running) pace *= YardTuning.Current.movement.runMultiplier;
-            transform.position += (Vector3)(move * pace * Time.deltaTime);
+            Vector2 moveDir = move;
+            if (running && YardWounds.Current != null && YardWounds.Current.HasHeadFractureDizziness())
+            {
+                YardTuning.WoundsGroup wg = YardTuning.Current.wounds;
+                Vector2 perp = new Vector2(-move.y, move.x);
+                float sway = Mathf.Sin(Time.time * wg.headDizzinessSwayFreq) * wg.headDizzinessSwayAmplitude;
+                moveDir = (move + perp * sway).normalized;
+            }
+            transform.position += (Vector3)(moveDir * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
         }

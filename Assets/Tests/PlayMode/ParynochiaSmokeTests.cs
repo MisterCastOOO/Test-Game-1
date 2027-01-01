@@ -171,4 +171,76 @@ public class ParynochiaSmokeTests
         Assert.Less(enemy.Health, before, "Enemy health did not drop");
         yield return null;
     }
+
+    [UnityTest]
+    public IEnumerator WarningThresholdsMatchApprovedDesign()
+    {
+        Assert.AreEqual(YardStatusPanel.WarningLevel.None, YardStatusPanel.StatWarningLevel(31f, 100f));
+        Assert.AreEqual(YardStatusPanel.WarningLevel.Yellow, YardStatusPanel.StatWarningLevel(30f, 100f));
+        Assert.AreEqual(YardStatusPanel.WarningLevel.Yellow, YardStatusPanel.StatWarningLevel(11f, 100f));
+        Assert.AreEqual(YardStatusPanel.WarningLevel.Red, YardStatusPanel.StatWarningLevel(10f, 100f));
+        Assert.AreEqual(YardStatusPanel.WarningLevel.Red, YardStatusPanel.StatWarningLevel(0f, 100f));
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator BodyPartInjuriesAndManaSaveAndLoad()
+    {
+        yield return StartNewGame("424242");
+        YardWounds wounds = YardWounds.Current;
+        YardMana mana = YardMana.Current;
+        Assert.IsNotNull(wounds, "YardWounds was not created");
+        Assert.IsNotNull(mana, "YardMana was not created");
+        Assert.IsTrue(!mana.Unlocked, "Mana should start locked");
+
+        Assert.IsTrue(!YardWounds.CanRollFracture(14), "Hits below 15 should not roll fractures");
+        Assert.IsTrue(YardWounds.CanRollFracture(15), "Hits of 15+ should allow fractures");
+        Assert.IsTrue(Mathf.Abs(0f - YardWounds.WoundChancePercent(4)) < 0.01f, "4 dmg should be 0% wound chance");
+        Assert.IsTrue(Mathf.Abs(12f - YardWounds.WoundChancePercent(8)) < 0.01f, "8 dmg should be 12% wound chance");
+        Assert.IsTrue(Mathf.Abs(95f - YardWounds.WoundChancePercent(20)) < 0.01f, "20 dmg should be 95% wound chance");
+
+        wounds.ClearAll();
+        wounds.Apply(YardWounds.BodyPart.Head, YardWounds.Wound.Bruise);
+        wounds.Apply(YardWounds.BodyPart.Torso, YardWounds.Wound.Cut);
+        wounds.Apply(YardWounds.BodyPart.RightArm, YardWounds.Wound.Cut);
+        wounds.Apply(YardWounds.BodyPart.LeftArm, YardWounds.Wound.Bruise);
+        wounds.Apply(YardWounds.BodyPart.RightLeg, YardWounds.Wound.Fracture);
+
+        Assert.Less(wounds.StaminaRegenMultiplier(), 1f, "Head injury should slow stamina regen");
+        Assert.Greater(wounds.StaminaMaxPenaltyFraction(), 0f, "Torso injury should reduce max stamina");
+        Assert.Less(wounds.AttackSpeedMultiplier(), 1f, "Right arm injury should slow swing");
+        Assert.Less(wounds.AttackDamageMultiplier(), 1f, "Right arm injury should lower damage");
+        Assert.Greater(wounds.BlockStaminaCostMultiplier(), 1f, "Left arm injury should worsen blocking cost");
+        Assert.Less(wounds.BlockDamageReductionMultiplier(), 1f, "Left arm injury should worsen block reduction");
+        Assert.IsTrue(!wounds.CanRun(), "Fractured leg should prevent sprinting");
+        Assert.Less(wounds.SpeedMultiplier(), 1f, "Leg injury should slow walking");
+
+        mana.Unlock();
+        mana.SetValue(64f);
+
+        Assert.IsTrue(YardSave.SaveCurrent(), "Save with injuries and mana failed");
+        wounds.ClearAll();
+        mana.ResetToStart();
+        Assert.IsTrue(!wounds.Any, "Wounds should be cleared before load");
+        Assert.IsTrue(!mana.Unlocked, "Mana should be locked before load");
+
+        Assert.IsTrue(YardSave.LoadIntoScene(), "Load with injuries and mana failed");
+        yield return null;
+
+        wounds = YardWounds.Current;
+        mana = YardMana.Current;
+        Assert.IsTrue(wounds.HasBruiseOn(YardWounds.BodyPart.Head), "Head bruise not restored");
+        Assert.IsTrue(wounds.HasCutOn(YardWounds.BodyPart.Torso), "Torso cut not restored");
+        Assert.IsTrue(wounds.HasCutOn(YardWounds.BodyPart.RightArm), "Right arm cut not restored");
+        Assert.IsTrue(wounds.HasBruiseOn(YardWounds.BodyPart.LeftArm), "Left arm bruise not restored");
+        Assert.IsTrue(wounds.HasUnsplintedFractureOn(YardWounds.BodyPart.RightLeg), "Right leg fracture not restored");
+        Assert.IsTrue(mana.Unlocked, "Mana unlock flag not restored");
+        Assert.IsTrue(Mathf.Abs(64f - mana.Value) < 0.5f, "Mana value not restored");
+
+        // Legacy generic wound migration check
+        var legacySlot = new YardSave.Slot { hasBodyInjuries = false, legacyCut = true, legacyFracture = true };
+        wounds.RestoreFrom(legacySlot);
+        Assert.IsTrue(wounds.HasCutOn(YardWounds.BodyPart.Torso), "Legacy cut should migrate to torso");
+        Assert.IsTrue(wounds.HasUnsplintedFractureOn(YardWounds.BodyPart.RightLeg), "Legacy fracture should migrate to right leg");
+    }
 }

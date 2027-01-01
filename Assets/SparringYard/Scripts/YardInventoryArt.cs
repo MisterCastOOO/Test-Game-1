@@ -9,6 +9,7 @@ public static class YardInventoryArt
     static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
     static readonly Dictionary<string, Sprite> cozyCache = new Dictionary<string, Sprite>();
     static readonly Dictionary<string, Sprite> statusCache = new Dictionary<string, Sprite>();
+    static readonly Dictionary<string, Sprite> healthCache = new Dictionary<string, Sprite>();
     static Sprite[] digits;
     static bool digitsChecked;
 
@@ -18,6 +19,7 @@ public static class YardInventoryArt
         cache.Clear();
         cozyCache.Clear();
         statusCache.Clear();
+        healthCache.Clear();
         digits = null;
         digitsChecked = false;
     }
@@ -60,6 +62,16 @@ public static class YardInventoryArt
         if (statusCache.TryGetValue(name, out s)) return s;
         s = Resources.Load<Sprite>("WorldCozy/StatusUI/" + name);
         statusCache[name] = s;
+        return s;
+    }
+
+    public static Sprite GetHealth(string name)
+    {
+        if (!YardCozyArt.UiEnabled || string.IsNullOrEmpty(name)) return null;
+        Sprite s;
+        if (healthCache.TryGetValue(name, out s)) return s;
+        s = Resources.Load<Sprite>("WorldCozy/HealthUI/" + name);
+        healthCache[name] = s;
         return s;
     }
 

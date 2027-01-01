@@ -2,50 +2,102 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Compact survival panel. Placeholder icons stay in use until StatusUI art is approved.
+// Minimal top-right HUD (Health, Stamina, and hidden Mana until first spell)
+// plus survival warning badges to its left with hover tooltips.
 public class YardStatusPanel : MonoBehaviour
 {
-    static readonly string[] Keys = { "health", "hunger", "thirst", "stamina", "warmth", "cleanliness", "mental", "sleep" };
-    static readonly string[] Names = { "Health", "Hunger", "Thirst", "Stamina", "Warmth", "Cleanliness", "Mental state", "Sleep" };
-    static readonly string[] Letters = { "H", "F", "T", "S", "W", "C", "M", "Z" };
+    public enum WarningLevel { None = 0, Yellow = 1, Red = 2 }
 
-    class Row
+    const float NativeScale = 2f;
+    const float NativeMargin = 6f;
+    const float NativeWidth = 146f;
+    const float NativeHeightNoMana = 38f;
+    const float NativeHeightWithMana = 52f;
+    const float NativeRowYStart = 5f;
+    const float NativeRowStep = 14f;
+    const float NativeIconX = 5f;
+    const float NativeIconSize = 14f;
+    const float NativeBarX = 21f;
+    const float NativeBarYOffset = 2f;
+    const float NativeBarW = 94f;
+    const float NativeBarH = 10f;
+    const float NativeWarnGap = 5f;
+    const float NativeWarnSize = 14f;
+    const float NativeWarnGrowSize = 18f;
+    const float NativeWarnStep = 17f;
+
+    public const float YellowThresholdPercent = 30f;
+    public const float RedThresholdPercent = 10f;
+
+    static readonly Color YellowColor = new Color(0.949f, 0.808f, 0.180f, 1f); // #f2ce2e
+    static readonly Color RedColor = new Color(0.729f, 0.204f, 0.165f, 1f);    // #ba342a
+    static readonly Color CozyInk = new Color(0.20f, 0.12f, 0.06f, 1f);
+
+    public static float CurrentHudWidth { get; private set; } = NativeWidth * NativeScale;
+    public static float CurrentHudHeight { get; private set; } = NativeHeightNoMana * NativeScale;
+
+    public static WarningLevel StatWarningLevel(float value, float max)
     {
+        if (max <= 0f) return WarningLevel.Red;
+        float pct = Mathf.Clamp01(value / max) * 100f;
+        if (pct <= RedThresholdPercent + 0.0001f) return WarningLevel.Red;
+        if (pct <= YellowThresholdPercent + 0.0001f) return WarningLevel.Yellow;
+        return WarningLevel.None;
+    }
+
+    class BarRow
+    {
+        public string key;
+        public string displayName;
+        public string letter;
         public GameObject root;
         public Image icon;
+        public Text iconLetter;
         public Image bar;
-        public bool hasCozyFill;
-        public Text letter;
+        public RectTransform barTrack;
         public Text value;
         public string tip;
-        public readonly Sprite[] art = new Sprite[3];
+        public Color fallbackColor;
+    }
+
+    class BadgeSlot
+    {
+        public RectTransform rt;
+        public Image img;
+        public Text letter;
+        public string tip;
+        public Rect hitRect;
+    }
+
+    struct ActiveWarning
+    {
+        public string key;
+        public string letter;
+        public WarningLevel level;
+        public bool growsAtRed;
+        public bool isWound;
+        public string tip;
     }
 
     YardTuning.StatusPanelGroup t;
+    RectTransform hudRoot;
     RectTransform panel;
+    Image panelBg;
     RectTransform tooltip;
     Text tooltipText;
     Font font;
     TopDownWalker player;
-    readonly Row[] rows = new Row[8];
-    Row wound;
-    Row notoriety;
-    Row illness;
+    bool cozyUi;
+    bool showingMana;
+
+    readonly BarRow[] rows = new BarRow[3];
+    readonly List<BadgeSlot> badges = new List<BadgeSlot>(8);
+    readonly List<ActiveWarning> activeWarnings = new List<ActiveWarning>(8);
 
     void Start()
     {
         t = YardTuning.Current.statusPanel ?? new YardTuning.StatusPanelGroup();
-        if (YardCozyArt.UiEnabled)
-        {
-            // The cozy 9-slice frame draws a ~37 px border, so keep content inside it and make bars tall enough to read.
-            t = JsonUtility.FromJson<YardTuning.StatusPanelGroup>(JsonUtility.ToJson(t, false));
-            t.padding = Mathf.Max(t.padding, 40f);
-            t.rowHeight = Mathf.Max(t.rowHeight, 32f);
-            // Main frame is 12 px tall drawn at 2x.
-            t.barHeight = 24f;
-            t.width = Mathf.Max(t.width, 230f) + 64f;
-            t.textColor = new Color(0.20f, 0.12f, 0.06f, 1f);
-        }
+        cozyUi = YardCozyArt.UiEnabled;
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
@@ -60,331 +112,399 @@ public class YardStatusPanel : MonoBehaviour
         scaler.matchWidthOrHeight = t.scaleMatch;
         canvasGo.AddComponent<GraphicRaycaster>();
 
-        float height = t.padding * 2f + t.rowHeight * (rows.Length + 1) + t.gap;
-        Image border = Box(canvasGo.transform, "StatusPanel", 0f, 0f, t.width, height, t.borderColor);
+        var rootGo = new GameObject("MinimalHudRoot", typeof(RectTransform));
+        rootGo.transform.SetParent(canvasGo.transform, false);
+        hudRoot = rootGo.GetComponent<RectTransform>();
+        hudRoot.anchorMin = hudRoot.anchorMax = new Vector2(1f, 1f);
+        hudRoot.pivot = new Vector2(1f, 1f);
+        float margin = NativeMargin * NativeScale;
+        hudRoot.anchoredPosition = new Vector2(-margin, -margin);
+        hudRoot.sizeDelta = new Vector2(NativeWidth * NativeScale, NativeHeightNoMana * NativeScale);
+
+        float panelW = NativeWidth * NativeScale;
+        float panelH = NativeHeightNoMana * NativeScale;
+        CurrentHudWidth = panelW;
+        CurrentHudHeight = panelH;
+
+        Image border = Box(hudRoot, "StatusPanel", 0f, 0f, panelW, panelH, t.borderColor);
         panel = border.rectTransform;
-        panel.anchorMin = panel.anchorMax = t.anchor;
-        panel.pivot = new Vector2(t.anchor.x, 1f);
-        panel.anchoredPosition = t.position;
+        panel.anchorMin = panel.anchorMax = new Vector2(1f, 1f);
+        panel.pivot = new Vector2(1f, 1f);
+        panel.anchoredPosition = Vector2.zero;
         border.raycastTarget = true;
         if (!YardInventoryArt.Apply(border, "window/window_frame_9slice", true))
         {
-            Box(panel, "Background", t.borderWidth, t.borderWidth,
-                t.width - 2f * t.borderWidth, height - 2f * t.borderWidth, t.backgroundColor);
+            panelBg = Box(panel, "Background", t.borderWidth, t.borderWidth,
+                panelW - 2f * t.borderWidth, panelH - 2f * t.borderWidth, t.backgroundColor);
         }
 
-        for (int i = 0; i < rows.Length; i++)
-        {
-            rows[i] = MakeStat(i);
-        }
-        float indicatorY = t.padding + t.rowHeight * rows.Length + t.gap;
-        float indicatorStep = IconSize() + t.indicatorTextWidth + t.indicatorSpacing * 2f;
-        wound = MakeIndicator("wound", "W", t.padding, indicatorY);
-        illness = MakeIndicator("illness", "!", t.padding + indicatorStep, indicatorY);
-        notoriety = MakeIndicator("notoriety", "N", t.padding + indicatorStep * 2f, indicatorY);
+        rows[0] = MakeBarRow(0, "health", "Health", "H", new Color(0.80f, 0.22f, 0.20f, 1f));
+        rows[1] = MakeBarRow(1, "stamina", "Stamina", "S", new Color(0.45f, 0.72f, 0.34f, 1f));
+        rows[2] = MakeBarRow(2, "mana", "Mana", "M", new Color(0.26f, 0.52f, 0.88f, 1f));
+        rows[2].root.SetActive(false);
 
-        // Tooltip grows away from the screen edge, to the left for the default top-right panel.
-        bool leftSide = t.anchor.x < 0.5f;
-        Image tipBorder = Box(panel, "Tooltip", 0f, 0f, t.tooltipWidth, t.tooltipHeight, t.borderColor);
+        for (int i = 0; i < 8; i++)
+            badges.Add(MakeBadgeSlot(i));
+
+        // Tooltip below/left of the HUD panel.
+        float tipW = Mathf.Max(220f, t.tooltipWidth);
+        float tipH = 110f;
+        Image tipBorder = Box(hudRoot, "Tooltip", 0f, 0f, tipW, tipH, t.borderColor);
         tooltip = tipBorder.rectTransform;
-        tooltip.anchorMin = tooltip.anchorMax = new Vector2(leftSide ? 1f : 0f, 1f);
-        tooltip.pivot = new Vector2(leftSide ? 0f : 1f, 1f);
+        tooltip.anchorMin = tooltip.anchorMax = new Vector2(1f, 1f);
+        tooltip.pivot = new Vector2(1f, 1f);
+        tooltip.anchoredPosition = new Vector2(0f, -(panelH + 8f));
         if (!YardInventoryArt.Apply(tipBorder, "extras/tooltip_9slice", true))
         {
             Box(tooltip, "Background", t.borderWidth, t.borderWidth,
-                t.tooltipWidth - 2f * t.borderWidth, t.tooltipHeight - 2f * t.borderWidth, t.backgroundColor);
+                tipW - 2f * t.borderWidth, tipH - 2f * t.borderWidth, t.backgroundColor);
         }
-        tooltipText = Label(tooltip, "Text", t.padding, t.padding,
-            t.tooltipWidth - 2f * t.padding, t.tooltipHeight - 2f * t.padding,
-            t.tooltipFontSize, TextAnchor.UpperLeft, t.textColor);
+        Color ink = cozyUi ? CozyInk : t.textColor;
+        tooltipText = Label(tooltip, "Text", 14f, 10f, tipW - 28f, tipH - 20f,
+            15, TextAnchor.UpperLeft, ink);
         tooltip.gameObject.SetActive(false);
+
         Refresh();
     }
 
-    float IconSize() { return t.smallIcons ? 16f : 24f; }
-
-    Row MakeStat(int i)
+    BarRow MakeBarRow(int index, string key, string displayName, string letter, Color fallbackColor)
     {
-        float y = t.padding + i * t.rowHeight;
-        var row = new Row();
-        row.root = new GameObject(Names[i], typeof(RectTransform));
-        row.root.transform.SetParent(panel, false);
-        Place((RectTransform)row.root.transform, 0f, y, t.width, t.rowHeight);
-        float size = IconSize();
-        row.icon = Box(row.root.transform, "Icon", t.padding, (t.rowHeight - size) / 2f, size, size, t.normalColor);
-        row.letter = Label(row.icon.transform, "Letter", 0f, 0f, size, size, t.iconFontSize, TextAnchor.MiddleCenter, t.iconTextColor);
-        AddLetterOutline(row.letter);
-        row.letter.text = Letters[i];
-        float barX = t.padding + size + t.gap;
-        float barWidth = Mathf.Max(1f, t.width - barX - t.gap - t.valueWidth - t.padding);
-        float barY = (t.rowHeight - t.barHeight) / 2f;
-        Sprite cozyFrame = YardInventoryArt.GetStatus("bar_frame_9slice");
-        bool mainFrame = cozyFrame != null;
-        if (cozyFrame == null) cozyFrame = YardInventoryArt.GetStatus("bar_frame_compact_9slice");
-        // The frames have dark solid centers, so draw the frame first and the background and fill on top.
-        if (cozyFrame != null)
+        float y = (NativeRowYStart + index * NativeRowStep) * NativeScale;
+        float rowH = NativeRowStep * NativeScale;
+        float panelW = NativeWidth * NativeScale;
+        var row = new BarRow
         {
-            Image frameImg = Box(row.root.transform, "Frame", barX, barY, barWidth, t.barHeight, Color.white);
-            frameImg.sprite = cozyFrame;
+            key = key,
+            displayName = displayName,
+            letter = letter,
+            fallbackColor = fallbackColor
+        };
+
+        row.root = new GameObject("Row_" + key, typeof(RectTransform));
+        row.root.transform.SetParent(panel, false);
+        Place((RectTransform)row.root.transform, 0f, y, panelW, rowH);
+
+        float iconSize = NativeIconSize * NativeScale;
+        float iconX = NativeIconX * NativeScale;
+        row.icon = Box(row.root.transform, "Icon", iconX, 0f, iconSize, iconSize, fallbackColor);
+        row.iconLetter = Label(row.icon.transform, "Letter", 0f, 0f, iconSize, iconSize, 15, TextAnchor.MiddleCenter, t.iconTextColor);
+        AddOutline(row.iconLetter);
+        row.iconLetter.text = letter;
+
+        Sprite iconSprite = YardInventoryArt.GetStatus("icon_" + key);
+        if (iconSprite != null)
+        {
+            row.icon.sprite = iconSprite;
+            row.icon.color = Color.white;
+            row.iconLetter.gameObject.SetActive(false);
+        }
+
+        float barX = NativeBarX * NativeScale;
+        float barY = NativeBarYOffset * NativeScale;
+        float barW = NativeBarW * NativeScale;
+        float barH = NativeBarH * NativeScale;
+
+        Sprite frameSprite = YardInventoryArt.GetStatus("bar_frame_compact_9slice");
+        if (frameSprite == null) frameSprite = YardInventoryArt.GetStatus("bar_frame_9slice");
+        if (frameSprite != null)
+        {
+            Image frameImg = Box(row.root.transform, "Frame", barX, barY, barW, barH, Color.white);
+            frameImg.sprite = frameSprite;
             frameImg.type = Image.Type.Sliced;
         }
-        // Fill area starts at 3 (main) or 2 (compact) art px, drawn at 2x.
-        float inset = cozyFrame == null ? 0f : mainFrame ? 6f : 4f;
-        Image track = Box(row.root.transform, "Track", barX + inset, barY + inset, barWidth - 2f * inset, t.barHeight - 2f * inset, t.trackColor);
-        Sprite cozyBg = YardInventoryArt.GetStatus("bar_bg");
-        if (cozyBg != null) { track.sprite = cozyBg; track.color = Color.white; track.type = Image.Type.Simple; }
-        row.bar = Box(track.transform, "Fill", 0f, 0f, barWidth - 2f * inset, t.barHeight - 2f * inset, t.normalColor);
-        Sprite cozyFill = YardInventoryArt.GetStatus("bar_fill_" + Keys[i]);
-        if (cozyFill != null) { row.bar.sprite = cozyFill; row.bar.color = Color.white; row.bar.type = Image.Type.Simple; row.hasCozyFill = true; }
-        else if (YardCozyArt.UiEnabled) { row.bar.color = t.normalColor; row.hasCozyFill = false; }
-        row.value = Label(row.root.transform, "Value", t.width - t.padding - t.valueWidth, 0f,
-            t.valueWidth, t.rowHeight, t.fontSize, TextAnchor.MiddleRight, t.textColor);
-        LoadArt(row, Keys[i]);
+        float inset = frameSprite != null ? 2f * NativeScale : 1f;
+        float trackW = Mathf.Max(2f, barW - 2f * inset);
+        float trackH = Mathf.Max(2f, barH - 2f * inset);
+        Image track = Box(row.root.transform, "Track", barX + inset, barY + inset, trackW, trackH, t.trackColor);
+        Sprite bgSprite = YardInventoryArt.GetStatus("bar_bg");
+        if (bgSprite != null)
+        {
+            track.sprite = bgSprite;
+            track.color = Color.white;
+        }
+        row.barTrack = track.rectTransform;
+        row.bar = Box(track.transform, "Fill", 0f, 0f, trackW, trackH, fallbackColor);
+
+        float valX = barX + barW + 2f * NativeScale;
+        float valW = Mathf.Max(24f, panelW - valX - 4f * NativeScale);
+        Color ink = cozyUi ? CozyInk : t.textColor;
+        row.value = Label(row.root.transform, "Value", valX, 0f, valW, iconSize, 14, TextAnchor.MiddleRight, ink);
         return row;
     }
 
-    Row MakeIndicator(string key, string letter, float x, float y)
+    BadgeSlot MakeBadgeSlot(int index)
     {
-        var row = new Row();
-        row.root = new GameObject(key, typeof(RectTransform));
-        row.root.transform.SetParent(panel, false);
-        Place((RectTransform)row.root.transform, x, y, IconSize() + t.indicatorTextWidth, t.rowHeight);
-        float size = IconSize();
-        row.icon = Box(row.root.transform, "Icon", 0f, (t.rowHeight - size) / 2f, size, size, t.lowColor);
-        row.letter = Label(row.icon.transform, "Letter", 0f, 0f, size, size, t.iconFontSize, TextAnchor.MiddleCenter, t.iconTextColor);
-        AddLetterOutline(row.letter);
-        row.letter.text = letter;
-        row.value = Label(row.root.transform, "Count", size + t.indicatorSpacing, 0f,
-            t.indicatorTextWidth, t.rowHeight, t.fontSize, TextAnchor.MiddleLeft, t.textColor);
-        LoadArt(row, key);
-        row.root.SetActive(false);
-        return row;
-    }
+        float size = NativeWarnSize * NativeScale;
+        Image img = Box(hudRoot, "WarnBadge_" + index, 0f, 0f, size, size, YellowColor);
+        img.raycastTarget = false;
+        RectTransform rt = img.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
 
-    void LoadArt(Row row, string key)
-    {
-        Sprite cozyIcon = YardInventoryArt.GetStatus("icon_" + key);
-        if (cozyIcon != null)
-        {
-            row.art[0] = cozyIcon;
-            row.art[1] = cozyIcon;
-            row.art[2] = cozyIcon;
-            return;
-        }
-        if (!t.useApprovedStatusArt) return;
-        string[] states = { "", "_low", "_crit" };
-        string size = t.smallIcons ? "_16" : "_24";
-        Sprite normal = Resources.Load<Sprite>("StatusUI/icon_" + key + size);
-        row.art[0] = normal;
-        for (int i = 1; i < states.Length; i++)
-        {
-            Sprite sprite = Resources.Load<Sprite>("StatusUI/icon_" + key + states[i] + size);
-            row.art[i] = sprite != null ? sprite : normal;
-        }
+        Text letter = Label(img.transform, "Letter", 0f, 0f, size, size, 14, TextAnchor.MiddleCenter, t.iconTextColor);
+        AddOutline(letter);
+        img.gameObject.SetActive(false);
+
+        return new BadgeSlot { rt = rt, img = img, letter = letter };
     }
 
     void Update()
     {
-        if (panel != null) Refresh();
+        Refresh();
     }
 
     void Refresh()
     {
         if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
-        bool visible = player != null;
-        if (panel.gameObject.activeSelf != visible) panel.gameObject.SetActive(visible);
-        if (!visible) return;
+        if (player == null) return;
 
-        YardTuning tune = YardTuning.Current;
-        YardWounds wounds = YardWounds.Current;
-        YardClean clean = YardClean.Current;
-        YardWarmth warm = YardWarmth.Current;
-        YardMind mind = YardMind.Current;
-        YardStamina stamina = player.Stamina;
-
-        int s = Level(player.Health, player.maxHealth);
-        SetStat(0, player.Health, player.maxHealth, s,
-            s == 0 ? "Healthy" : s == 1 ? "Injured" : "Gravely injured",
-            player.Health <= 0 ? "You have died." : s == 0 ? "No health penalty." : "Heal with a potion or sleep beside a lit campfire.");
-
-        s = Level(player.Hunger, player.maxHunger);
-        bool starving = player.Hunger <= tune.survival.starvationThreshold;
-        if (starving) s = 2;
-        bool lowHunger = player.Hunger <= tune.stamina.lowThreshold;
-        if (lowHunger && s == 0) s = 1;
-        SetStat(1, player.Hunger, player.maxHunger, s,
-            starving ? "Starving" : s > 0 ? "Hungry" : "Fed",
-            (starving ? "Losing health. " : "") + (lowHunger ? "Maximum stamina is reduced. " : "") +
-            (starving || lowHunger ? "Eat food to recover." : "No hunger penalty."));
-
-        s = Level(player.Thirst, player.maxThirst);
-        bool dehydrated = player.Thirst <= tune.survival.starvationThreshold;
-        if (dehydrated) s = 2;
-        SetStat(2, player.Thirst, player.maxThirst, s,
-            dehydrated ? "Dehydrated" : s > 0 ? "Thirsty" : "Hydrated",
-            dehydrated ? "Losing health. Refill your water skin at natural water and drink." :
-            s > 0 ? "Drink from your water skin, or refill it at natural water." : "No thirst penalty.");
-
-        if (stamina != null)
+        YardMana mana = YardMana.Current;
+        bool unlockMana = mana != null && mana.Unlocked;
+        if (unlockMana != showingMana)
         {
-            float baseMax = tune.stamina.maxStamina;
-            s = Level(stamina.Current, baseMax);
-            if (stamina.Winded) s = 2;
-            SetStat(3, stamina.Current, baseMax, s,
-                stamina.Winded ? "Winded" : s > 0 ? "Tired" : "Ready",
-                stamina.Winded ? "Cannot attack, block or run until stamina recovers." :
-                "Attacks, blocking, gathering and running use stamina. Current maximum: " +
-                Mathf.RoundToInt(stamina.Max) + ".");
-        }
-        else SetStat(3, 0f, 1f, 0, "Unavailable", "Stamina is not available.");
-
-        float warmth = warm != null ? warm.Value : 0f;
-        float warmthMax = warm != null ? warm.Max : 1f;
-        s = warm != null ? Level(warmth, warmthMax) : 0;
-        if (warm != null && warm.IsCold && s == 0) s = 1;
-        if (warm != null && warm.IsFreezing) s = 2;
-        SetStat(4, warmth, warmthMax, s,
-            warm == null ? "Unavailable" : warm.IsFreezing ? "Freezing" : warm.IsCold ? "Cold" : s > 0 ? "Cooling" : "Warm",
-            warm != null && warm.IsFreezing ? "Losing health. Stand near a lit campfire." :
-            s > 0 ? "Warm up beside a lit campfire or wear a warm cloak." : "No warmth penalty.");
-
-        float cleanliness = clean != null ? clean.Value : 0f;
-        s = clean != null ? Level(cleanliness, clean.Max) : 0;
-        if (clean != null && (clean.IsDirty || clean.ShowIndicator) && s == 0) s = 1;
-        SetStat(5, cleanliness, clean != null ? clean.Max : 1f, s,
-            clean == null ? "Unavailable" : clean.IsDirty ? "Dirty" : clean.ShowIndicator || s > 0 ? "Grimy" : "Clean",
-            clean != null && clean.IsDirty ? "Higher risk of illness and worse merchant prices. Wash in natural water." :
-            s > 0 ? "Wash in natural water to get clean." : "No cleanliness penalty.");
-
-        float mental = mind != null ? mind.Value : 0f;
-        s = mind != null ? Level(mental, mind.Max) : 0;
-        if (mind != null && mind.IsUneasy && s == 0) s = 1;
-        if (mind != null && mind.IsLow) s = 2;
-        SetStat(6, mental, mind != null ? mind.Max : 1f, s,
-            mind != null ? mind.StateLabel : "Unavailable",
-            mind != null && mind.IsLow ? "Aim wobbles and stamina drains faster. Campfires, cooked food and sleep help." :
-            "Campfires, cooked food and sleep improve mental state.");
-
-        s = Level(player.Sleep, player.maxSleep);
-        if (player.Exhausted) s = 2;
-        else if (player.Sleep <= tune.stamina.lowThreshold && s == 0) s = 1;
-        SetStat(7, player.Sleep, player.maxSleep, s,
-            player.Exhausted ? "Exhausted" : s > 0 ? "Sleepy" : "Rested",
-            player.Exhausted ? "Moving slower. Sleep at night beside a lit campfire or in a bed." :
-            player.Sleep <= tune.stamina.lowThreshold ? "Maximum stamina is reduced. Sleep at night to recover." :
-            s > 0 ? "Sleep at night to recover." : "No sleep penalty.");
-
-        int cuts = wounds != null && wounds.HasCut ? 1 : 0;
-        int count = wounds == null ? 0 : cuts + (wounds.HasBruise ? 1 : 0) + (wounds.HasFracture ? 1 : 0);
-        bool wounded = wounds != null && wounds.Any;
-        wound.root.SetActive(wounded);
-        if (wounded)
-        {
-            int ws = wounds.HasFracture && !wounds.FractureSplinted ? 2 : 1;
-            PaintIndicator(wound, ws, count.ToString());
-            wound.tip = "Wound\n" + wounds.HudText().Trim() +
-                "\n" + (cuts > 0 ? "Bleeding loses health; use a bandage. " : "") +
-                (wounds.HasBruise ? "Bruises slow movement. " : "") +
-                (wounds.HasFracture && !wounds.FractureSplinted ? "Fracture slows movement and prevents running; use a splint." : "");
+            showingMana = unlockMana;
+            rows[2].root.SetActive(showingMana);
+            float h = (showingMana ? NativeHeightWithMana : NativeHeightNoMana) * NativeScale;
+            float w = NativeWidth * NativeScale;
+            panel.sizeDelta = new Vector2(w, h);
+            hudRoot.sizeDelta = new Vector2(w, h);
+            CurrentHudWidth = w;
+            CurrentHudHeight = h;
+            if (panelBg != null)
+                panelBg.rectTransform.sizeDelta = new Vector2(w - 2f * t.borderWidth, h - 2f * t.borderWidth);
         }
 
-        bool ill = clean != null && clean.IsIll;
-        illness.root.SetActive(ill);
-        if (ill)
+        // 0: Health
+        UpdateBar(rows[0], player.Health, player.maxHealth,
+            "Health: " + player.Health + " / " + player.maxHealth + " (" + Pct(player.Health, player.maxHealth) + "%)");
+
+        // 1: Stamina
+        float stam = player.Stamina != null ? player.Stamina.Current : 0f;
+        float stamMax = player.Stamina != null ? player.Stamina.Max : 100f;
+        string stamNote = player.Stamina != null && player.Stamina.Winded ? "\nWinded — wait to recover." : "";
+        UpdateBar(rows[1], stam, stamMax,
+            "Stamina: " + Mathf.RoundToInt(stam) + " / " + Mathf.RoundToInt(stamMax) + " (" + Pct(stam, stamMax) + "%)" + stamNote);
+
+        // 2: Mana (only when unlocked)
+        if (showingMana && mana != null)
         {
-            PaintIndicator(illness, 1, "");
-            illness.tip = "Ill\nMaximum stamina is reduced.\nRemaining: " +
-                Mathf.CeilToInt(clean.IllnessMinutesLeft / 60f) + " game hour(s).";
+            UpdateBar(rows[2], mana.Value, mana.Max,
+                "Mana: " + Mathf.RoundToInt(mana.Value) + " / " + Mathf.RoundToInt(mana.Max) + " (" + Pct(mana.Value, mana.Max) + "%)");
         }
 
-        bool notorious = YardTuning.ForestOnly.notoriety && YardNotoriety.Value > 0f;
-        if (notoriety != null)
-        {
-            notoriety.root.SetActive(notorious);
-            if (notorious)
-            {
-                PaintIndicator(notoriety, YardNotoriety.RefusesService ? 2 : YardNotoriety.IsKnownCriminal ? 1 : 0,
-                    Mathf.RoundToInt(YardNotoriety.Value).ToString());
-                notoriety.tip = "Notoriety\n" + YardNotoriety.StatusText();
-            }
-        }
-
+        RefreshWarnings();
         UpdateTooltip();
     }
 
-    int Level(float value, float max)
+    void UpdateBar(BarRow row, float value, float max, string tip)
     {
         float frac = max > 0f ? Mathf.Clamp01(value / max) : 0f;
-        if (frac <= t.criticalThreshold) return 2;
-        if (frac <= t.lowThreshold) return 1;
-        return 0;
-    }
+        WarningLevel lvl = StatWarningLevel(value, max);
+        row.bar.rectTransform.sizeDelta = new Vector2(row.barTrack.sizeDelta.x * frac, row.barTrack.sizeDelta.y);
 
-    Color StateColor(int state)
-    {
-        return state == 2 ? t.criticalColor : state == 1 ? t.lowColor : t.normalColor;
-    }
+        string fillName = lvl == WarningLevel.Red ? "bar_fill_warning_red"
+            : lvl == WarningLevel.Yellow ? "bar_fill_warning_yellow"
+            : "bar_fill_" + row.key;
+        Sprite fillSprite = YardInventoryArt.GetStatus(fillName);
+        if (fillSprite == null && lvl != WarningLevel.None)
+            fillSprite = YardInventoryArt.GetStatus("bar_fill_" + row.key);
 
-    void SetStat(int i, float value, float max, int state, string name, string effect)
-    {
-        Row row = rows[i];
-        float frac = max > 0f ? Mathf.Clamp01(value / max) : 0f;
-        float full = Mathf.Max(1f, t.width - (t.padding + IconSize() + t.gap) - t.gap - t.valueWidth - t.padding);
-        RectTransform fillParent = row.bar.rectTransform.parent as RectTransform;
-        if (YardCozyArt.UiEnabled && fillParent != null)
-            row.bar.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, fillParent.sizeDelta.x * frac), fillParent.sizeDelta.y);
+        if (fillSprite != null)
+        {
+            row.bar.sprite = fillSprite;
+            row.bar.color = Color.white;
+        }
         else
-            row.bar.rectTransform.sizeDelta = new Vector2(full * frac, t.barHeight);
-        row.bar.color = row.hasCozyFill ? Color.white : StateColor(state);
-        PaintIcon(row, state);
+        {
+            row.bar.sprite = null;
+            row.bar.color = lvl == WarningLevel.Red ? RedColor : lvl == WarningLevel.Yellow ? YellowColor : row.fallbackColor;
+        }
+
         string text = Mathf.RoundToInt(value).ToString();
         if (row.value.text != text) row.value.text = text;
-        row.tip = Names[i] + ": " + name + "\n" + effect;
+        row.tip = tip;
     }
 
-    void PaintIcon(Row row, int state)
+    void RefreshWarnings()
     {
-        Sprite sprite = row.art[state];
-        row.icon.sprite = sprite;
-        row.icon.color = sprite != null ? t.artTint : StateColor(state);
-        bool placeholder = sprite == null;
-        if (row.letter.gameObject.activeSelf != placeholder) row.letter.gameObject.SetActive(placeholder);
+        activeWarnings.Clear();
+
+        // Survival stats (30% yellow, 10% red)
+        AddStatWarning("hunger", "F", player.Hunger, player.maxHunger, "Hungry", "Starving", false,
+            "Hunger", "Health drains while starving. Eat food to recover.");
+        AddStatWarning("thirst", "T", player.Thirst, player.maxThirst, "Thirsty", "Dehydrated", false,
+            "Thirst", "Health drains while dehydrated. Drink water to recover.");
+        AddStatWarning("sleep", "Z", player.Sleep, player.maxSleep, "Tired", "Exhausted", false,
+            "Sleep", "Movement slows when exhausted. Sleep beside a lit campfire or bed at night.");
+
+        YardWarmth warmth = YardWarmth.Current;
+        if (warmth != null)
+            AddStatWarning("warmth", "W", warmth.Value, warmth.Max, "Cold", "Freezing", false,
+                "Warmth", "Health drains when freezing. Warm up by a lit campfire.");
+
+        YardClean clean = YardClean.Current;
+        if (clean != null)
+        {
+            AddStatWarning("cleanliness", "C", clean.Value, clean.Max, "Dirty", "Filthy", true,
+                "Cleanliness", "Low cleanliness risks illness. Wash in natural water.");
+            if (clean.IsIll)
+            {
+                activeWarnings.Add(new ActiveWarning
+                {
+                    key = "illness",
+                    letter = "!",
+                    level = WarningLevel.Red,
+                    growsAtRed = false,
+                    tip = "Ill\nMaximum stamina is reduced.\nRemaining: " +
+                        Mathf.CeilToInt(clean.IllnessMinutesLeft / 60f) + " game hour(s)."
+                });
+            }
+        }
+
+        YardMind mind = YardMind.Current;
+        if (mind != null)
+            AddStatWarning("mental", "M", mind.Value, mind.Max, "Uneasy", "Distressed", true,
+                "Mental State", "Low mental state slows mana regen and drains stamina faster.");
+
+        YardWounds wounds = YardWounds.Current;
+        if (wounds != null && wounds.Any)
+        {
+            bool severe = wounds.HasCut || (wounds.HasFracture && !wounds.FractureSplinted);
+            activeWarnings.Add(new ActiveWarning
+            {
+                key = "wound",
+                letter = "W",
+                level = severe ? WarningLevel.Red : WarningLevel.Yellow,
+                growsAtRed = false,
+                isWound = true,
+                tip = "Injuries (" + wounds.TotalInjuryCount() + ")\n" + wounds.HudText().Trim() + "\nOpen Inventory > Health for details."
+            });
+        }
+
+        // Red priority: red badges closest to the HUD panel, then yellow badges.
+        activeWarnings.Sort((a, b) => b.level.CompareTo(a.level));
+
+        bool pulseBeat = Mathf.Sin(Time.unscaledTime * 5.5f) > 0f;
+        float panelW = NativeWidth * NativeScale;
+        float gap = NativeWarnGap * NativeScale;
+        float step = NativeWarnStep * NativeScale;
+        float baseSize = NativeWarnSize * NativeScale;
+        float growSize = NativeWarnGrowSize * NativeScale;
+        float rowCenterY = (NativeRowYStart + NativeIconSize * 0.5f) * NativeScale;
+
+        for (int i = 0; i < badges.Count; i++)
+        {
+            BadgeSlot slot = badges[i];
+            if (i >= activeWarnings.Count)
+            {
+                if (slot.img.gameObject.activeSelf) slot.img.gameObject.SetActive(false);
+                slot.tip = null;
+                continue;
+            }
+
+            ActiveWarning w = activeWarnings[i];
+            if (!slot.img.gameObject.activeSelf) slot.img.gameObject.SetActive(true);
+
+            bool isRed = w.level == WarningLevel.Red;
+            float size = (isRed && w.growsAtRed) ? growSize : baseSize;
+            float centerX = -(panelW + gap + baseSize * 0.5f + i * step);
+            slot.rt.anchoredPosition = new Vector2(centerX, -rowCenterY);
+            slot.rt.sizeDelta = new Vector2(size, size);
+            float pulseScale = (isRed && w.growsAtRed && pulseBeat) ? 1.07f : 1f;
+            slot.rt.localScale = new Vector3(pulseScale, pulseScale, 1f);
+            slot.hitRect = new Rect(centerX - size * 0.5f, -rowCenterY - size * 0.5f, size, size);
+            slot.tip = w.tip;
+
+            Sprite sp = ResolveWarningSprite(w, pulseBeat);
+            if (sp != null)
+            {
+                slot.img.sprite = sp;
+                slot.img.color = Color.white;
+                if (slot.letter.gameObject.activeSelf) slot.letter.gameObject.SetActive(false);
+            }
+            else
+            {
+                slot.img.sprite = null;
+                slot.img.color = isRed
+                    ? (pulseBeat ? new Color(0.82f, 0.38f, 0.34f, 1f) : RedColor)
+                    : YellowColor;
+                if (!slot.letter.gameObject.activeSelf) slot.letter.gameObject.SetActive(true);
+                slot.letter.text = w.letter;
+                slot.letter.rectTransform.sizeDelta = new Vector2(size, size);
+            }
+        }
     }
 
-    void PaintIndicator(Row row, int state, string value)
+    static Sprite ResolveWarningSprite(ActiveWarning w, bool pulseBeat)
     {
-        PaintIcon(row, state);
-        if (row.value.text != value) row.value.text = value;
+        if (w.isWound) return YardInventoryArt.GetStatus("icon_wound");
+        if (w.level == WarningLevel.Yellow)
+            return YardInventoryArt.GetStatus("warning_" + w.key + "_yellow");
+
+        // Red badge: pulses. Cleanliness and mental use *_red_grow at red.
+        if (w.growsAtRed)
+        {
+            Sprite grow = YardInventoryArt.GetStatus("warning_" + w.key + "_red_grow");
+            if (grow != null) return grow;
+        }
+        if (pulseBeat)
+        {
+            Sprite pulse = YardInventoryArt.GetStatus("warning_" + w.key + "_red_pulse");
+            if (pulse != null) return pulse;
+        }
+        return YardInventoryArt.GetStatus("warning_" + w.key + "_red");
+    }
+
+    void AddStatWarning(string key, string letter, float value, float max, string yellowLabel, string redLabel,
+        bool growsAtRed, string displayName, string hint)
+    {
+        WarningLevel lvl = StatWarningLevel(value, max);
+        if (lvl == WarningLevel.None) return;
+        string label = lvl == WarningLevel.Red ? redLabel : yellowLabel;
+        string tip = label + "\n" + displayName + ": " + Mathf.RoundToInt(value) + " / " + Mathf.RoundToInt(max) +
+            " (" + Pct(value, max) + "%)\n" + hint;
+        activeWarnings.Add(new ActiveWarning
+        {
+            key = key,
+            letter = letter,
+            level = lvl,
+            growsAtRed = growsAtRed,
+            tip = tip
+        });
     }
 
     void UpdateTooltip()
     {
         string tip = null;
-        float top = 0f;
         if (!YardPauseMenu.IsOpen && !YardWorldMap.BlocksInput && !YardDeath.InDeath && !YardSleep.IsSleeping)
         {
             Vector2 local;
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(panel, Input.mousePosition, null, out local))
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(hudRoot, Input.mousePosition, null, out local))
             {
-                float x = local.x - panel.rect.x;
-                float y = panel.rect.y + panel.rect.height - local.y;
-                if (x >= t.padding && x <= t.width - t.padding)
+                // Check warning badges first.
+                for (int i = 0; i < badges.Count; i++)
                 {
-                    float ry = y - t.padding;
-                    if (ry >= 0f && ry < t.rowHeight * rows.Length && t.rowHeight > 0f)
+                    BadgeSlot slot = badges[i];
+                    if (slot.tip == null || !slot.img.gameObject.activeSelf) continue;
+                    if (InRect(slot.hitRect, local))
                     {
-                        int index = Mathf.FloorToInt(ry / t.rowHeight);
-                        tip = rows[index].tip;
-                        top = t.padding + index * t.rowHeight;
+                        tip = slot.tip;
+                        break;
                     }
-                    float iy = t.padding + t.rowHeight * rows.Length + t.gap;
-                    float step = IconSize() + t.indicatorTextWidth + t.indicatorSpacing * 2f;
-                    if (y >= iy && y < iy + t.rowHeight)
+                }
+
+                // Check HUD bars.
+                if (tip == null)
+                {
+                    float w = panel.sizeDelta.x;
+                    float h = panel.sizeDelta.y;
+                    if (local.x >= -w && local.x <= 0f && local.y <= 0f && local.y >= -h)
                     {
-                        top = iy;
-                        if (wound.root.activeSelf && x < t.padding + step) tip = wound.tip;
-                        else if (illness.root.activeSelf && x >= t.padding + step && x < t.padding + 2f * step) tip = illness.tip;
-                        else if (notoriety != null && notoriety.root.activeSelf && x >= t.padding + 2f * step && x < t.padding + 3f * step) tip = notoriety.tip;
+                        float fromTop = -local.y - NativeRowYStart * NativeScale;
+                        int rowIdx = Mathf.FloorToInt(fromTop / (NativeRowStep * NativeScale));
+                        int visibleRows = showingMana ? 3 : 2;
+                        if (rowIdx >= 0 && rowIdx < visibleRows)
+                            tip = rows[rowIdx].tip;
                     }
                 }
             }
@@ -394,10 +514,19 @@ public class YardStatusPanel : MonoBehaviour
         if (tooltip.gameObject.activeSelf != show) tooltip.gameObject.SetActive(show);
         if (show)
         {
-            tooltipText.text = tip;
-            float maxTop = Mathf.Max(0f, panel.sizeDelta.y - t.tooltipHeight);
-            tooltip.anchoredPosition = new Vector2(t.anchor.x < 0.5f ? t.gap : -t.gap, -Mathf.Min(top, maxTop));
+            if (tooltipText.text != tip) tooltipText.text = tip;
+            tooltip.anchoredPosition = new Vector2(0f, -(panel.sizeDelta.y + 8f));
         }
+    }
+
+    static bool InRect(Rect r, Vector2 p)
+    {
+        return p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+    }
+
+    static int Pct(float value, float max)
+    {
+        return max > 0f ? Mathf.RoundToInt(Mathf.Clamp01(value / max) * 100f) : 0;
     }
 
     static void Place(RectTransform rt, float x, float y, float w, float h)
@@ -408,12 +537,11 @@ public class YardStatusPanel : MonoBehaviour
         rt.sizeDelta = new Vector2(w, h);
     }
 
-    // Dark outline so the placeholder letters stay readable on green, yellow and red icons.
-    static void AddLetterOutline(Text letter)
+    static void AddOutline(Text text)
     {
-        if (letter == null) return;
-        Outline outline = letter.gameObject.AddComponent<Outline>();
-        outline.effectColor = YardTuning.Current.statusPanel.iconOutlineColor;
+        if (text == null) return;
+        Outline outline = text.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0.05f, 0.04f, 0.03f, 1f);
         outline.effectDistance = new Vector2(1.2f, -1.2f);
     }
 

@@ -111,11 +111,8 @@ public class YardTime : MonoBehaviour
     {
         Vector2 pos = YardTuning.Current.statusPanel.clockPosition;
         if (!YardCozyArt.UiEnabled) return pos;
-        // The cozy status panel is wider; keep the clock and weather text to its left.
-        float panelWidth = Mathf.Max(YardTuning.Current.statusPanel.width, 230f) + 64f;
-        float panelLeft = YardTuning.Current.statusPanel.position.x - panelWidth;
-        pos.x = Mathf.Min(pos.x, panelLeft - 12f);
-        return pos;
+        // Keep the clock cleanly below the compact minimal HUD so warning badges to the left never overlap it.
+        return new Vector2(-12f, -(YardStatusPanel.CurrentHudHeight + 24f));
     }
 
     void UpdateClockText()

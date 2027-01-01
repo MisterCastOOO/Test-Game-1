@@ -107,11 +107,9 @@ public static class YardWindowFit
             float sideTop = top;
             if (YardCozyArt.UiEnabled)
             {
-                // Keep container windows clear of the status HUD in the top-right corner.
-                YardTuning.StatusPanelGroup sp = YardTuning.Current.statusPanel;
-                float hudW = (sp != null ? sp.width : 230f) + 64f + 24f + 8f;
-                // Cozy rows are 32 px and the chest header plate sticks up above the window.
-                float hudH = 24f + 40f * 2f + 32f * 9f + 7f + 36f;
+                // Keep container windows clear of the compact minimal status HUD and clock in the top-right corner.
+                float hudW = YardStatusPanel.CurrentHudWidth + 32f;
+                float hudH = YardStatusPanel.CurrentHudHeight + 68f;
                 float sideRight = left + (p.sizeDelta.x + q.windowGap) * scale + s.sizeDelta.x * scale;
                 if (sideRight > sw - hudW && sideTop < hudH) sideTop = hudH;
             }

@@ -128,6 +128,19 @@ public static class YardSave
     }
 
     [Serializable]
+    public class BodyInjuryData
+    {
+        public int part;
+        public bool cut;
+        public float bleedAcc;
+        public bool bruise;
+        public float bruiseLeft;
+        public bool fracture;
+        public bool splinted;
+        public float fractureLeft;
+    }
+
+    [Serializable]
     public class SlotItem
     {
         public int slot;
@@ -361,6 +374,21 @@ public static class YardSave
         public int lastCleanCheckDay;
         public bool hasMentalState;
         public float mentalState = 100f;
+
+        public bool hasMana;
+        public float mana = 100f;
+        public bool manaUnlocked;
+
+        public bool hasBodyInjuries;
+        public List<BodyInjuryData> bodyInjuries = new List<BodyInjuryData>();
+
+        // Legacy generic wound fields supported for migration if present in older saves.
+        public bool legacyCut;
+        public bool legacyBruise;
+        public bool legacyFracture;
+        public bool legacySplinted;
+        public float legacyBruiseLeft;
+        public float legacyFractureLeft;
 
         public bool hasPlayerPos;
         public float playerX;
@@ -700,6 +728,16 @@ public static class YardSave
             slot.hasMentalState = true;
             slot.mentalState = YardMind.Current.Value;
         }
+        if (YardMana.Current != null)
+        {
+            slot.hasMana = true;
+            slot.mana = YardMana.Current.Value;
+            slot.manaUnlocked = YardMana.Current.Unlocked;
+        }
+        if (YardWounds.Current != null)
+        {
+            YardWounds.Current.CaptureTo(slot);
+        }
         if (YardChunks.Current != null)
         {
             YardChunks.Current.CaptureAllChunks(slot);
@@ -850,6 +888,15 @@ public static class YardSave
         {
             if (slot.hasMentalState) YardMind.Current.SetValue(slot.mentalState);
             else YardMind.Current.ResetToStart();
+        }
+        if (YardMana.Current != null)
+        {
+            if (slot.hasMana) YardMana.Current.Restore(slot.mana, slot.manaUnlocked);
+            else YardMana.Current.ResetToStart();
+        }
+        if (YardWounds.Current != null)
+        {
+            YardWounds.Current.RestoreFrom(slot);
         }
 
         YardSneak.Restore(slot.sneaking);

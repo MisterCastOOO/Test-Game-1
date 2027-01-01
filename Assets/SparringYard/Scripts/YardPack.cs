@@ -86,6 +86,16 @@ public partial class YardPack : MonoBehaviour
     RectTransform panelRt;
     float builtWinH;
     public const float CraftAreaReserve = 190f;
+    public const float TabBarHeight = 38f;
+    int activeTab;
+    GameObject inventoryPage;
+    YardHealthPages healthPages;
+    Text headerTitleText;
+    readonly Image[] tabImages = new Image[3];
+    readonly RectTransform[] tabRts = new RectTransform[3];
+    readonly Text[] tabLabels = new Text[3];
+    static readonly string[] TabNames = { "Inventory", "Health", "Stats" };
+    public bool IsInventoryTab { get { return activeTab == 0; } }
     // The cozy frame and footer need more room below the crafting list.
     public const float CozyCraftBottomInset = 42f;
     int selectedHot;
@@ -1489,6 +1499,9 @@ public partial class YardPack : MonoBehaviour
             }
         }
 
+        if (open && activeTab != 0 && healthPages != null)
+            healthPages.Refresh();
+
         if (handRt != null)
         {
             bool show = hand != null;
@@ -1515,15 +1528,19 @@ public partial class YardPack : MonoBehaviour
             float cozyContentL = g.windowBorder + g.contentInset;
             float cozyEquipW = 3f * g.equipColumn + 2f * g.equipGap;
             float cozyRight = cozyContentL + cozyEquipW + g.equipToPackGap + cozyGrid.x + cozyContentL;
-            float cozyBottom = cozyContentL + 22f + cozyGrid.y + 18f + CraftAreaReserve + Mathf.Max(g.windowBorder, CozyCraftBottomInset);
+            float cozyBottom = cozyContentL + TabBarHeight + 22f + cozyGrid.y + 18f + CraftAreaReserve + Mathf.Max(g.windowBorder, CozyCraftBottomInset);
             winW = Mathf.Max(winW, cozyRight);
             winH = Mathf.Max(winH, cozyBottom);
+        }
+        else
+        {
+            winH += TabBarHeight;
         }
         builtWinH = winH;
         float border = g.windowBorder;
         float inset = g.contentInset;
         float contentL = border + inset;
-        float contentT = border + inset;
+        float contentT = border + inset + TabBarHeight;
         float equipCol = g.equipColumn;
         float equipGap = g.equipGap;
         float equipW = 3f * equipCol + 2f * equipGap;
@@ -1573,6 +1590,7 @@ public partial class YardPack : MonoBehaviour
         headerText.rectTransform.offsetMin = Vector2.zero;
         headerText.rectTransform.offsetMax = Vector2.zero;
         headerText.raycastTarget = false;
+        headerTitleText = headerText;
 
         // Close button in the top-right of the frame.
         var close = NewImage("Close", backdrop.transform, null);
@@ -1605,7 +1623,37 @@ public partial class YardPack : MonoBehaviour
             key.raycastTarget = false;
         }
 
-        Text equipTitle = MakeText("EquipmentTitle", backdrop.transform, "Equipment", 20, TextAnchor.MiddleCenter);
+        // Inventory / Health / Stats tabs at the top of the window (layout_spec: tab_normal / tab_active, 9-slice border 4).
+        float tabY = border + 4f;
+        for (int ti = 0; ti < TabNames.Length; ti++)
+        {
+            var tabImg = NewImage("Tab_" + TabNames[ti], backdrop.transform, null);
+            float tx = contentL + ti * 160f;
+            PlaceTopLeft(tabImg.rectTransform, tx, tabY, 156f, 34f);
+            tabImg.raycastTarget = true;
+            var click = tabImg.gameObject.AddComponent<YardInventoryTabClick>();
+            click.pack = this;
+            click.tabIndex = ti;
+            Text lbl = MakeText("Label", tabImg.transform, TabNames[ti], 16, TextAnchor.MiddleCenter);
+            lbl.rectTransform.anchorMin = Vector2.zero;
+            lbl.rectTransform.anchorMax = Vector2.one;
+            lbl.rectTransform.offsetMin = Vector2.zero;
+            lbl.rectTransform.offsetMax = Vector2.zero;
+            lbl.raycastTarget = false;
+            tabImages[ti] = tabImg;
+            tabRts[ti] = tabImg.rectTransform;
+            tabLabels[ti] = lbl;
+        }
+
+        inventoryPage = new GameObject("InventoryPage", typeof(RectTransform));
+        inventoryPage.transform.SetParent(backdrop.transform, false);
+        var invPageRt = inventoryPage.GetComponent<RectTransform>();
+        invPageRt.anchorMin = Vector2.zero;
+        invPageRt.anchorMax = Vector2.one;
+        invPageRt.offsetMin = Vector2.zero;
+        invPageRt.offsetMax = Vector2.zero;
+
+        Text equipTitle = MakeText("EquipmentTitle", inventoryPage.transform, "Equipment", 20, TextAnchor.MiddleCenter);
         PlaceTopLeft(equipTitle.rectTransform, contentL, contentT, equipW, 22f);
         equipTitle.raycastTarget = false;
 
@@ -1613,25 +1661,25 @@ public partial class YardPack : MonoBehaviour
         float[] cols = { contentL, contentL + equipCol + equipGap, contentL + 2f * (equipCol + equipGap) };
         float rowPitch = equipCol + equipGap;
 
-        MakeEquipSlot(backdrop.transform, "MAIN HAND", YardEquipSlot.MainHand, cols[0], ey, new Vector2(equipCol, equipCol));
-        MakeEquipSlot(backdrop.transform, "HEAD", YardEquipSlot.Head, cols[1], ey, new Vector2(equipCol, equipCol));
-        MakeEquipSlot(backdrop.transform, "OFF HAND", YardEquipSlot.OffHand, cols[2], ey, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "MAIN HAND", YardEquipSlot.MainHand, cols[0], ey, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "HEAD", YardEquipSlot.Head, cols[1], ey, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "OFF HAND", YardEquipSlot.OffHand, cols[2], ey, new Vector2(equipCol, equipCol));
 
-        MakeEquipSlot(backdrop.transform, "HANDS", YardEquipSlot.Hands, cols[0], ey + rowPitch, new Vector2(equipCol, equipCol));
-        MakeEquipSlot(backdrop.transform, "CHEST", YardEquipSlot.Chest, cols[1], ey + rowPitch, new Vector2(equipCol, equipCol));
-        MakeEquipSlot(backdrop.transform, "LEGS", YardEquipSlot.Legs, cols[2], ey + rowPitch, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "HANDS", YardEquipSlot.Hands, cols[0], ey + rowPitch, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "CHEST", YardEquipSlot.Chest, cols[1], ey + rowPitch, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "LEGS", YardEquipSlot.Legs, cols[2], ey + rowPitch, new Vector2(equipCol, equipCol));
 
         float feetTop = ey + 2f * rowPitch;
-        MakeEquipSlot(backdrop.transform, "FEET", YardEquipSlot.Feet, cols[1], feetTop, new Vector2(equipCol, equipCol));
+        MakeEquipSlot(inventoryPage.transform, "FEET", YardEquipSlot.Feet, cols[1], feetTop, new Vector2(equipCol, equipCol));
         Vector2 jewel = EquipSlotPixels(YardEquipSlot.Jewelry);
         float jewelLeft = cols[0] + (equipCol - jewel.x) * 0.5f;
         float jewelTop = feetTop + (equipCol - jewel.y) * 0.5f;
-        MakeEquipSlot(backdrop.transform, "JEWELRY", YardEquipSlot.Jewelry, jewelLeft, jewelTop, jewel);
+        MakeEquipSlot(inventoryPage.transform, "JEWELRY", YardEquipSlot.Jewelry, jewelLeft, jewelTop, jewel);
 
         // Weight bar under the third equipment row.
         float wy = feetTop + equipCol + 30f;
-        weightText = MakeWeightText("Weight", backdrop.transform, contentL, winH - (wy - 4f), equipW, TextAnchor.MiddleLeft);
-        weightWarning = MakeWeightText("WeightWarning", backdrop.transform, contentL, winH - (wy + 28f), equipW, TextAnchor.MiddleLeft);
+        weightText = MakeWeightText("Weight", inventoryPage.transform, contentL, winH - (wy - 4f), equipW, TextAnchor.MiddleLeft);
+        weightWarning = MakeWeightText("WeightWarning", inventoryPage.transform, contentL, winH - (wy + 28f), equipW, TextAnchor.MiddleLeft);
         if (YardCozyArt.UiEnabled)
         {
             // Anchor from the top so the label stays under the equipment column and never rides up over the Backpack heading.
@@ -1646,7 +1694,7 @@ public partial class YardPack : MonoBehaviour
         weightText.fontSize = 15;
         weightWarning.fontSize = 14;
 
-        var bar = NewImage("WeightBar", backdrop.transform, null);
+        var bar = NewImage("WeightBar", inventoryPage.transform, null);
         weightBarFrame = bar;
         PlaceTopLeft(bar.rectTransform, contentL, wy + 6f, equipW, g.weightBarHeight);
         bar.raycastTarget = false;
@@ -1669,12 +1717,12 @@ public partial class YardPack : MonoBehaviour
         // Backpack on the right.
         float gx = contentL + equipW + g.equipToPackGap;
         Vector2 gridPx = YardGridWidget.GridPixelSize(packGrid.Cols, packGrid.Rows);
-        Text packTitle = MakeText("BackpackTitle", backdrop.transform, "Backpack", 20, TextAnchor.MiddleCenter);
+        Text packTitle = MakeText("BackpackTitle", inventoryPage.transform, "Backpack", 20, TextAnchor.MiddleCenter);
         PlaceTopLeft(packTitle.rectTransform, gx, contentT, gridPx.x, 22f);
         packTitle.raycastTarget = false;
 
         var gridGo = new GameObject("PackGrid");
-        gridGo.transform.SetParent(backdrop.transform, false);
+        gridGo.transform.SetParent(inventoryPage.transform, false);
         var grt = gridGo.AddComponent<RectTransform>();
         grt.anchorMin = new Vector2(0f, 1f);
         grt.anchorMax = new Vector2(0f, 1f);
@@ -1685,18 +1733,18 @@ public partial class YardPack : MonoBehaviour
 
         // Divider above the crafting area.
         float cy = ey + gridPx.y + 18f;
-        var div = NewImage("CraftDivider", backdrop.transform, null);
+        var div = NewImage("CraftDivider", inventoryPage.transform, null);
         PlaceTopLeft(div.rectTransform, contentL, cy - 10f, winW - 2f * border - 2f * inset, 5f);
         div.raycastTarget = false;
         if (!YardInventoryArt.Apply(div, "extras/divider_horizontal_9slice", true))
             div.color = new Color(0.45f, 0.40f, 0.30f, 1f);
-        var orn = NewImage("CraftOrnament", backdrop.transform, null);
+        var orn = NewImage("CraftOrnament", inventoryPage.transform, null);
         PlaceTopLeft(orn.rectTransform, contentL + (winW - 2f * border - 2f * inset) * 0.5f - 4f, cy - 10f, 9f, 5f);
         orn.raycastTarget = false;
         if (!YardInventoryArt.Apply(orn, "extras/divider_ornament", false))
             orn.color = Color.clear;
 
-        Text hint = MakeText("Hint", backdrop.transform, "Drag items  |  R / Right-click to rotate  |  Ctrl + Right-click or drag outside to drop  |  1-5 Hotbar", 13, TextAnchor.LowerRight);
+        Text hint = MakeText("Hint", inventoryPage.transform, "Drag items  |  R / Right-click to rotate  |  Ctrl + Right-click or drag outside to drop  |  1-5 Hotbar", 13, TextAnchor.LowerRight);
         hint.rectTransform.anchorMin = new Vector2(0f, 0f);
         hint.rectTransform.anchorMax = new Vector2(1f, 0f);
         hint.rectTransform.pivot = new Vector2(1f, 0f);
@@ -1710,6 +1758,41 @@ public partial class YardPack : MonoBehaviour
         warningOutline.effectColor = new Color(0.08f, 0.12f, 0.05f, 1f);
         warningOutline.effectDistance = new Vector2(2f, -2f);
         closedWeightWarning.gameObject.SetActive(false);
+
+        healthPages = backdrop.gameObject.AddComponent<YardHealthPages>();
+        float pageW = Mathf.Max(200f, winW - 2f * contentL);
+        float pageH = Mathf.Max(200f, winH - contentT - Mathf.Max(border, 20f));
+        healthPages.Build(backdrop.transform, font, contentL, contentT, pageW, pageH);
+        SelectTab(0);
+    }
+
+    public void SelectTab(int tab)
+    {
+        tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
+        if (tab != 0 && hand != null) ReturnHeld();
+        activeTab = tab;
+        if (inventoryPage != null) inventoryPage.SetActive(tab == 0);
+        if (healthPages != null) healthPages.SetActiveTab(tab);
+        if (headerTitleText != null) headerTitleText.text = TabNames[tab];
+        float border = GridTuning.windowBorder;
+        for (int i = 0; i < TabNames.Length; i++)
+        {
+            if (tabImages[i] == null || tabRts[i] == null) continue;
+            bool active = i == tab;
+            string art = active ? "tab_active" : "tab_normal";
+            if (!YardInventoryArt.Apply(tabImages[i], art, true))
+                tabImages[i].color = active ? new Color(0.28f, 0.25f, 0.19f, 1f) : new Color(0.16f, 0.15f, 0.12f, 0.95f);
+            float y = active ? border + 2f : border + 6f;
+            float h = active ? 38f : 34f;
+            tabRts[i].anchoredPosition = new Vector2(tabRts[i].anchoredPosition.x, -y);
+            tabRts[i].sizeDelta = new Vector2(156f, h);
+            if (tabLabels[i] != null)
+            {
+                tabLabels[i].color = YardCozyArt.UiEnabled
+                    ? (active ? new Color(0.16f, 0.09f, 0.04f, 1f) : new Color(0.30f, 0.20f, 0.12f, 1f))
+                    : (active ? Color.white : new Color(0.78f, 0.76f, 0.68f, 1f));
+            }
+        }
     }
 
     static void PlaceTopLeft(RectTransform rt, float x, float y, float w, float h)
@@ -2434,7 +2517,8 @@ public partial class YardPack : MonoBehaviour
     // True if the pack, hotbar, or cursor holds at least one water skin.
     public static float CarryLimitKg()
     {
-        return YardTuning.Current.carryWeight.carryLimitKg + YardCharacterData.CarryLimitBonusKg();
+        float limit = YardTuning.Current.carryWeight.carryLimitKg + YardCharacterData.CarryLimitBonusKg();
+        return YardWounds.Current != null ? limit * YardWounds.Current.CarryLimitMultiplier() : limit;
     }
 
     public bool HasWaterSkin()

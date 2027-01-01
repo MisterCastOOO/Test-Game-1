@@ -4,6 +4,7 @@ using UnityEngine;
 public class YardStamina : MonoBehaviour
 {
     TopDownWalker walker;
+    YardPack cachedPack;
     float current;
     float max;
     float restTime;
@@ -44,6 +45,7 @@ public class YardStamina : MonoBehaviour
         if (walker != null) penalty += Penalty(walker.Hunger);
         if (hasSleep) penalty += Penalty(sleep);
         penalty += YardClean.StaminaMaxPenalty;
+        if (YardWounds.Current != null) penalty += YardWounds.Current.StaminaMaxPenaltyFraction();
         float fraction = Mathf.Max(t.minimumMaxFraction, 1f - penalty);
         return Mathf.Max(0f, t.maxStamina) * Mathf.Clamp01(fraction);
     }
@@ -130,7 +132,12 @@ public class YardStamina : MonoBehaviour
         float recoverSeconds = Mathf.Clamp(restTime - delay, 0f, seconds);
         if (before >= delay) recoverSeconds = seconds;
         if (recoverSeconds > 0f)
-            current = Mathf.Min(max, current + Mathf.Max(0f, Tuning.regenPerSecond) * recoverSeconds);
+        {
+            if (cachedPack == null) cachedPack = Object.FindObjectOfType<YardPack>();
+            bool overloaded = cachedPack != null && cachedPack.CarryLoadLevel >= 1;
+            float regenMul = YardWounds.Current != null ? YardWounds.Current.StaminaRegenMultiplier(overloaded) : 1f;
+            current = Mathf.Min(max, current + Mathf.Max(0f, Tuning.regenPerSecond) * regenMul * recoverSeconds);
+        }
         CheckRecovery();
     }
 

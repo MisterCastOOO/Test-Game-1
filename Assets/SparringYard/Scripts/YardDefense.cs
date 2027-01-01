@@ -302,6 +302,11 @@ public class YardDefense : MonoBehaviour
 
         float cost = usingShield ? Tuning.shieldBlockCost : Tuning.weaponBlockCost;
         float reduction = usingShield ? Tuning.shieldDamageReduction : Tuning.weaponDamageReduction;
+        if (YardWounds.Current != null)
+        {
+            cost *= YardWounds.Current.BlockStaminaCostMultiplier();
+            reduction *= YardWounds.Current.BlockDamageReductionMultiplier();
+        }
         if (walker.Stamina == null || !walker.Stamina.TryBlock(cost))
         {
             if (walker.Stamina != null) walker.Stamina.BreakBlock();

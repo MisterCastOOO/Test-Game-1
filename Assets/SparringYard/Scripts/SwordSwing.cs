@@ -78,6 +78,11 @@ public class SwordSwing : MonoBehaviour
             float combat = YardSkills.Multiplier(YardSkill.Combat);
             hitDamage = combat == 1f ? stats.damage : Mathf.RoundToInt(stats.damage * combat);
         }
+        if (YardWounds.Current != null)
+        {
+            float dmgMul = YardWounds.Current.AttackDamageMultiplier();
+            if (dmgMul < 0.999f) hitDamage = Mathf.Max(1, Mathf.RoundToInt(hitDamage * dmgMul));
+        }
         bool anyCombatHit;
         bool livingHit = Strike(aim, stats, hitDamage, out anyCombatHit);
         if (stats.IsWeaponSkill)

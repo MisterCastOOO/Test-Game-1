@@ -309,7 +309,7 @@ public partial class YardCraft : MonoBehaviour
     void LateUpdate()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        bool show = pack != null && pack.IsOpen && root != null && !YardSkills.IsOpen && !YardWorldMap.IsOpen;
+        bool show = pack != null && pack.IsOpen && pack.IsInventoryTab && root != null && !YardSkills.IsOpen && !YardWorldMap.IsOpen;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (knownPanel != null && !show && knownPanel.activeSelf) knownPanel.SetActive(false);
         if (!show)
@@ -323,7 +323,7 @@ public partial class YardCraft : MonoBehaviour
         if (under != null)
         {
             YardTuning.GridInventoryGroup gg = YardTuning.Current.gridInventory;
-            float contentT = gg.windowBorder + gg.contentInset;
+            float contentT = gg.windowBorder + gg.contentInset + YardPack.TabBarHeight;
             float ey = contentT + 22f;
             Vector2 gridPx = YardGridWidget.GridPixelSize(gg.packCols, gg.packRows);
             float cy = ey + gridPx.y + 18f;
