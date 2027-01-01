@@ -15,6 +15,7 @@ public class YardHud : MonoBehaviour
     float messageUntil;
     static string pendingMessage;
     static YardHud messageHud;
+    TopDownWalker player;
 
     // The whole inner slot, including the bottom lip and the grey track on the right.
     // Outer rows are inset so the caps stay round.
@@ -214,7 +215,7 @@ public class YardHud : MonoBehaviour
         if (messageText != null && messageText.gameObject.activeSelf && Time.unscaledTime >= messageUntil)
             messageText.gameObject.SetActive(false);
         if (fillTex == null || thirstTex == null || hungerTex == null) return;
-        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
+        if (player == null) player = Object.FindObjectOfType<TopDownWalker>();
         float frac = 1f;
         float thirst = 0.5f;
         float hunger = 1f;
