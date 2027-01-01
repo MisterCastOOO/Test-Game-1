@@ -2385,6 +2385,39 @@ public partial class YardPack : MonoBehaviour
     public int HotbarSlotCount { get { return HotCount; } }
     bool hotbarMoved;
 
+    public bool TryGetHotbarScreenRect(out Rect bounds)
+    {
+        bounds = new Rect(0f, 0f, 0f, 0f);
+        if (panelRt == null) return false;
+        float scale = Mathf.Max(0.001f, panelRt.localScale.x);
+        bool found = false;
+        float left = 0f, top = 0f, right = 0f, bottom = 0f;
+        for (int i = 0; i < views.Count; i++)
+        {
+            SlotView v = views[i];
+            if (v == null || v.area != "hot" || v.frame == null || !v.frame.gameObject.activeInHierarchy) continue;
+            RectTransform rt = v.frame.rectTransform;
+            float cx = panelRt.anchoredPosition.x + rt.anchoredPosition.x * scale;
+            float cy = (panelRt.sizeDelta.y - rt.anchoredPosition.y) * panelRt.localScale.y - panelRt.anchoredPosition.y;
+            float hw = rt.sizeDelta.x * scale * 0.5f;
+            float hh = rt.sizeDelta.y * panelRt.localScale.y * 0.5f;
+            if (!found)
+            {
+                left = cx - hw; right = cx + hw; top = cy - hh; bottom = cy + hh;
+                found = true;
+            }
+            else
+            {
+                left = Mathf.Min(left, cx - hw);
+                right = Mathf.Max(right, cx + hw);
+                top = Mathf.Min(top, cy - hh);
+                bottom = Mathf.Max(bottom, cy + hh);
+            }
+        }
+        bounds = new Rect(left, top, right - left, bottom - top);
+        return found;
+    }
+
     public void PlaceHotbar(bool moved, Vector2 screenTopLeft)
     {
         if (panelRt == null || (!moved && !hotbarMoved)) return;

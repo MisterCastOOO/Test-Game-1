@@ -273,12 +273,24 @@ public partial class YardCraft : MonoBehaviour
             child.SetActive(false);
             Destroy(child);
         }
+        // A dark interior keeps all of the light recipe text readable on the cozy parchment frame.
+        var interiorGo = new GameObject("KnownRecipesInterior", typeof(RectTransform));
+        interiorGo.transform.SetParent(knownPanel.transform, false);
+        var interiorRt = interiorGo.GetComponent<RectTransform>();
+        interiorRt.anchorMin = Vector2.zero;
+        interiorRt.anchorMax = Vector2.one;
+        interiorRt.offsetMin = new Vector2(14f, 14f);
+        interiorRt.offsetMax = new Vector2(-14f, -14f);
+        var interior = interiorGo.AddComponent<Image>();
+        interior.color = new Color(0.12f, 0.08f, 0.06f, 1f);
+        interior.raycastTarget = false;
+
         var viewportGo = new GameObject("KnownRecipesViewport", typeof(RectTransform));
         viewportGo.transform.SetParent(knownPanel.transform, false);
         knownViewport = viewportGo.GetComponent<RectTransform>();
         knownViewport.anchorMin = knownViewport.anchorMax = new Vector2(0f, 1f);
         knownViewport.pivot = new Vector2(0f, 1f);
-        knownViewport.anchoredPosition = new Vector2(0f, -40f);
+        knownViewport.anchoredPosition = new Vector2(0f, -48f);
         viewportGo.AddComponent<RectMask2D>();
 
         var contentGo = new GameObject("KnownRecipesContent", typeof(RectTransform));
@@ -287,7 +299,7 @@ public partial class YardCraft : MonoBehaviour
         knownContent.anchorMin = knownContent.anchorMax = new Vector2(0f, 1f);
         knownContent.pivot = new Vector2(0f, 1f);
         knownContent.anchoredPosition = Vector2.zero;
-        Label(knownPanel.transform, "KNOWN RECIPES", 22, new Vector2(20f, -10f), new Vector2(380f, 28f), TextAnchor.MiddleLeft);
+        Label(knownPanel.transform, "KNOWN RECIPES", 22, new Vector2(24f, -14f), new Vector2(380f, 28f), TextAnchor.MiddleLeft);
         float y = -4f;
         int learnedCount = 0;
         for (int pass = 0; pass < 2; pass++)
@@ -297,19 +309,19 @@ public partial class YardCraft : MonoBehaviour
             {
                 if (learnedCount == 0)
                 {
-                    Label(knownContent, "Read a skill book to learn a new recipe.", 16, new Vector2(16f, y), new Vector2(388f, 28f), TextAnchor.MiddleLeft);
+                    Label(knownContent, "Read a skill book to learn a new recipe.", 16, new Vector2(24f, y), new Vector2(372f, 28f), TextAnchor.MiddleLeft);
                     y -= 32f;
                 }
                 y -= 8f;
             }
             Label(knownContent, basic ? "Basic recipes" : "Learned recipes", 16,
-                new Vector2(16f, y), new Vector2(388f, 26f), TextAnchor.MiddleLeft);
+                new Vector2(24f, y), new Vector2(372f, 26f), TextAnchor.MiddleLeft);
             y -= 28f;
             foreach (Recipe r in recipes)
             {
                 if (r.knownByDefault != basic || !IsKnown(r)) continue;
                 if (!basic) learnedCount++;
-                Label(knownContent, pack.ItemName(r.id), 18, new Vector2(16f, y), new Vector2(388f, 24f), TextAnchor.MiddleLeft);
+                Label(knownContent, pack.ItemName(r.id), 18, new Vector2(24f, y), new Vector2(372f, 24f), TextAnchor.MiddleLeft);
                 y -= 24f;
                 var ingredients = new List<string>();
                 for (int i = 0; i < r.needs.Length; i++)
@@ -317,8 +329,9 @@ public partial class YardCraft : MonoBehaviour
                 string line = string.Join(", ", ingredients);
                 if (r.needsWorkbench) line += "   (near a workbench)";
                 if (r.needsLitCampfire) line += "   (near a lit campfire)";
-                Text detail = Label(knownContent, line, 14, new Vector2(16f, y), new Vector2(388f, 22f), TextAnchor.MiddleLeft);
-                detail.color = new Color(0.75f, 0.74f, 0.66f, 1f);
+                Text detail = Label(knownContent, line, 14, new Vector2(24f, y), new Vector2(372f, 22f), TextAnchor.MiddleLeft);
+                detail.color = new Color(1f, 0.96f, 0.86f, 1f);
+                detail.fontSize = 16;
                 y -= 30f;
             }
         }
@@ -371,16 +384,16 @@ public partial class YardCraft : MonoBehaviour
                 top = Mathf.Min(blocked.y + blocked.height + 8f, Mathf.Max(edge, sh - edge - 120f));
         }
         float maxHeight = Mathf.Max(100f, (sh - edge - top) / scale);
-        bool scrolling = knownContentHeight + 56f > maxHeight;
+        bool scrolling = knownContentHeight + 64f > maxHeight;
         float footer = scrolling ? 42f : 16f;
-        float height = Mathf.Min(knownContentHeight + 40f + footer, maxHeight);
+        float height = Mathf.Min(knownContentHeight + 48f + footer, maxHeight);
         rt.sizeDelta = new Vector2(width, height);
         rt.localScale = new Vector3(scale, scale, 1f);
         x = Mathf.Clamp(x, edge, Mathf.Max(edge, sw - edge - width * scale));
         top = Mathf.Clamp(top, edge, Mathf.Max(edge, sh - edge - height * scale));
         rt.anchoredPosition = new Vector2(x, -top);
 
-        float viewHeight = Mathf.Max(1f, height - 40f - footer);
+        float viewHeight = Mathf.Max(1f, height - 48f - footer);
         knownViewport.sizeDelta = new Vector2(width, viewHeight);
         float maxScroll = Mathf.Max(0f, knownContentHeight - viewHeight);
         Vector3 mouse = Input.mousePosition;

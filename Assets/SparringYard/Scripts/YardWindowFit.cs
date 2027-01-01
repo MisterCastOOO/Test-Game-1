@@ -119,6 +119,28 @@ public static class YardWindowFit
         }
     }
 
+    // Collects open inventory and container bounds, including their protruding headers.
+    public static void CollectOpenWindowRects(YardPack pack, List<Rect> results)
+    {
+        if (pack == null) return;
+        RectTransform p = pack.PanelRoot;
+        if (pack.IsOpen && p != null) results.Add(WindowRect(p));
+        for (int i = 0; i < sides.Count; i++)
+        {
+            RectTransform s = sides[i];
+            if (s != null && s.gameObject.activeInHierarchy) results.Add(WindowRect(s));
+        }
+    }
+
+    static Rect WindowRect(RectTransform rt)
+    {
+        float sx = rt.localScale.x;
+        float sy = rt.localScale.y;
+        float header = 6f * sy;
+        return new Rect(rt.anchoredPosition.x, -rt.anchoredPosition.y - header,
+                        rt.sizeDelta.x * sx, rt.sizeDelta.y * sy + header);
+    }
+
     static void Set(RectTransform rt, Vector2 pos, float scale)
     {
         if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;

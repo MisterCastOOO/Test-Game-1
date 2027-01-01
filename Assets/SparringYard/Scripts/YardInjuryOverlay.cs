@@ -362,9 +362,8 @@ public class YardInjuryOverlay : MonoBehaviour
         // The art assumes a bottom-center player pivot. This player's root is at the
         // body's center; the drawn sprite is offset down to the feet.
         if (source != null) feet = player.transform.InverseTransformPoint(source.transform.position);
-        // Measured idle tops: bare head 27-28 px, helmet 28-29 px above the feet.
-        // West uses the flipped east sprites. Four pixels raise the stars in every direction,
-        // and the helmet adds one more because its top is generally one pixel higher.
+        // Body and helmet sprites reach at most 30 px above the feet in every direction and animation.
+        // Every star frame has at least 1 transparent pixel at its bottom, so a 29 px base clears all frames.
         YardTuning.InjuryOverlayGroup t = Tuning;
         float starY = t.starsHeight;
         if (player.WearingHelmet) starY += t.starsHelmetExtraHeight;

@@ -1999,9 +1999,9 @@ public class PickingGroup
         public float headSevereIntensity = 1f;
         [Tooltip("Multiplier for the head ghost mask's own alpha.")] public float ghostIntensity = 1f;
         [Tooltip("Daze star height above the drawn character's feet, in units (16 pixels = 1 unit).")]
-        public float starsHeight = 1.5625f;
-        [Tooltip("Additional height while a helmet is equipped. All four directions can overlap the helmet without it.")]
-        public float starsHelmetExtraHeight = 0.0625f;
+        public float starsHeight = 1.8125f;
+        [Tooltip("Additional height while a helmet is equipped. The default base height clears every frame with or without a helmet.")]
+        public float starsHelmetExtraHeight = 0f;
         [Tooltip("Directional adjustment added to the daze star height.")] public float starsSouthOffset = 0f;
         [Tooltip("Directional adjustment added to the daze star height.")] public float starsNorthOffset = 0f;
         [Tooltip("Directional adjustment added to the daze star height.")] public float starsEastOffset = 0f;

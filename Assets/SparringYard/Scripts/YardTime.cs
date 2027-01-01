@@ -118,6 +118,7 @@ public class YardTime : MonoBehaviour
             RectTransform rt = Current.clock.rectTransform;
             if (rt.lossyScale.y > 0.0001f) canvasScale = rt.lossyScale.y;
             size = rt.sizeDelta;
+            pos = rt.anchoredPosition;
         }
         float width = size.x * canvasScale;
         return new Rect(Screen.width + pos.x * canvasScale - width, -pos.y * canvasScale,
@@ -138,6 +139,42 @@ public class YardTime : MonoBehaviour
         string suffix = YardWeather.Current != null ? "   " + YardWeather.DisplayName : "";
         clock.text = "Day " + Day + "   " + Hour.ToString("00") + ":" + Minute.ToString("00") + suffix;
         clock.rectTransform.anchoredPosition = ClockPosition();
+        FitClock();
+    }
+
+    void LateUpdate()
+    {
+        if (clock != null) UpdateClockText();
+    }
+
+    void FitClock()
+    {
+        RectTransform rt = clock.rectTransform;
+        float scale = rt.lossyScale.x;
+        if (scale <= 0.0001f)
+            scale = Mathf.Sqrt(Mathf.Max(1f, Screen.width) / 1920f * Mathf.Max(1f, Screen.height) / 1080f);
+        const float padding = 8f;
+        Vector2 pos = ClockPosition();
+        // Keep the right edge safely inside the screen at every resolution.
+        pos.x = Mathf.Min(pos.x, -16f / scale);
+        rt.anchoredPosition = pos;
+        float available = Mathf.Max(1f, Screen.width / scale + pos.x - 16f / scale);
+
+        clock.alignment = TextAnchor.UpperRight;
+        clock.fontSize = 22;
+        float preferred = clock.preferredWidth;
+        while (preferred + 2f * padding > available && clock.fontSize > 12)
+        {
+            clock.fontSize--;
+            preferred = clock.preferredWidth;
+        }
+        float width = Mathf.Min(available, Mathf.Max(600f, preferred + 2f * padding));
+        clock.horizontalOverflow = HorizontalWrapMode.Wrap;
+        Vector2 size = new Vector2(width, 32f);
+        if (rt.sizeDelta != size) rt.sizeDelta = size;
+        float height = Mathf.Max(32f, clock.preferredHeight + 4f);
+        size = new Vector2(width, height);
+        if (rt.sizeDelta != size) rt.sizeDelta = size;
     }
 
     public static void Set(string id, float value)
@@ -281,5 +318,6 @@ public class YardTime : MonoBehaviour
         rt.anchoredPosition = ClockPosition();
         rt.sizeDelta = new Vector2(360f, 32f);
         clock.text = "Day 1   06:00";
+        UpdateClockText();
     }
 }
