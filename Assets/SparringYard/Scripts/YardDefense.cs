@@ -151,6 +151,14 @@ public class YardDefense : MonoBehaviour
         if (walker == null) walker = GetComponent<TopDownWalker>();
         if (walker == null) return;
 
+        if (YardPauseMenu.BlocksInput)
+        {
+            decidedFrame = Time.frameCount;
+            action = RightAction.Menu;
+            ReleaseBlock();
+            return;
+        }
+
         if (decidedFrame != Time.frameCount)
         {
             decidedFrame = Time.frameCount;

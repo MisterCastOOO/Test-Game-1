@@ -31,7 +31,7 @@ public class YardSkills : MonoBehaviour
     // Also swallow input on the frame the panel closes.
     public static bool BlocksInput
     {
-        get { return current != null && (current.open || current.changedFrame == Time.frameCount); }
+        get { return YardPauseMenu.BlocksInput || (current != null && (current.open || current.changedFrame == Time.frameCount)); }
     }
 
     static YardTuning.SkillsGroup T { get { return YardTuning.Current.skills; } }
@@ -174,6 +174,7 @@ public class YardSkills : MonoBehaviour
 
     void Update()
     {
+        if (YardPauseMenu.BlocksInput) return;
         if (!Input.GetKeyDown(KeyCode.K)) return;
         if (open)
         {

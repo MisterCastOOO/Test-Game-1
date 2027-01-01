@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -91,7 +92,7 @@ public class YardMainMenu : MonoBehaviour
         Label(newGamePanel.transform, "New Game", 52, Gold, new Vector2(0f, 230f), new Vector2(700f, 70f), FontStyle.Bold);
         Label(newGamePanel.transform, "A new game replaces the saved slot.", 22, Ink, new Vector2(0f, 160f), new Vector2(700f, 36f), FontStyle.Normal);
 
-        GameObject field = Panel(newGamePanel.transform, new Vector2(0f, 65f), new Vector2(480f, 64f));
+        GameObject field = Panel(newGamePanel.transform, new Vector2(-105f, 65f), new Vector2(490f, 64f));
         seedInput = field.AddComponent<InputField>();
         Text inputText = Label(field.transform, "", 28, Ink, Vector2.zero, new Vector2(440f, 56f), FontStyle.Normal);
         Text placeholder = Label(field.transform, "Seed (optional)", 28, new Color(Ink.r, Ink.g, Ink.b, 0.55f), Vector2.zero, new Vector2(440f, 56f), FontStyle.Italic);
@@ -103,8 +104,11 @@ public class YardMainMenu : MonoBehaviour
         seedInput.textComponent = inputText;
         seedInput.placeholder = placeholder;
         seedInput.lineType = InputField.LineType.SingleLine;
-        seedInput.characterLimit = 40;
-        Label(newGamePanel.transform, "Leave blank for a new world, or enter a seed to replay one.", 22, Ink, new Vector2(0f, 5f), new Vector2(740f, 36f), FontStyle.Normal);
+        YardTuning.SeedMenuGroup seedTuning = YardTuning.Current.seedMenu;
+        // Always leave room for any numeric 32-bit seed shown in the pause menu.
+        seedInput.characterLimit = seedTuning != null ? Mathf.Clamp(seedTuning.maxSeedLength, 11, 200) : 40;
+        Button(newGamePanel.transform, "Random", new Vector2(255f, 65f), RandomSeed, 200f);
+        Label(newGamePanel.transform, "Leave blank for a new world, or enter a number or text to replay one.", 22, Ink, new Vector2(0f, 5f), new Vector2(740f, 36f), FontStyle.Normal);
         Button(newGamePanel.transform, "Start", new Vector2(0f, -90f), NewGame);
         Button(newGamePanel.transform, "Back", new Vector2(0f, -180f), ShowHome);
         newGamePanel.SetActive(false);
@@ -137,6 +141,7 @@ public class YardMainMenu : MonoBehaviour
             "One item      right click\n" +
             "Move a stack  Shift click, into the top open slot\n" +
             "Zoom          scroll wheel\n" +
+            "Pause         " + (YardPauseMenu.PauseKey == KeyCode.Escape ? "Esc" : YardPauseMenu.PauseKey.ToString()) + ", also shows the world seed\n" +
             "Skip an hour  [ and ]";
     }
 
@@ -152,6 +157,21 @@ public class YardMainMenu : MonoBehaviour
         settings.SetActive(false);
         seedInput.text = "";
         newGamePanel.SetActive(true);
+    }
+
+    void RandomSeed()
+    {
+        // Only fill the box. The saved game is replaced only when Start is clicked.
+        int previous;
+        bool hadPrevious = YardSave.SavedWorldSeed(out previous);
+        int shown;
+        bool hasShown = YardWorldGen.TryParseSeed(seedInput.text, out shown);
+        int seed;
+        do
+        {
+            seed = YardSave.RollWorldSeed(previous, hadPrevious);
+        } while (hasShown && seed == shown);
+        seedInput.text = seed.ToString(CultureInfo.InvariantCulture);
     }
 
     void NewGame()
@@ -214,9 +234,9 @@ public class YardMainMenu : MonoBehaviour
         return label;
     }
 
-    void Button(Transform parent, string text, Vector2 pos, UnityEngine.Events.UnityAction click)
+    void Button(Transform parent, string text, Vector2 pos, UnityEngine.Events.UnityAction click, float width = 360f)
     {
-        var go = Panel(parent, pos, new Vector2(360f, 64f));
+        var go = Panel(parent, pos, new Vector2(width, 64f));
         var image = go.GetComponent<Image>();
         image.color = Wood;
         var button = go.AddComponent<Button>();
@@ -228,7 +248,7 @@ public class YardMainMenu : MonoBehaviour
         colors.selectedColor = Wood;
         button.colors = colors;
         button.onClick.AddListener(click);
-        var label = Label(go.transform, text, 28, Ink, Vector2.zero, new Vector2(340f, 64f), FontStyle.Bold);
+        var label = Label(go.transform, text, 28, Ink, Vector2.zero, new Vector2(width - 20f, 64f), FontStyle.Bold);
         label.alignment = TextAnchor.MiddleCenter;
     }
 
