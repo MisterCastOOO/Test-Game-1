@@ -380,7 +380,7 @@ public partial class YardChunks : MonoBehaviour
         if (debug == null || !debug.debugWorldEdgeTeleport || !UsesBiomes || player == null) return;
         if (YardDeath.InDeath || YardWorldMap.BlocksInput) return;
         bool toEdge = Input.GetKeyDown(KeyCode.F6);
-        bool toSpawn = Input.GetKeyDown(KeyCode.F9);
+        bool toSpawn = Input.GetKeyDown(KeyCode.F7);
         if (!toEdge && !toSpawn) return;
 
         Vector2 target;

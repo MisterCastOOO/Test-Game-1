@@ -1280,8 +1280,9 @@ public partial class YardPack : MonoBehaviour
         defs["campWall"] = new Def { name = "Wood wall", kind = "place", color = new Color(0.46f, 0.30f, 0.16f), mark = "Wl", stack = true };
         defs["campDoor"] = new Def { name = "Wood door", kind = "place", color = new Color(0.58f, 0.40f, 0.22f), mark = "Dr", stack = true };
         defs["campBed"] = new Def { name = "Camp bed", kind = "place", color = new Color(0.56f, 0.24f, 0.20f), mark = "Bd", stack = true };
-        defs["campChest"] = new Def { name = "Storage chest", kind = "place", color = new Color(0.52f, 0.36f, 0.18f), mark = "Ch", stack = true };
-        defs["campBench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.48f, 0.34f, 0.20f), mark = "Wb", stack = true };
+        // Legacy aliases kept for save migration (camp-building -> workbench-recipes unification).
+        defs["campChest"] = new Def { name = "Chest", kind = "place", color = new Color(0.52f, 0.34f, 0.16f), mark = "CH", stack = true };
+        defs["campBench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.62f, 0.42f, 0.22f), mark = "W", stack = true };
         defs["workbench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.62f, 0.42f, 0.22f), mark = "W", stack = true };
         defs["chest"] = new Def { name = "Chest", kind = "place", color = new Color(0.52f, 0.34f, 0.16f), mark = "CH", stack = true };
         YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;

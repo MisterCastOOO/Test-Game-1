@@ -43,8 +43,6 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "campWall", needs = new[] { "log", "thatch" }, counts = new[] { 1, 1 } },
         new Recipe { id = "campDoor", needs = new[] { "log", "thatch" }, counts = new[] { 2, 2 } },
         new Recipe { id = "campBed", needs = new[] { "log", "thatch" }, counts = new[] { 2, 6 } },
-        new Recipe { id = "campChest", needs = new[] { "log" }, counts = new[] { 8 } },
-        new Recipe { id = "campBench", needs = new[] { "log" }, counts = new[] { 10 } },
         new Recipe { id = "starter", needs = new[] { "flint", "stone" }, counts = new[] { 1, 1 } },
         new Recipe { id = "shield", needs = new[] { "log", "twig", "thatch" }, counts = new[] { 0, 0, 0 } },
         new Recipe { id = "crudeAxe", needs = new[] { "stick", "stone", "thatch" }, counts = new[] { 2, 2, 1 } },

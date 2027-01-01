@@ -343,7 +343,7 @@ public partial class YardHud : MonoBehaviour
         crt.anchorMin = new Vector2(1f, 1f);
         crt.anchorMax = new Vector2(1f, 1f);
         crt.pivot = new Vector2(1f, 1f);
-        crt.anchoredPosition = new Vector2(-28f, -444f);
+        crt.anchoredPosition = new Vector2(-28f, -556f);
         crt.sizeDelta = new Vector2(360f, 36f);
         statusGo.SetActive(false);
 
@@ -364,7 +364,7 @@ public partial class YardHud : MonoBehaviour
         mrt.anchorMin = new Vector2(1f, 1f);
         mrt.anchorMax = new Vector2(1f, 1f);
         mrt.pivot = new Vector2(1f, 1f);
-        mrt.anchoredPosition = new Vector2(-28f, -444f);
+        mrt.anchoredPosition = new Vector2(-28f, -592f);
         mrt.sizeDelta = new Vector2(360f, 36f);
         mindStatus.text = "Mind: Steady";
     }

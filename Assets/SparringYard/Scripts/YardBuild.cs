@@ -77,7 +77,7 @@ public class YardBuild : MonoBehaviour
     public static bool IsBuildItem(string itemId)
     {
         return itemId == "campWall" || itemId == "campDoor" || itemId == "campBed"
-            || itemId == "campChest" || itemId == "campBench";
+            ;
     }
 
     public static string KindToItemId(PieceKind k)
@@ -87,8 +87,8 @@ public class YardBuild : MonoBehaviour
             case PieceKind.Wall: return "campWall";
             case PieceKind.Door: return "campDoor";
             case PieceKind.Bed: return "campBed";
-            case PieceKind.Chest: return "campChest";
-            case PieceKind.Workbench: return "campBench";
+            case PieceKind.Chest: return "chest";
+            case PieceKind.Workbench: return "workbench";
             default: return "campWall";
         }
     }
@@ -327,8 +327,9 @@ public class YardBuild : MonoBehaviour
 
         YardPack pack = Object.FindObjectOfType<YardPack>();
         bool packOpen = pack != null && pack.IsOpen;
-        if (near && Input.GetKeyDown(KeyCode.E) && !YardSkills.BlocksInput && !YardCamp.ClaimedE
-            && !YardDeathBag.ClaimedE && !ClaimedE && !packOpen && !YardAct.IsOpen)
+        if (near && Input.GetKeyDown(KeyCode.E) && !YardInteract.BlocksWorldE && !YardCamp.ClaimedE
+            && !YardDeathBag.ClaimedE && !YardLootBody.ClaimedE && !ClaimedE && !packOpen && !YardAct.IsOpen
+            && !YardInteract.HasCloserTarget(this, walker.Feet(), Vector2.Distance(transform.position, walker.Feet())))
         {
             buildClaimFrame = Time.frameCount;
             if (kind == PieceKind.Door)

@@ -264,11 +264,20 @@ public static class YardEnemySight
 {
     public static bool Notices(Vector2 observer, float baseRangeTiles)
     {
-        TopDownWalker player = Object.FindObjectOfType<TopDownWalker>();
-        if (player == null || !player.Alive) return false;
-        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
-        float range = Mathf.Max(0f, baseRangeTiles) * tile;
-        return ((Vector2)player.transform.position - observer).sqrMagnitude <= range * range;
+        return YardDetection.NoticesPlayer(observer, baseRangeTiles);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void RegisterArrowTargets()
+    {
+        YardArrowTargets.Register((hit, damage) =>
+        {
+            if (hit == null) return false;
+            YardActor actor = hit.GetComponent<YardActor>();
+            if (actor == null || !actor.Alive) return false;
+            actor.Hit(damage);
+            return true;
+        });
     }
 }
 

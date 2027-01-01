@@ -371,7 +371,7 @@ public class YardCamp : MonoBehaviour
         claimed = false;
         if (YardDeathBag.ClaimedE || YardLootBody.ClaimedE) return;
         if (!Input.GetKeyDown(KeyCode.E)) return;
-        if (YardSkills.BlocksInput || YardWorldMap.BlocksInput)
+        if (YardInteract.BlocksWorldE)
         {
             claimed = true;
             claimFrame = Time.frameCount;
@@ -391,6 +391,7 @@ public class YardCamp : MonoBehaviour
         YardCamp nearest = NearestAny();
         if (nearest == null || !nearest.Near()) return;
         if (chest != null && ChestCloser(chest, nearest)) return;
+        if (player != null && YardInteract.HasCloserTarget(nearest, player.transform.position, Vector2.Distance(nearest.transform.position, player.transform.position))) return;
         nearest.Open();
         claimed = true;
         claimFrame = Time.frameCount;
@@ -566,6 +567,7 @@ public class YardCamp : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape) || (Input.GetMouseButtonDown(1) && YardDefense.CancelsMove))
         {
+            if (Input.GetKeyDown(KeyCode.Escape)) YardInteract.ConsumeEsc();
             moving = null;
             return;
         }
@@ -595,6 +597,7 @@ public class YardCamp : MonoBehaviour
 
     public void ExtinguishKeepFuel()
     {
+        Burn();
         if (stage != Stage.Lit) return;
         stage = Stage.Burnt;
         if (body != null && burnt != null) body.sprite = burnt;

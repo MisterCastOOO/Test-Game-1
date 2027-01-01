@@ -114,7 +114,7 @@ public partial class YardPack
     {
         if (dropPending)
         {
-            if (Time.frameCount != dropOpenedFrame && Input.GetKeyDown(KeyCode.Escape)) CancelDropPicker();
+            if (Time.frameCount != dropOpenedFrame && Input.GetKeyDown(KeyCode.Escape)) { YardInteract.ConsumeEsc(); CancelDropPicker(); }
             return;
         }
         if (!open)

@@ -67,7 +67,13 @@ public class YardPauseMenu : MonoBehaviour
         }
         // Escape already cancels moving a campfire. Keep that action first.
         // Campfires ignore Escape during death, so allow the pause menu to open then.
-        if (PauseKey == KeyCode.Escape && YardCamp.IsMoving && !YardSkills.BlocksInput && !YardDeath.InDeath) return;
+        if (PauseKey == KeyCode.Escape)
+        {
+            if (YardInteract.EscConsumed || YardWorldMap.BlocksInput) return;
+            YardPack pack = FindObjectOfType<YardPack>();
+            if (pack != null && (pack.DropPickerOpen || pack.Holding)) return;
+            if (YardCamp.IsMoving && !YardSkills.BlocksInput && !YardDeath.InDeath) return;
+        }
         Pause();
     }
 
