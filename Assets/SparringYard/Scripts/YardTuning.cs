@@ -947,16 +947,54 @@ public class YardTuning : ScriptableObject
         public int cellGutter = 2;
 
         [Tooltip("Columns in the player's pack grid.")]
-        public int packCols = 8;
+        public int packCols = 10;
 
         [Tooltip("Rows in the player's pack grid.")]
-        public int packRows = 6;
+        public int packRows = 8;
 
         [Tooltip("Columns in a chest grid.")]
         public int chestCols = 10;
 
         [Tooltip("Rows in a chest grid.")]
         public int chestRows = 7;
+
+        [Header("Inventory Window Art")]
+        [Tooltip("Inventory window width in pixels (mockup: 960).")]
+        public float windowWidth = 960f;
+        [Tooltip("Inventory window height in pixels (mockup: 730).")]
+        public float windowHeight = 730f;
+        [Tooltip("Window frame nine-slice border in pixels.")]
+        public float windowBorder = 24f;
+        [Tooltip("Gap between the frame border and the window contents in pixels.")]
+        public float contentInset = 14f;
+        [Tooltip("Top margin of the inventory window, leaving room for the always-visible hotbar above it.")]
+        public float windowTop = 84f;
+        [Tooltip("Left margin of the inventory window, leaving room for a chest to open beside it.")]
+        public float windowLeft = 24f;
+        [Tooltip("Equipment slot column width in pixels.")]
+        public float equipColumn = 100f;
+        [Tooltip("Gap between equipment columns and rows in pixels.")]
+        public float equipGap = 8f;
+        [Tooltip("Gap between the equipment panel and the backpack grid in pixels.")]
+        public float equipToPackGap = 22f;
+        [Tooltip("Header plate width in pixels.")]
+        public float headerWidth = 260f;
+        [Tooltip("Header plate height in pixels.")]
+        public float headerHeight = 30f;
+        [Tooltip("Close button size in pixels.")]
+        public float closeButtonSize = 22f;
+        [Tooltip("Stack-count digit sprite width in pixels.")]
+        public float digitWidth = 7f;
+        [Tooltip("Stack-count digit sprite height in pixels.")]
+        public float digitHeight = 9f;
+        [Tooltip("Horizontal advance per stack-count digit in pixels.")]
+        public float digitAdvance = 6f;
+        [Tooltip("Weight bar height in pixels.")]
+        public float weightBarHeight = 16f;
+        [Tooltip("Recipe columns shown in the crafting area inside the inventory window.")]
+        public int craftColumns = 3;
+        [Tooltip("Height of one crafting recipe row in pixels.")]
+        public float craftRowHeight = 30f;
 
         [Tooltip("Maximum count per stack for stackable items.")]
         public int stackLimit = 99;
