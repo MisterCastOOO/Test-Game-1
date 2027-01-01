@@ -3,6 +3,16 @@ using UnityEngine;
 [DefaultExecutionOrder(120)]
 public class YardStone : MonoBehaviour
 {
+    void OnEnable()
+    {
+        YardSolids.Add(YardSolids.Stones, this);
+    }
+
+    void OnDisable()
+    {
+        YardSolids.Remove(YardSolids.Stones, this);
+    }
+
     SpriteRenderer body;
     TextMesh prompt;
     MeshRenderer promptRend;
@@ -67,8 +77,9 @@ public class YardStone : MonoBehaviour
     {
         YardStone best = null;
         float bestD = tile * 1.15f;
-        foreach (YardStone stone in Object.FindObjectsOfType<YardStone>())
+        foreach (YardStone stone in YardSolids.Stones)
         {
+            if (stone == null) continue;
             if (stone.taken || player == null) continue;
             float d = Vector2.Distance(stone.transform.position, player.transform.position);
             if (d <= bestD)

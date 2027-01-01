@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 public class YardScatter : MonoBehaviour
 {
     readonly List<SpriteRenderer> trees = new List<SpriteRenderer>();
+    readonly List<YardTree> treeStates = new List<YardTree>();
     TopDownWalker player;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Spawn()
@@ -108,7 +109,11 @@ public class YardScatter : MonoBehaviour
                 if (blocked) continue;
                 Vector2 tiles = (p - (Vector2)origin) / tile;
                 SpriteRenderer sr = Place(name, origin, tiles, tile, sprite, height, kind, nativeScale);
-                if (kind == "tree" && sr != null) trees.Add(sr);
+                if (kind == "tree" && sr != null)
+                {
+                    trees.Add(sr);
+                    treeStates.Add(sr.GetComponent<YardTree>());
+                }
                 taken.Add(new Vector4(p.x, p.y, need, 0f));
             }
         }
@@ -123,7 +128,7 @@ public class YardScatter : MonoBehaviour
             SpriteRenderer sr = trees[i];
             if (sr == null || sr.sprite == null) continue;
             sr.sortingOrder = YardFit.FootOrder(sr.bounds.min.y);
-            YardTree felled = sr.GetComponent<YardTree>();
+            YardTree felled = i < treeStates.Count ? treeStates[i] : sr.GetComponent<YardTree>();
             if (felled != null && felled.Down)
             {
                 Color solid = sr.color;
