@@ -59,9 +59,9 @@ public class YardBush : MonoBehaviour
         YardTuning.FarmingGroup farm = YardTuning.Current.farming != null ? YardTuning.Current.farming : new YardTuning.FarmingGroup();
         if (Random.Range(0f, 1f) < farm.wildSeedDropChance)
         {
-            string seedId = Random.Range(0f, 1f) < 0.5f ? "turnipSeed" : "wheatSeed";
+            string seedId = Random.Range(0f, 1f) < farm.wheatSeedShare ? "turnipSeed" : "wheatSeed";
             float ang = Random.Range(0f, 360f) * Mathf.Deg2Rad;
-            YardTwig.Spawn(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), seedId, "Items/Thatch", 0.35f);
+            YardTwig.Spawn(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), seedId, "Items/Thatch", farm.seedDropLengthTiles);
         }
     }
 

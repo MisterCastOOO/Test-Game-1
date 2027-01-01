@@ -651,6 +651,12 @@ public class YardChunks : MonoBehaviour
             YardTwig.ActiveDrops.RemoveAt(i);
             if (drop != null) Destroy(drop.gameObject);
         }
+        for (int i = YardFarmPlot.ActivePlots.Count - 1; i >= 0; i--)
+        {
+            YardFarmPlot plot = YardFarmPlot.ActivePlots[i];
+            YardFarmPlot.ActivePlots.RemoveAt(i);
+            if (plot != null) Destroy(plot.gameObject);
+        }
 
         int restoredSeed;
         int restoredGenerator;

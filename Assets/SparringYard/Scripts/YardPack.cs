@@ -1579,21 +1579,12 @@ public partial class YardPack : MonoBehaviour
         return false;
     }
 
-    // Checks whether two item grants (e.g. harvested crops + seed) can both fit in hotbar/bag.
+    // Checks whether two item grants (e.g. harvested crops + seed) fit in the backpack, where Give writes.
     public bool HasFitForTwo(string idA, int countA, string idB, int countB)
     {
         int freeSlots = 0;
         bool hasA = false;
         bool hasB = false;
-        for (int i = 0; i < hot.Length; i++)
-        {
-            if (hot[i] == null) freeSlots++;
-            else
-            {
-                if (hot[i].id == idA) hasA = true;
-                if (hot[i].id == idB) hasB = true;
-            }
-        }
         for (int i = 0; i < bag.Length; i++)
         {
             if (bag[i] == null) freeSlots++;

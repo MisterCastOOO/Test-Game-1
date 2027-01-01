@@ -201,6 +201,12 @@ public static class YardWorldGen
         return s;
     }
 
+    public static bool IsVisibleWater(int seed, Vector2 world, float tile, float threshold)
+    {
+        float t = Mathf.Max(0.0001f, tile);
+        return At(seed, world.x / t, world.y / t).water >= threshold;
+    }
+
     public static bool IsDeepWater(int seed, Vector2 world, float tile)
     {
         float t = Mathf.Max(0.0001f, tile);

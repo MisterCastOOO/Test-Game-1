@@ -272,6 +272,7 @@ public static class YardSave
         slot.volume = Volume();
         if (!WriteSlot(slot)) return false;
         savedCreated = slot.created;
+        YardFarmPlot.WaterChargesLeft = 0;
         pendingNewWorld = true;
         pendingNewSeed = seed;
         LoadFailed = false;
@@ -344,8 +345,8 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
-        slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
         }
+        slot.farmWaterCharges = YardFarmPlot.WaterChargesLeft;
 
         if (YardChunks.Current != null)
         {
@@ -395,8 +396,8 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
-        YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
         }
+        YardFarmPlot.WaterChargesLeft = Mathf.Max(0, slot.farmWaterCharges);
 
         if (YardChunks.Current != null)
         {

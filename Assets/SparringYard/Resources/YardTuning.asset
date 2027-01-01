@@ -286,3 +286,9 @@ MonoBehaviour:
     hoeTwigCost: 3
     hoeStoneCost: 2
     hoeThatchCost: 1
+    labelCharacterSize: 0.06
+    waterTileThreshold: 0.35
+    wheatSeedShare: 0.5
+    seedDropLengthTiles: 0.35
+    sproutStageEnd: 0.33
+    shootStageEnd: 0.66

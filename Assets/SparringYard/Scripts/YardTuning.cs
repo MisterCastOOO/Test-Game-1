@@ -942,6 +942,12 @@ public class YardTuning : ScriptableObject
         public int hoeTwigCost = 3;
         public int hoeStoneCost = 2;
         public int hoeThatchCost = 1;
+        public float labelCharacterSize = 0.06f;
+        public float waterTileThreshold = 0.35f;
+        public float wheatSeedShare = 0.5f;
+        public float seedDropLengthTiles = 0.35f;
+        public float sproutStageEnd = 0.33f;
+        public float shootStageEnd = 0.66f;
     }
 
     public DefenseGroup defense = new DefenseGroup();

@@ -90,14 +90,18 @@ public class YardFarmPlot : MonoBehaviour
         var labelGo = new GameObject("Label");
         labelGo.transform.SetParent(transform, false);
         labelGo.transform.localPosition = new Vector3(0f, 0.62f, 0f);
-        labelGo.transform.localScale = Vector3.one * 0.055f;
+        labelGo.transform.localScale = Vector3.one;
         label = labelGo.AddComponent<TextMesh>();
+        label.characterSize = YardTuning.Current.farming != null ? YardTuning.Current.farming.labelCharacterSize : 0.06f;
+        Font builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (builtin == null) builtin = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (builtin != null) label.font = builtin;
         label.alignment = TextAlignment.Center;
         label.anchor = TextAnchor.LowerCenter;
         label.fontSize = 36;
         label.color = new Color(0.98f, 0.96f, 0.88f, 1f);
         labelRend = labelGo.GetComponent<MeshRenderer>();
-        if (labelRend != null) labelRend.sortingOrder = 500;
+        if (labelRend != null) labelRend.sortingOrder = 16000;
         labelGo.SetActive(false);
 
         if (YardTime.Current != null) seenMinutes = YardTime.Current.GameMinutes;
@@ -115,8 +119,8 @@ public class YardFarmPlot : MonoBehaviour
             }
             else if (now < seenMinutes)
             {
-                // Do not reverse growth or watering if the clock moves backward.
-                seenMinutes = now;
+                // Keep the latest time already counted, so moving the clock back and
+                // forward again neither reverses growth nor counts the same time twice.
             }
             else if (now > seenMinutes)
             {
@@ -191,8 +195,8 @@ public class YardFarmPlot : MonoBehaviour
         float req = Mathf.Max(1f, RequiredGrowMinutes(cropId));
         float frac = Mathf.Clamp01(growthMinutes / req);
         if (frac >= 0.999f) return 3;
-        if (frac >= 0.66f) return 2;
-        if (frac >= 0.33f) return 1;
+        if (frac >= FarmingTuning().shootStageEnd) return 2;
+        if (frac >= FarmingTuning().sproutStageEnd) return 1;
         return 0;
     }
 
@@ -216,8 +220,21 @@ public class YardFarmPlot : MonoBehaviour
         }
     }
 
+    void SyncTime()
+    {
+        if (YardTime.Current == null) return;
+        float now = YardTime.Current.GameMinutes;
+        if (seenMinutes < 0f) seenMinutes = now;
+        else if (now > seenMinutes)
+        {
+            AdvanceTime(now - seenMinutes);
+            seenMinutes = now;
+        }
+    }
+
     public YardSave.FarmPlotData Capture()
     {
+        SyncTime();
         return new YardSave.FarmPlotData
         {
             x = transform.position.x,
@@ -229,8 +246,17 @@ public class YardFarmPlot : MonoBehaviour
         };
     }
 
+    public static bool Occupies(Vector2 at)
+    {
+        float minDist = Mathf.Max(0.0001f, YardFit.TileWorld()) * 0.72f;
+        for (int i = 0; i < ActivePlots.Count; i++)
+            if (ActivePlots[i] != null && Vector2.Distance(ActivePlots[i].transform.position, at) < minDist) return true;
+        return false;
+    }
+
     public static YardFarmPlot Restore(YardSave.FarmPlotData data, float currentGameMinutes, Transform parent = null)
     {
+        if (data == null) return null;
         var go = new GameObject("FarmPlot");
         if (parent != null) go.transform.SetParent(parent, false);
         go.transform.position = new Vector3(data.x, data.y, 0f);
@@ -241,8 +267,8 @@ public class YardFarmPlot : MonoBehaviour
 
     void ApplySaved(YardSave.FarmPlotData data, float currentGameMinutes)
     {
-        cropId = string.IsNullOrEmpty(data.cropId) ? "" : data.cropId;
-        growthMinutes = Mathf.Max(0f, data.growthMinutes);
+        cropId = data.cropId == "turnip" || data.cropId == "wheat" ? data.cropId : "";
+        growthMinutes = cropId.Length > 0 ? Mathf.Clamp(data.growthMinutes, 0f, RequiredGrowMinutes(cropId)) : 0f;
         waterLeftMinutes = Mathf.Max(0f, data.waterLeftMinutes);
         seenMinutes = data.lastGameMinutes >= 0f ? data.lastGameMinutes : currentGameMinutes;
         if (currentGameMinutes > seenMinutes)
@@ -265,7 +291,9 @@ public class YardFarmPlot : MonoBehaviour
             YardHud.ShowMessage("Move closer to till that tile.");
             return false;
         }
-        if (YardChunks.Current != null && YardChunks.Current.IsDeepWater(at))
+        YardChunks chunks = YardChunks.Current;
+        if (chunks != null && (chunks.IsDeepWater(at) || (chunks.UsesBiomes &&
+            YardWorldGen.IsVisibleWater(chunks.WorldSeed, at, tile, tune.waterTileThreshold))))
         {
             YardHud.ShowMessage("You cannot till water.");
             return false;
@@ -291,6 +319,8 @@ public class YardFarmPlot : MonoBehaviour
             if (YardCamp.ActiveCamps[i] != null && Vector2.Distance(YardCamp.ActiveCamps[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Trees.Count; i++)
             if (YardSolids.Trees[i] != null && Vector2.Distance(YardSolids.Trees[i].transform.position, at) < minDist) return false;
+        for (int i = 0; i < YardSolids.Stumps.Count; i++)
+            if (YardSolids.Stumps[i] != null && Vector2.Distance(YardSolids.Stumps[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Bushes.Count; i++)
             if (YardSolids.Bushes[i] != null && !YardSolids.Bushes[i].IsBroken && Vector2.Distance(YardSolids.Bushes[i].transform.position, at) < minDist) return false;
         for (int i = 0; i < YardSolids.Boulders.Count; i++)
@@ -326,9 +356,9 @@ public class YardFarmPlot : MonoBehaviour
             YardHud.ShowMessage("That plot already has a crop.");
             return false;
         }
+        plot.SyncTime();
         plot.cropId = crop;
         plot.growthMinutes = 0f;
-        plot.seenMinutes = YardTime.Current != null ? YardTime.Current.GameMinutes : 0f;
         plot.Paint();
         return true;
     }
@@ -342,6 +372,8 @@ public class YardFarmPlot : MonoBehaviour
 
     public bool Water(TopDownWalker walker, YardPack pack)
     {
+        if (this == null) return false;
+        SyncTime();
         if (walker == null) walker = Object.FindObjectOfType<TopDownWalker>();
         if (pack == null) pack = Object.FindObjectOfType<YardPack>();
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
@@ -372,7 +404,7 @@ public class YardFarmPlot : MonoBehaviour
 
     public bool Harvest(TopDownWalker walker, YardPack pack)
     {
-        if (!IsMature) return false;
+        if (this == null || !IsMature) return false;
         if (walker == null) walker = Object.FindObjectOfType<TopDownWalker>();
         if (pack == null) pack = Object.FindObjectOfType<YardPack>();
         float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
@@ -429,8 +461,35 @@ public class YardFarmPlot : MonoBehaviour
         return best;
     }
 
+    void PlantFromMenu(YardPack pack, string seedId)
+    {
+        if (this == null || pack == null || HasCrop) return;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null || !walker.Alive) return;
+        float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+        if (Vector2.Distance(walker.Feet(), transform.position) > tile * FarmingTuning().plantRangeTiles)
+        {
+            YardHud.ShowMessage("Move closer to plant.");
+            return;
+        }
+        if (!pack.Consume(seedId, 1)) return;
+        SyncTime();
+        cropId = SeedToCrop(seedId);
+        growthMinutes = 0f;
+        Paint();
+    }
+
     public void OpenMenu()
     {
+        if (YardCamp.Opened() != null || YardCamp.IsMoving || YardSleep.IsSleeping)
+        {
+            YardAct.Hide();
+            return;
+        }
+        foreach (YardChest chest in Object.FindObjectsOfType<YardChest>())
+        {
+            if (chest != null && chest.IsOpen) { YardAct.Hide(); return; }
+        }
         var choices = new List<YardAct.Choice>();
         TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
         YardPack pack = Object.FindObjectOfType<YardPack>();
@@ -439,7 +498,7 @@ public class YardFarmPlot : MonoBehaviour
         {
             choices.Add(new YardAct.Choice { label = "Harvest " + CropDisplayName(cropId), act = () => Harvest(walker, pack) });
         }
-        if (!IsWatered)
+        if (!IsWatered && !IsMature)
         {
             choices.Add(new YardAct.Choice { label = "Water plot", act = () => Water(walker, pack) });
         }
@@ -450,17 +509,7 @@ public class YardFarmPlot : MonoBehaviour
                 choices.Add(new YardAct.Choice
                 {
                     label = "Plant Turnip seeds",
-                    act = () =>
-                    {
-                        if (pack.Count("turnipSeed") > 0 && !HasCrop)
-                        {
-                            cropId = "turnip";
-                            growthMinutes = 0f;
-                            seenMinutes = YardTime.Current != null ? YardTime.Current.GameMinutes : 0f;
-                            pack.Consume("turnipSeed", 1);
-                            Paint();
-                        }
-                    }
+                    act = () => PlantFromMenu(pack, "turnipSeed")
                 });
             }
             if (pack.Count("wheatSeed") > 0)
@@ -468,20 +517,23 @@ public class YardFarmPlot : MonoBehaviour
                 choices.Add(new YardAct.Choice
                 {
                     label = "Plant Wheat seeds",
-                    act = () =>
-                    {
-                        if (pack.Count("wheatSeed") > 0 && !HasCrop)
-                        {
-                            cropId = "wheat";
-                            growthMinutes = 0f;
-                            seenMinutes = YardTime.Current != null ? YardTime.Current.GameMinutes : 0f;
-                            pack.Consume("wheatSeed", 1);
-                            Paint();
-                        }
-                    }
+                    act = () => PlantFromMenu(pack, "wheatSeed")
                 });
             }
-            choices.Add(new YardAct.Choice { label = "Clear plot", act = () => Destroy(gameObject) });
+            choices.Add(new YardAct.Choice { label = "Clear plot", act = () =>
+                {
+                    if (this == null || HasCrop) return;
+                    TopDownWalker p = Object.FindObjectOfType<TopDownWalker>();
+                    float tile = Mathf.Max(0.0001f, YardFit.TileWorld());
+                    if (p == null || !p.Alive) return;
+                    if (Vector2.Distance(p.Feet(), transform.position) > tile * FarmingTuning().tillRangeTiles)
+                    {
+                        YardHud.ShowMessage("Move closer to clear this plot.");
+                        return;
+                    }
+                    ActivePlots.Remove(this);
+                    Destroy(gameObject);
+                } });
         }
 
         if (choices.Count > 0)
