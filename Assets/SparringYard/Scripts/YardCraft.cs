@@ -92,7 +92,7 @@ public class YardCraft : MonoBehaviour
     void LateUpdate()
     {
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        bool show = pack != null && pack.IsOpen && root != null;
+        bool show = pack != null && pack.IsOpen && root != null && YardMerchant.Opened() == null;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (!show) return;
         RectTransform under = pack.PanelRoot;
@@ -204,6 +204,7 @@ public class YardCraft : MonoBehaviour
 
     public void Make(int index)
     {
+        if (YardMerchant.Opened() != null) return;
         if (index < 0 || index >= recipes.Length) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
         if (pack == null || pack.Holding) return;
@@ -259,6 +260,7 @@ public class YardCraftClick : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (YardMerchant.Opened() != null) return;
         YardCraft craft = Object.FindObjectOfType<YardCraft>();
         if (craft != null) craft.Make(index);
     }
