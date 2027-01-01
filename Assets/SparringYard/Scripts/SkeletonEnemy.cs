@@ -86,7 +86,7 @@ public class SkeletonEnemy : MonoBehaviour
             {
                 struck = true;
                 if (player != null && player.Alive && dist <= tile * 1.6f)
-                    player.Hit(YardTuning.Current.combat.skeletonDamage);
+                    player.CombatHit(YardTuning.Current.combat.skeletonDamage, transform.position);
             }
             if (attackT >= AttackLength)
             {

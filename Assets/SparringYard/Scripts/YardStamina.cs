@@ -8,6 +8,7 @@ public class YardStamina : MonoBehaviour
     float max;
     float restTime;
     bool initialized;
+    bool defenseSpent;
     bool hasSleep;
     float sleep;
 
@@ -78,6 +79,25 @@ public class YardStamina : MonoBehaviour
         return true;
     }
 
+    // A block must pay its whole cost. Otherwise the caller breaks the block.
+    public bool TryBlock(float cost)
+    {
+        Ensure();
+        RefreshMaximum();
+        cost = Mathf.Max(0f, cost);
+        if (current < cost) return false;
+        Spend(cost);
+        defenseSpent = true;
+        return true;
+    }
+
+    public void BreakBlock()
+    {
+        Ensure();
+        Spend(current);
+        defenseSpent = true;
+    }
+
     public void Run(float seconds)
     {
         Ensure();
@@ -92,6 +112,11 @@ public class YardStamina : MonoBehaviour
         Ensure();
         RefreshMaximum();
         if (seconds <= 0f) return;
+        if (defenseSpent)
+        {
+            defenseSpent = false;
+            exerted = true;
+        }
         if (exerted)
         {
             restTime = 0f;

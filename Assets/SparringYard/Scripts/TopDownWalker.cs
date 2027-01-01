@@ -181,6 +181,24 @@ public class TopDownWalker : MonoBehaviour
 
     public bool Attacking { get { return attackT > 0f; } }
     public YardStamina Stamina { get; private set; }
+    public YardDefense Defense { get; private set; }
+
+    public YardDefense EnsureDefense()
+    {
+        if (Defense == null)
+        {
+            Defense = GetComponent<YardDefense>();
+            if (Defense == null) Defense = gameObject.AddComponent<YardDefense>();
+        }
+        return Defense;
+    }
+
+    public void CancelAttack()
+    {
+        attackT = 0f;
+        SwordSwing swing = GetComponent<SwordSwing>();
+        if (swing != null) swing.Cancel();
+    }
 
     void Awake()
     {
@@ -207,6 +225,7 @@ public class TopDownWalker : MonoBehaviour
         Stamina = GetComponent<YardStamina>();
         if (Stamina == null) Stamina = gameObject.AddComponent<YardStamina>();
         Stamina.RefreshMaximum();
+        EnsureDefense();
         pixel = PixelLibrary.Ready && body != null;
         if (visual != null)
         {
@@ -307,6 +326,7 @@ public class TopDownWalker : MonoBehaviour
     void Update()
     {
         DrainNeeds();
+        EnsureDefense().Refresh();
         if (hurt > 0f)
         {
             hurt -= Time.deltaTime;
@@ -347,7 +367,7 @@ public class TopDownWalker : MonoBehaviour
         }
         Stamina.RefreshMaximum();
         bool staminaExerted = attackT > 0f;
-        if (attackPressed && attackT <= 0f && Stamina.CanExert)
+        if (attackPressed && attackT <= 0f && Stamina.CanExert && !Defense.PreventsAttack)
         {
             SwordSwing swing = GetComponent<SwordSwing>();
             bool gathering = swing != null && swing.IsGatheringSwing();
@@ -358,30 +378,19 @@ public class TopDownWalker : MonoBehaviour
             }
         }
 
-        float x = 0f;
-        float y = 0f;
-        if (attackT <= 0f)
-        {
-            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
-            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
-            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
-            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
-        }
-        if (MenusOpen())
-        {
-            x = 0f;
-            y = 0f;
-        }
+        Vector2 move = attackT <= 0f ? ReadMovement() : Vector2.zero;
+        if (MenusOpen()) move = Vector2.zero;
 
-        Vector2 move = new Vector2(x, y);
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
-        bool running = moving && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        bool blocking = Defense.Blocking;
+        bool running = moving && !blocking && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         Vector2 beforeMove = transform.position;
 
         if (moving)
         {
             float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
+            if (blocking) pace = speed * YardTuning.Current.defense.blockMoveFraction;
             transform.position += (Vector3)(move * pace * Time.deltaTime);
             walkT += Time.deltaTime;
             aim = move;
@@ -390,6 +399,12 @@ public class TopDownWalker : MonoBehaviour
         KeepOffDummy();
         KeepOffSolids();
         StayInside();
+
+        if (Defense.Blocking)
+        {
+            Defense.Refresh();
+            if (Defense.Blocking) aim = Defense.Facing;
+        }
 
         // Only drain stamina if the player actually moved while running.
         Vector2 moved = (Vector2)transform.position - beforeMove;
@@ -405,7 +420,19 @@ public class TopDownWalker : MonoBehaviour
         Stamina.Tick(Time.deltaTime, staminaExerted);
 
         if (body == null) return;
+        if (Defense.Blocking && hurt <= 0f) body.color = YardTuning.Current.defense.blockTint;
         if (pixel) ShowPixel(moving, running);
+    }
+
+    static Vector2 ReadMovement()
+    {
+        float x = 0f;
+        float y = 0f;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
+        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+        return new Vector2(x, y);
     }
 
     void ShowPixel(bool moving, bool running)
@@ -587,6 +614,17 @@ public class TopDownWalker : MonoBehaviour
         Health = Mathf.Max(0, Health - amount);
         hp = Health;
         hurt = 0.15f;
+    }
+
+    // Combat damage only. Hunger and thirst drain health separately and ignore defense.
+    // Returns the damage that remains after blocking, for wounds to check.
+    public int CombatHit(int amount, Vector2 attackerPosition)
+    {
+        if (Health <= 0) return 0;
+        int remaining = EnsureDefense().ResolveCombat(amount, attackerPosition);
+        if (remaining > 0 || (amount > 0 && remaining == amount)) Hit(remaining);
+        if (!Alive) EnsureDefense().Refresh();
+        return remaining;
     }
 
     public bool Heal(int amount)
