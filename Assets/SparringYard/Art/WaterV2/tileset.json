@@ -1,0 +1,82 @@
+{
+  "name": "Parynochia water tileset v2",
+  "review_only": true,
+  "cell_px": 32,
+  "world_tile_px": 64,
+  "display_offset_px": 16,
+  "corner_levels": 8,
+  "mask_blur_radius_cells": 1.0,
+  "corner_order": [
+    "NW",
+    "NE",
+    "SW",
+    "SE"
+  ],
+  "corner_code": "NW + 8*NE + 64*SW + 512*SE, each corner 0..7",
+  "render": "chunk",
+  "reason": "A thick bank uses distance to the shoreline, which depends on neighbouring corners. A tile keyed only by its own 4 corners cannot keep that bank continuous.",
+  "flow_directions": 8,
+  "flow_frames": 6,
+  "still_frames": 4,
+  "direction_index": {
+    "0": "east",
+    "1": "north-east",
+    "2": "north",
+    "3": "north-west",
+    "4": "west",
+    "5": "south-west",
+    "6": "south",
+    "7": "south-east"
+  },
+  "ground": "grass_v3",
+  "scene_slices": 343,
+  "smoothing": {
+    "blur_radius_cells": 1.0,
+    "corner_levels": 8,
+    "quantize": "round(blurred * 7)",
+    "threshold": 0.5,
+    "note": "Blur the binary data mask before corner lookup. 8 levels keeps diagonal banks smooth."
+  },
+  "bank": {
+    "width_px": [
+      11.5,
+      18.5
+    ],
+    "source": "true distance to shoreline",
+    "halo_px": 32
+  },
+  "flow": {
+    "directions": 8,
+    "frames": 6,
+    "assets": "flow/flow_d{dir}_f{frame}.png",
+    "pick": "Store downstream direction per data cell from the river path, or snap a stored flow-field gradient to 8 directions. Mockup uses bank-tangent oriented toward the lake."
+  },
+  "still": {
+    "frames": 4,
+    "assets": "still/still_f{frame}.png"
+  },
+  "transparent": [
+    "tiles/shore_layer.png",
+    "tiles/deep_overlay.png"
+  ],
+  "opaque": "opaque_grass_v3/shore_layer_grass_v3.png",
+  "unity": {
+    "runtime_path": "Assets/SparringYard/Resources/World/WaterV2/",
+    "resources_path": "World/WaterV2/",
+    "reference_path": "Assets/SparringYard/Art/WaterV2/",
+    "pixels_per_unit": 64,
+    "filter": "point",
+    "compression": "none",
+    "flow_assets": "World/WaterV2/flow/flow_d{dir}_f{frame}",
+    "still_assets": "World/WaterV2/still/still_f{frame}",
+    "extras": [
+      "World/WaterV2/extras/rapids_rock",
+      "World/WaterV2/extras/ford_stepping_stones"
+    ],
+    "baked_scene_reference": [
+      "World/WaterV2/shore_layer",
+      "World/WaterV2/deep_overlay"
+    ],
+    "opaque_included": false
+  }
+}
