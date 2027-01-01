@@ -94,6 +94,20 @@ public class YardSleep : MonoBehaviour
         Current.phaseT = 0f;
     }
 
+    // A rented tavern bed: same night's sleep as a sheltered bed, without needing a built shelter.
+    public static void BeginAtTavern()
+    {
+        if (Current == null || IsSleeping || !IsNight()) return;
+        TopDownWalker walker = Object.FindObjectOfType<TopDownWalker>();
+        if (walker == null || !walker.Alive) return;
+        Current.sleeping = true;
+        Current.safeInShelter = true;
+        Current.player = walker;
+        Current.BuildFade();
+        Current.phase = Phase.Out;
+        Current.phaseT = 0f;
+    }
+
     float HalfFade()
     {
         return Mathf.Max(0.01f, YardTuning.Current.sleep.fadeSeconds * 0.5f);

@@ -2121,6 +2121,28 @@ public class PickingGroup
 
     public ContractsGroup contracts = new ContractsGroup();
 
+    [System.Serializable]
+    public class TownServicesGroup
+    {
+        public bool enabled = true;
+        [Tooltip("How close the player must stand to a trainer or the innkeeper, in tiles.")]
+        public float interactRangeTiles = 1.8f;
+        public string blacksmithArmorCostId = "hide";
+        public int blacksmithArmorCost = 3;
+        public string blacksmithBowCostId = "log";
+        public int blacksmithBowCost = 3;
+        public string farmerMealCostId = "berries";
+        public int farmerMealCost = 4;
+        public string bedCostId = "hide";
+        public int bedCost = 1;
+        public string breadCostId = "twig";
+        public int breadCost = 3;
+        public string cookedMeatCostId = "hide";
+        public int cookedMeatCost = 1;
+    }
+
+    public TownServicesGroup townServices = new TownServicesGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

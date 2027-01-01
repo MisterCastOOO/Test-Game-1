@@ -405,7 +405,7 @@ public static class YardTownPieces
         {
             switch (kind)
             {
-                case "inn": return "Inn";
+                case "inn": return "Tavern";
                 case "blacksmith": return "Blacksmith";
                 case "farm": return "Farm";
                 case "well": return "Well";

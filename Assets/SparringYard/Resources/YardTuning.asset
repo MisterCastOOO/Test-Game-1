@@ -790,3 +790,18 @@ MonoBehaviour:
     gatherRewardLogs: 2
     fetchRewardMeat: 2
     killRewardHides: 2
+  townServices:
+    enabled: 1
+    interactRangeTiles: 1.8
+    blacksmithArmorCostId: hide
+    blacksmithArmorCost: 3
+    blacksmithBowCostId: log
+    blacksmithBowCost: 3
+    farmerMealCostId: berries
+    farmerMealCost: 4
+    bedCostId: hide
+    bedCost: 1
+    breadCostId: twig
+    breadCost: 3
+    cookedMeatCostId: hide
+    cookedMeatCost: 1
