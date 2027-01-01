@@ -944,6 +944,9 @@ public class YardTuning : ScriptableObject
         public float weakStomachHungerMultiplier = 1.30f;
         public int lightSleeperBonus = 2;
         public float lightSleeperSleepRestoreMultiplier = 0.70f;
+        public int spawnSearchRadiusTiles = 10;
+        public float spawnClearanceTiles = 1.25f;
+        public float spawnMaxWater = 0.05f;
     }
 
     public DefenseGroup defense = new DefenseGroup();

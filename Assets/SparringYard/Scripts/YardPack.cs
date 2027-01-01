@@ -221,6 +221,35 @@ public partial class YardPack : MonoBehaviour
         Refresh();
     }
 
+    public void ApplyDefaultStartingItems()
+    {
+        armor = new Stack { id = "mail", count = 1 };
+        hot[0] = new Stack { id = "tonic", count = 3 };
+        bag[0] = new Stack { id = "tonic", count = 1 };
+    }
+
+    // Called from Start or when continuing a save made before the first game save.
+    public void ApplyStartingCharacter()
+    {
+        YardCharacterData.MarkPackApplied();
+        if (YardCharacterData.Active == null) return;
+        hand = null;
+        dragging = false;
+        fromChest = false;
+        armor = null;
+        weapon = null;
+        selectedHot = 0;
+        for (int i = 0; i < HotCount; i++) hot[i] = null;
+        for (int i = 0; i < BagCount; i++) bag[i] = null;
+        if (!YardCharacterData.Active.isWilderness)
+        {
+            YardCharacterData.PresetDef preset = YardCharacterData.FindPreset(YardCharacterData.Active.presetId);
+            if (preset != null && preset.gear != null)
+                for (int i = 0; i < preset.gear.Length; i++)
+                    Give(preset.gear[i].id, preset.gear[i].count);
+        }
+    }
+
     public void SetOpen(bool value)
     {
         if (hand != null) ReturnHeld();
@@ -596,28 +625,10 @@ public partial class YardPack : MonoBehaviour
 
     void Start()
     {
-        if (YardCharacterData.PendingNewCharacter && YardCharacterData.Active != null)
-        {
-            armor = null;
-            weapon = null;
-            for (int i = 0; i < HotCount; i++) hot[i] = null;
-            for (int i = 0; i < BagCount; i++) bag[i] = null;
-            if (!YardCharacterData.Active.isWilderness)
-            {
-                YardCharacterData.PresetDef preset = YardCharacterData.FindPreset(YardCharacterData.Active.presetId);
-                if (preset != null && preset.gear != null)
-                {
-                    for (int i = 0; i < preset.gear.Length; i++)
-                        Give(preset.gear[i].id, preset.gear[i].count);
-                }
-            }
-        }
-        else if (!YardSave.PendingLoad)
-        {
-            armor = new Stack { id = "mail", count = 1 };
-            hot[0] = new Stack { id = "tonic", count = 3 };
-            bag[0] = new Stack { id = "tonic", count = 1 };
-        }
+        if (YardCharacterData.PendingPack && YardCharacterData.Active != null)
+            ApplyStartingCharacter();
+        else
+            ApplyDefaultStartingItems();
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -1452,7 +1463,7 @@ public partial class YardPack : MonoBehaviour
         {
             YardTuning.CarryWeightGroup tuning = YardTuning.Current.carryWeight;
             float total = TotalWeight;
-            if (total > tuning.farOverLimitKg) return 2;
+            if (total > tuning.farOverLimitKg + YardCharacterData.CarryLimitBonusKg()) return 2;
             if (total > CarryLimitKg()) return 1;
             return 0;
         }

@@ -259,21 +259,7 @@ public class TopDownWalker : MonoBehaviour
         // Hunger empties in 36 game hours, about one meal a day.
         YardTime.Watch("thirst", Thirst, maxThirst, -100f / (survival.thirstEmptyHours * 60f), OnThirst);
         if (YardCharacterData.PendingNewCharacter && YardCharacterData.Active != null)
-        {
-            YardCharacterData.Choice ch = YardCharacterData.Active;
-            YardSkills.ApplyStartingLevels(ch.skillLevels);
-            YardCharacterData.SpawnAreaDef area = YardCharacterData.FindSpawnArea(ch.spawnAreaId);
-            if (area != null && area.offsetTiles.sqrMagnitude > 0.01f)
-            {
-                float t = Mathf.Max(0.0001f, YardFit.TileWorld());
-                Vector3 target = transform.position + new Vector3(area.offsetTiles.x * t, area.offsetTiles.y * t, 0f);
-                if (YardChunks.Current == null || !YardChunks.Current.IsDeepWater(target))
-                    transform.position = target;
-            }
-            if (!string.IsNullOrEmpty(ch.openingStory))
-                YardHud.ShowMessage(ch.openingStory);
-            YardCharacterData.MarkNewCharacterApplied();
-        }
+            ApplyStartingCharacterLocation();
         YardTime.Watch("hunger", Hunger, maxHunger, (-100f / (survival.hungerEmptyHours * 60f)) * YardCharacterData.HungerDrainMultiplier(), OnHunger);
         // Sleep drains while awake. A full bar lasts 20 game hours. Sleeping restores it.
         YardTuning.SleepGroup sleepTune = YardTuning.Current.sleep;
@@ -762,6 +748,38 @@ public class TopDownWalker : MonoBehaviour
     {
         if (count <= 1) return 0;
         return tick % count;
+    }
+
+    public void ApplyStartingCharacterLocation()
+    {
+        ApplyStartingCharacterLocation(null);
+    }
+
+    public void ApplyStartingCharacterLocation(YardSave.Slot saved)
+    {
+        YardCharacterData.Choice ch = YardCharacterData.Active;
+        if (ch == null) return;
+        YardSkills.ApplyStartingLevels(ch.skillLevels);
+        YardCharacterData.SpawnAreaDef area = YardCharacterData.FindSpawnArea(ch.spawnAreaId);
+        if (area != null && area.offsetTiles.sqrMagnitude > 0.01f)
+        {
+            float t = Mathf.Max(0.0001f, YardFit.TileWorld());
+            Vector3 target = transform.position + new Vector3(area.offsetTiles.x * t, area.offsetTiles.y * t, 0f);
+            if (YardChunks.Current != null && saved != null)
+            {
+                int savedSeed;
+                int generator;
+                YardSave.ResolveWorldSeed(saved, out savedSeed, out generator);
+                transform.position = YardChunks.Current.FindCharacterSpawn(transform.position, target, savedSeed, generator == YardWorldGen.BiomeGenerator);
+            }
+            else if (YardChunks.Current != null)
+                transform.position = YardChunks.Current.FindCharacterSpawn(transform.position, target);
+            else
+                transform.position = target;
+        }
+        if (!string.IsNullOrEmpty(ch.openingStory))
+            YardHud.ShowMessage(ch.openingStory);
+        YardCharacterData.MarkNewCharacterApplied();
     }
 
     public void RestoreState(bool hasPos, Vector2 pos, float health, float thirst, float hunger, float gameMinutes)

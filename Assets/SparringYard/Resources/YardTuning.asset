@@ -282,3 +282,6 @@ MonoBehaviour:
     weakStomachHungerMultiplier: 1.3
     lightSleeperBonus: 2
     lightSleeperSleepRestoreMultiplier: 0.7
+    spawnSearchRadiusTiles: 10
+    spawnClearanceTiles: 1.25
+    spawnMaxWater: 0.05

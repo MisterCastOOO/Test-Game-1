@@ -50,6 +50,12 @@ public static class YardSave
         return seed;
     }
 
+    public static bool PeekNewWorld(out int seed)
+    {
+        seed = pendingNewSeed;
+        return pendingNewWorld;
+    }
+
     public static bool SavedWorldSeed(out int seed)
     {
         seed = YardWorldGen.LegacySeed;
@@ -252,8 +258,6 @@ public static class YardSave
     public static bool CreateNew(string enteredSeed, YardCharacterData.Choice character)
     {
         PendingLoad = false;
-        if (character != null) YardCharacterData.SetPendingNew(character);
-        else YardCharacterData.Clear();
         var slot = new Slot();
         YardTuning table = YardTuning.Current;
         slot.version = CurrentVersion;
@@ -287,6 +291,8 @@ public static class YardSave
         slot.created = DateTime.UtcNow.ToString("o");
         slot.volume = Volume();
         if (!WriteSlot(slot)) return false;
+        if (character != null) YardCharacterData.SetPendingNew(character);
+        else YardCharacterData.Clear();
         savedCreated = slot.created;
         pendingNewWorld = true;
         pendingNewSeed = seed;
@@ -360,6 +366,7 @@ public static class YardSave
         YardWeaponSkills.Export(out slot.weaponSkillLevels, out slot.weaponSkillXps);
         slot.hasWeaponSkills = true;
         slot.learnedRecipes = YardKnownRecipes.Capture();
+        }
         YardSkills.Export(out slot.skillLevels, out slot.skillXps);
         slot.hasSkills = true;
         if (YardCharacterData.Active != null)
@@ -371,7 +378,6 @@ public static class YardSave
             slot.charIsWilderness = YardCharacterData.Active.isWilderness;
             slot.charSkillLevels = YardCharacterData.Active.skillLevels != null ? (int[])YardCharacterData.Active.skillLevels.Clone() : new int[4];
             slot.charTraits = YardCharacterData.Active.traits != null ? new List<string>(YardCharacterData.Active.traits) : new List<string>();
-        }
         }
 
         if (YardChunks.Current != null)
@@ -414,6 +420,12 @@ public static class YardSave
             YardPack pack = UnityEngine.Object.FindObjectOfType<YardPack>();
             if (pack != null) pack.RestorePack(slot);
         }
+        else if (!slot.hasCharacter)
+        {
+            // Keep the previous defaults for saves made before inventories were stored.
+            YardPack pack = UnityEngine.Object.FindObjectOfType<YardPack>();
+            if (pack != null) pack.ApplyDefaultStartingItems();
+        }
 
         if (slot.hasChest)
         {
@@ -422,6 +434,7 @@ public static class YardSave
         if (slot.hasWeaponSkills) YardWeaponSkills.Import(slot.weaponSkillLevels, slot.weaponSkillXps);
         else YardWeaponSkills.MigrateFromCombatOnce();
         YardKnownRecipes.Restore(slot.learnedRecipes);
+        }
         if (slot.hasSkills) YardSkills.Import(slot.skillLevels, slot.skillXps);
         if (slot.hasCharacter)
         {
@@ -439,7 +452,24 @@ public static class YardSave
         {
             YardCharacterData.Clear();
         }
+        YardTuning.SurvivalGroup survival = YardTuning.Current.survival;
+        YardTime.SetRate("hunger", (-100f / (survival.hungerEmptyHours * 60f)) * YardCharacterData.HungerDrainMultiplier());
+
+        // Saves written before the first autosave may contain only the character choices.
+        if (slot.hasCharacter && !slot.hasPack && YardCharacterData.Active != null)
+        {
+            YardCharacterData.SetPendingNew(YardCharacterData.Active);
+            YardPack startingPack = UnityEngine.Object.FindObjectOfType<YardPack>();
+            if (startingPack != null) startingPack.ApplyStartingCharacter();
+            if (player != null)
+            {
+                if (slot.hasPlayerPos) YardCharacterData.MarkNewCharacterApplied();
+                else player.ApplyStartingCharacterLocation(slot);
+            }
+            YardCharacterData.MarkPackApplied();
+            if (slot.hasSkills) YardSkills.Import(slot.skillLevels, slot.skillXps);
         }
+
 
         if (YardChunks.Current != null)
         {
@@ -507,6 +537,7 @@ public static class YardSave
 public class YardSaveRunner : MonoBehaviour
 {
     bool ready;
+    bool saveInitialCharacter;
     float autosaveTimer;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -552,6 +583,7 @@ public class YardSaveRunner : MonoBehaviour
         else
         {
             if (YardChunks.Current != null) YardChunks.Current.EnsureStarted();
+            saveInitialCharacter = YardCharacterData.Active != null;
         }
         ready = true;
         autosaveTimer = 0f;
@@ -560,6 +592,12 @@ public class YardSaveRunner : MonoBehaviour
     void Update()
     {
         if (!ready) return;
+        // Persist the chosen gear and safe spawn point before the first autosave interval.
+        if (saveInitialCharacter)
+        {
+            saveInitialCharacter = false;
+            SaveNow();
+        }
         YardTuning tuning = YardTuning.Current;
         float interval = tuning.save != null ? tuning.save.autosaveSeconds : 60f;
         if (interval <= 0f) return;

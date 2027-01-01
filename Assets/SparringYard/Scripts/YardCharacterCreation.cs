@@ -178,22 +178,32 @@ public static class YardCharacterData
     public static Choice Active { get; private set; }
     public static bool PendingNewCharacter { get; private set; }
 
+    public static bool PendingPack { get; private set; }
+
     public static void SetPendingNew(Choice choice)
     {
         Active = CloneChoice(choice);
         PendingNewCharacter = Active != null;
+        PendingPack = Active != null;
     }
 
     public static void RestoreSaved(Choice choice)
     {
         Active = CloneChoice(choice);
         PendingNewCharacter = false;
+        PendingPack = false;
     }
 
     public static void Clear()
     {
         Active = null;
         PendingNewCharacter = false;
+        PendingPack = false;
+    }
+
+    public static void MarkPackApplied()
+    {
+        PendingPack = false;
     }
 
     public static void MarkNewCharacterApplied()
@@ -402,6 +412,11 @@ public class YardCharacterCreation : MonoBehaviour
     {
         ResetToDefaults();
         if (root != null) root.SetActive(true);
+    }
+
+    public void ShowError(string message)
+    {
+        if (statusText != null) statusText.text = message;
     }
 
     public void Close()

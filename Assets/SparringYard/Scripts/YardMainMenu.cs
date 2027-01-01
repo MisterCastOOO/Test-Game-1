@@ -151,6 +151,7 @@ public class YardMainMenu : MonoBehaviour
 
     void ContinueGame()
     {
+        YardCharacterData.Clear();
         YardSave.PendingLoad = true;
         SceneManager.LoadScene(YardSave.YardScene);
     }
@@ -171,7 +172,11 @@ public class YardMainMenu : MonoBehaviour
     void StartCreatedGame(string enteredSeed, YardCharacterData.Choice choice)
     {
         YardSave.PendingLoad = false;
-        if (!YardSave.CreateNew(enteredSeed, choice)) return;
+        if (!YardSave.CreateNew(enteredSeed, choice))
+        {
+            if (charCreation != null) charCreation.ShowError("Could not save the new game. Try Start Game again.");
+            return;
+        }
         SceneManager.LoadScene(YardSave.YardScene);
     }
 
