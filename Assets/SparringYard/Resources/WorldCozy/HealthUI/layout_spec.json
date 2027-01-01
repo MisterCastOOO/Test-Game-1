@@ -1,0 +1,157 @@
+{
+  "units": "native pixels; origin at top-left",
+  "preview_scale": 4,
+  "filter": "Point (nearest neighbor)",
+  "inventory_window": {
+    "x": 8,
+    "y": 8,
+    "width": 464,
+    "height": 254
+  },
+  "tabs_relative_to_window": {
+    "names": [
+      "Inventory",
+      "Health",
+      "Stats"
+    ],
+    "x_start": 10,
+    "step": 80,
+    "width": 78,
+    "active_y": 8,
+    "active_height": 19,
+    "normal_y": 10,
+    "normal_height": 17,
+    "source_size": [
+      32,
+      18
+    ],
+    "nine_slice_borders_all_sides": 4
+  },
+  "health_panels_relative_to_window": {
+    "body": {
+      "x": 10,
+      "y": 33,
+      "width": 226,
+      "height": 193
+    },
+    "condition_and_wounds": {
+      "x": 241,
+      "y": 33,
+      "width": 213,
+      "height": 193
+    },
+    "body_canvas": {
+      "x": 79,
+      "y": 56,
+      "width": 88,
+      "height": 150
+    }
+  },
+  "body_assets": "Each of the six body parts has healthy, hurt and critical PNGs. All variants use the same 88x150 transparent canvas and align when stacked. Left and right refer to the character facing the viewer.",
+  "hud": {
+    "anchor": "top-right, matching the current status panel",
+    "margin": 6,
+    "width": 146,
+    "height": 38,
+    "visible_stats": [
+      "health",
+      "stamina"
+    ],
+    "after_first_spell": {
+      "width": 146,
+      "height": 52,
+      "visible_stats": [
+        "health",
+        "stamina",
+        "mana"
+      ]
+    },
+    "row_y_start": 5,
+    "row_step": 14,
+    "icon_size": [
+      14,
+      14
+    ],
+    "icon_x": 5,
+    "bar": {
+      "x": 21,
+      "y": 7,
+      "width": 94,
+      "height": 10
+    },
+    "warning_gap_left_of_panel": 5,
+    "warning_size": [
+      14,
+      14
+    ],
+    "warning_step": 17,
+    "warning_glyph_size": [
+      10,
+      10
+    ]
+  },
+  "stats": {
+    "panel_relative_to_window": {
+      "x": 10,
+      "y": 33,
+      "width": 444,
+      "height": 193
+    },
+    "row_step": 17,
+    "stat_count": 9,
+    "low_threshold_percent": 30,
+    "critical_threshold_percent": 10,
+    "low_color": "yellow",
+    "critical_color": "red"
+  },
+  "mana": {
+    "hidden_until_first_spell": true
+  },
+  "warnings": {
+    "yellow": {
+      "at_or_below_percent": 30,
+      "color": "#f2ce2e",
+      "pulse": false
+    },
+    "red": {
+      "at_or_below_percent": 10,
+      "color": "#ba342a",
+      "pulse": true
+    },
+    "labels": {
+      "hunger": {
+        "yellow": "Hungry",
+        "red": "Starving"
+      },
+      "thirst": {
+        "yellow": "Thirsty",
+        "red": "Dehydrated"
+      },
+      "sleep": {
+        "yellow": "Tired",
+        "red": "Exhausted"
+      },
+      "warmth": {
+        "yellow": "Cold",
+        "red": "Freezing"
+      },
+      "cleanliness": {
+        "yellow": "Dirty",
+        "red": "Filthy"
+      },
+      "mental": {
+        "yellow": "Uneasy",
+        "red": "Distressed"
+      }
+    },
+    "red_priority": true,
+    "cleanliness_and_mental": {
+      "red_grows": true,
+      "red_pulses": true,
+      "grown_size": [
+        18,
+        18
+      ]
+    }
+  }
+}
