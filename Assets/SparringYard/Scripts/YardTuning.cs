@@ -2248,6 +2248,19 @@ public class PickingGroup
 
     public SpoilageGroup spoilage = new SpoilageGroup();
 
+    [System.Serializable]
+    public class DryingRackGroup
+    {
+        public bool enabled = true;
+        [Tooltip("Game hours before hung meat or berries are dry.")]
+        public float dryHours = 12f;
+        public int capacity = 4;
+        public string driedMeatId = "driedmeat";
+        public int driedMeatHunger = 18;
+    }
+
+    public DryingRackGroup dryingRack = new DryingRackGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

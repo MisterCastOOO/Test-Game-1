@@ -27,7 +27,8 @@ public class YardBuild : MonoBehaviour
         Door = 1,
         Bed = 2,
         Chest = 3,
-        Workbench = 4
+        Workbench = 4,
+        DryingRack = 5
     }
 
     public static readonly List<YardBuild> ActivePieces = new List<YardBuild>();
@@ -55,6 +56,8 @@ public class YardBuild : MonoBehaviour
     static int lastRoofUpdateFrame = -1;
 
     PieceKind kind;
+    YardDryingRack rack;
+    public YardDryingRack Rack { get { return rack; } }
     bool isOpen;
     SpriteRenderer body;
     TextMesh prompt;
@@ -68,7 +71,7 @@ public class YardBuild : MonoBehaviour
     {
         get
         {
-            if (kind == PieceKind.Wall || kind == PieceKind.Chest || kind == PieceKind.Workbench) return true;
+            if (kind == PieceKind.Wall || kind == PieceKind.Chest || kind == PieceKind.Workbench || kind == PieceKind.DryingRack) return true;
             if (kind == PieceKind.Door) return !isOpen;
             return false;
         }
@@ -76,7 +79,7 @@ public class YardBuild : MonoBehaviour
 
     public static bool IsBuildItem(string itemId)
     {
-        return itemId == "campWall" || itemId == "campDoor" || itemId == "campBed"
+        return itemId == "campWall" || itemId == "campDoor" || itemId == "campBed" || itemId == "dryingRack"
             ;
     }
 
@@ -89,6 +92,7 @@ public class YardBuild : MonoBehaviour
             case PieceKind.Bed: return "campBed";
             case PieceKind.Chest: return "chest";
             case PieceKind.Workbench: return "workbench";
+            case PieceKind.DryingRack: return "dryingRack";
             default: return "campWall";
         }
     }
@@ -102,6 +106,7 @@ public class YardBuild : MonoBehaviour
             case PieceKind.Bed: return "Camp bed";
             case PieceKind.Chest: return "Storage chest";
             case PieceKind.Workbench: return "Workbench";
+            case PieceKind.DryingRack: return "Drying rack";
             default: return "Structure";
         }
     }
@@ -113,6 +118,7 @@ public class YardBuild : MonoBehaviour
         if (id == "campBed") { k = PieceKind.Bed; return true; }
         if (id == "campChest") { k = PieceKind.Chest; return true; }
         if (id == "campBench") { k = PieceKind.Workbench; return true; }
+        if (id == "dryingRack") { k = PieceKind.DryingRack; return true; }
         k = PieceKind.Wall;
         return false;
     }
@@ -173,6 +179,14 @@ public class YardBuild : MonoBehaviour
         {
             placedBench = gameObject.AddComponent<YardWorkbench>();
             placedBench.isPlaced = true;
+        }
+        else if (kind == PieceKind.DryingRack)
+        {
+            body = gameObject.AddComponent<SpriteRenderer>();
+            body.sprite = YardDryingRack.PlaceholderSprite();
+            body.sortingOrder = YardFit.FootOrder(transform.position.y);
+            transform.localScale = new Vector3(tile, tile, 1f);
+            rack = gameObject.AddComponent<YardDryingRack>();
         }
         else
         {
@@ -459,17 +473,20 @@ public class YardBuild : MonoBehaviour
         };
         if (kind == PieceKind.Chest && placedChest != null)
             data.chestItems = placedChest.CaptureLoot();
+        if (kind == PieceKind.DryingRack && rack != null)
+            rack.Capture(data);
         return data;
     }
 
     public static YardBuild Restore(YardSave.BuildPieceData data, Transform parent = null)
     {
-        PieceKind k = (PieceKind)Mathf.Clamp(data.kind, 0, 4);
+        PieceKind k = (PieceKind)Mathf.Clamp(data.kind, 0, 5);
         var go = new GameObject("Build_" + k);
         if (parent != null) go.transform.SetParent(parent, false);
         go.transform.position = new Vector3(data.x, data.y, 0f);
         YardBuild piece = go.AddComponent<YardBuild>();
         piece.Init(k, data.isOpen, data.chestItems);
+        if (piece.rack != null) piece.rack.Restore(data);
         return piece;
     }
 
@@ -560,6 +577,8 @@ public class YardBuild : MonoBehaviour
             choices.Add(new YardAct.Choice { label = isOpen ? "Close door" : "Open door", act = ToggleDoor });
         else if (kind == PieceKind.Bed)
             choices.Add(new YardAct.Choice { label = IsBedSheltered(this) ? "Sleep in bed" : "Sleep (needs enclosed shelter)", act = TrySleepInBed });
+        else if (kind == PieceKind.DryingRack && rack != null)
+            rack.AddChoices(choices);
 
         choices.Add(new YardAct.Choice { label = "Remove " + KindDisplayName(kind), act = TryRemove });
         YardAct.Show(Input.mousePosition, choices);

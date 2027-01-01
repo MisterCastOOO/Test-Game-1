@@ -53,6 +53,7 @@ public partial class YardCraft : MonoBehaviour
         new Recipe { id = "spear", needs = new[] { "twig", "flint", "thatch" }, counts = new[] { 3, 1, 1 } },
         new Recipe { id = "workbench", needs = new[] { "log" }, counts = new[] { 10 } },
         new Recipe { id = "chest", needs = new[] { "log" }, counts = new[] { 8 }, needsWorkbench = true },
+        new Recipe { id = "dryingRack", needs = new[] { "stick", "thatch" }, counts = new[] { 6, 3 } },
         new Recipe { id = "hideCloak", needs = new[] { "hide", "thatch" }, counts = new[] { 2, 1 } },
         // Provisional ingredients until the final meals, leather, armor, and bows exist.
         new Recipe { id = "heartyMeal", needs = new[] { "bread" }, counts = new[] { 1 }, knownByDefault = false, needsLitCampfire = true },

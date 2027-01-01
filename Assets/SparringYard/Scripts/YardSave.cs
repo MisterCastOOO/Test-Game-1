@@ -245,6 +245,9 @@ public static class YardSave
         public int kind;
         public bool isOpen;
         public List<SlotItem> chestItems = new List<SlotItem>();
+        public string rackItem;
+        public int rackCount;
+        public float rackProgress;
     }
 
     [Serializable]

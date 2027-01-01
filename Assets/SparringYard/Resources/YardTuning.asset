@@ -862,3 +862,9 @@ MonoBehaviour:
     berriesDays: 2
     cookedFoodDays: 3
     illnessChance: 0.7
+  dryingRack:
+    enabled: 1
+    dryHours: 12
+    capacity: 4
+    driedMeatId: driedmeat
+    driedMeatHunger: 18
