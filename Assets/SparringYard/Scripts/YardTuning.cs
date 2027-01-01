@@ -290,41 +290,9 @@ public class YardTuning : ScriptableObject
         [Tooltip("Stamina used by each combat hit blocked with a shield. Holding a block costs nothing.")]
         public float shieldBlockCost = 10.0f;
 
-        // Stamina needed and used for one dodge roll.
-        [Tooltip("Stamina needed and used for one dodge roll.")]
-        public float dodgeCost = 25.0f;
-
-        // Distance of a dodge roll, in tiles.
-        [Tooltip("Distance of a dodge roll, in tiles.")]
-        public float dodgeTiles = 2.0f;
-
-        // Real seconds a dodge roll lasts.
-        [Tooltip("Real seconds a dodge roll lasts.")]
-        public float dodgeSeconds = 0.3f;
-
-        // Real seconds from the start of a dodge during which combat hits are ignored.
-        [Tooltip("Real seconds from the start of a dodge during which combat hits are ignored.")]
-        public float dodgeSafeSeconds = 0.25f;
-
-        // Real seconds after a dodge roll ends before another dodge can start.
-        [Tooltip("Real seconds after a dodge roll ends before another dodge can start.")]
-        public float dodgeCooldownSeconds = 0.3f;
-
-        // Maximum distance moved between collision checks during a dodge, in tiles. Smaller values prevent rolling through thin objects.
-        [Tooltip("Maximum distance moved between collision checks during a dodge, in tiles. Smaller values prevent rolling through thin objects.")]
-        public float dodgeCollisionStepTiles = 0.1f;
-
         // Squared distance below which the cursor or attacker is treated as being on top of the player.
         [Tooltip("Squared distance below which the cursor or attacker is treated as being on top of the player.")]
         public float directionDeadZone = 0.0001f;
-
-        // Squared movement input above which the player is considered to be moving.
-        [Tooltip("Squared movement input above which the player is considered to be moving.")]
-        public float movementInputThreshold = 0.01f;
-
-        // Squared correction above which a dodge is considered to have hit a solid object.
-        [Tooltip("Squared correction above which a dodge is considered to have hit a solid object.")]
-        public float collisionTolerance = 0.000001f;
 
         // Logs needed to craft a shield.
         [Tooltip("Logs needed to craft a shield.")]
@@ -342,9 +310,6 @@ public class YardTuning : ScriptableObject
         [Tooltip("Placeholder color tint applied to the player while blocking.")]
         public Color blockTint = new Color(0.62f, 0.8f, 1f, 1f);
 
-        // Placeholder color tint applied to the player during a dodge roll.
-        [Tooltip("Placeholder color tint applied to the player during a dodge roll.")]
-        public Color dodgeTint = new Color(1f, 1f, 1f, 0.55f);
     }
 
     public SurvivalGroup survival = new SurvivalGroup();

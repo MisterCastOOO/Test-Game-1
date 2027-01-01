@@ -98,17 +98,6 @@ public class YardStamina : MonoBehaviour
         defenseSpent = true;
     }
 
-    public bool TryDodge(float cost)
-    {
-        Ensure();
-        RefreshMaximum();
-        cost = Mathf.Max(0f, cost);
-        if (!CanExert || current < cost) return false;
-        Spend(cost);
-        defenseSpent = true;
-        return true;
-    }
-
     public void Run(float seconds)
     {
         Ensure();

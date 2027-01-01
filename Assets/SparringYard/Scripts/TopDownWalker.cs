@@ -366,9 +366,6 @@ public class TopDownWalker : MonoBehaviour
         }
         Stamina.RefreshMaximum();
         bool staminaExerted = attackT > 0f;
-        if (Input.GetKeyDown(KeyCode.Q)) Defense.TryDodge(ReadMovement());
-        bool dodging = Defense.Dodging;
-        if (dodging) staminaExerted = true;
         if (attackPressed && attackT <= 0f && Stamina.CanExert && !Defense.PreventsAttack)
         {
             SwordSwing swing = GetComponent<SwordSwing>();
@@ -381,22 +378,15 @@ public class TopDownWalker : MonoBehaviour
         }
 
         Vector2 move = attackT <= 0f ? ReadMovement() : Vector2.zero;
-        if (MenusOpen() || dodging) move = Vector2.zero;
+        if (MenusOpen()) move = Vector2.zero;
 
         if (move.sqrMagnitude > 1f) move.Normalize();
         bool moving = move.sqrMagnitude > 0.01f;
-        bool blocking = Defense.Blocking && !dodging;
+        bool blocking = Defense.Blocking;
         bool running = moving && !blocking && Stamina.CanExert && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         Vector2 beforeMove = transform.position;
 
-        float dodgeTiles = Defense.Advance(Time.deltaTime);
-        if (dodging)
-        {
-            RollDodge(dodgeTiles);
-            walkT += Time.deltaTime;
-            aim = Defense.DodgeDirection;
-        }
-        else if (moving)
+        if (moving)
         {
             float pace = running ? speed * YardTuning.Current.movement.runMultiplier : speed;
             if (blocking) pace = speed * YardTuning.Current.defense.blockMoveFraction;
@@ -409,7 +399,7 @@ public class TopDownWalker : MonoBehaviour
         KeepOffSolids();
         StayInside();
 
-        if (Defense.Blocking && !Defense.Dodging)
+        if (Defense.Blocking)
         {
             Defense.Refresh();
             if (Defense.Blocking) aim = Defense.Facing;
@@ -429,9 +419,8 @@ public class TopDownWalker : MonoBehaviour
         Stamina.Tick(Time.deltaTime, staminaExerted);
 
         if (body == null) return;
-        if (Defense.Dodging) body.color = YardTuning.Current.defense.dodgeTint;
-        else if (Defense.Blocking && hurt <= 0f) body.color = YardTuning.Current.defense.blockTint;
-        if (pixel) ShowPixel(moving || (dodging && !Defense.RollStopped), running);
+        if (Defense.Blocking && hurt <= 0f) body.color = YardTuning.Current.defense.blockTint;
+        if (pixel) ShowPixel(moving, running);
     }
 
     static Vector2 ReadMovement()
@@ -443,32 +432,6 @@ public class TopDownWalker : MonoBehaviour
         if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
         if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
         return new Vector2(x, y);
-    }
-
-    // Small steps keep a fast roll from passing through a thin solid object.
-    void RollDodge(float tiles)
-    {
-        if (tiles <= 0f || Defense.RollStopped) return;
-        YardTuning.DefenseGroup t = YardTuning.Current.defense;
-        float distance = tiles * tile;
-        float maxStep = Mathf.Max(0.0001f, tile * Mathf.Max(0.01f, t.dodgeCollisionStepTiles));
-        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / maxStep));
-        Vector2 step = Defense.DodgeDirection * (distance / steps);
-        for (int i = 0; i < steps; i++)
-        {
-            Vector3 before = transform.position;
-            Vector2 intended = (Vector2)before + step;
-            transform.position = new Vector3(intended.x, intended.y, before.z);
-            KeepOffDummy();
-            KeepOffSolids();
-            StayInside();
-            Vector2 correction = (Vector2)transform.position - intended;
-            if (correction.sqrMagnitude > t.collisionTolerance)
-            {
-                Defense.StopRoll();
-                break;
-            }
-        }
     }
 
     void ShowPixel(bool moving, bool running)
@@ -661,7 +624,7 @@ public class TopDownWalker : MonoBehaviour
     }
 
     // Combat damage only. Hunger and thirst drain health separately and ignore defense.
-    // Returns the damage that remains after dodging or blocking, for wounds to check.
+    // Returns the damage that remains after blocking, for wounds to check.
     public int CombatHit(int amount, Vector2 attackerPosition)
     {
         if (Health <= 0) return 0;

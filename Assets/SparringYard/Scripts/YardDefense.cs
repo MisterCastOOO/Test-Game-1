@@ -4,7 +4,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-// Blocking, dodging, and the single decision made when the right mouse button is pressed.
+// Blocking and the single decision made when the right mouse button is pressed.
 // Every script reads the same decision, so the result does not depend on execution order.
 public class YardDefense : MonoBehaviour
 {
@@ -25,17 +25,9 @@ public class YardDefense : MonoBehaviour
     bool usingShield;
     Vector2 facing = Vector2.down;
 
-    float dodgeTime;
-    float cooldown;
-    Vector2 dodgeDirection;
-    bool rollStopped;
-
     public bool Blocking { get; private set; }
-    public bool Dodging { get; private set; }
-    public bool RollStopped { get { return rollStopped; } }
-    public Vector2 DodgeDirection { get { return dodgeDirection; } }
     public Vector2 Facing { get { return facing; } }
-    public bool PreventsAttack { get { return Blocking || Dodging; } }
+    public bool PreventsAttack { get { return Blocking; } }
 
     static YardTuning.DefenseGroup Tuning { get { return YardTuning.Current.defense; } }
 
@@ -172,7 +164,6 @@ public class YardDefense : MonoBehaviour
         if (!walker.Alive)
         {
             ReleaseBlock();
-            EndDodge();
             return;
         }
 
@@ -267,7 +258,6 @@ public class YardDefense : MonoBehaviour
     void OnDisable()
     {
         ReleaseBlock();
-        EndDodge();
     }
 
     Vector2 MouseDirection()
@@ -283,8 +273,7 @@ public class YardDefense : MonoBehaviour
     public int ResolveCombat(int amount, Vector2 attackerPosition)
     {
         Refresh();
-        if (Dodging && dodgeTime < Tuning.dodgeSafeSeconds) return 0;
-        if (!Blocking || Dodging) return amount;
+        if (!Blocking) return amount;
 
         Vector2 to = attackerPosition - (Vector2)transform.position;
         if (to.sqrMagnitude >= Tuning.directionDeadZone)
@@ -304,59 +293,4 @@ public class YardDefense : MonoBehaviour
         }
         return Mathf.Clamp(Mathf.RoundToInt(amount * (1f - Mathf.Clamp01(reduction))), 0, Mathf.Max(0, amount));
     }
-
-    public bool TryDodge(Vector2 movement)
-    {
-        Refresh();
-        if (!walker.Alive || unfocused || Dodging || cooldown > 0f || AnyMenuOpen()) return false;
-        if (walker.Stamina == null || !walker.Stamina.TryDodge(Tuning.dodgeCost)) return false;
-
-        if (movement.sqrMagnitude > Tuning.movementInputThreshold) dodgeDirection = movement.normalized;
-        else dodgeDirection = MouseDirection();
-        Dodging = true;
-        dodgeTime = 0f;
-        rollStopped = false;
-        walker.CancelAttack();
-        return true;
-    }
-
-    public void StopRoll()
-    {
-        rollStopped = true;
-    }
-
-    void EndDodge()
-    {
-        if (!Dodging) return;
-        Dodging = false;
-        cooldown = Mathf.Max(0f, Tuning.dodgeCooldownSeconds);
-    }
-
-    // Advances the roll and its cooldown. Returns the distance to travel this frame, in tiles.
-    public float Advance(float dt)
-    {
-        if (dt <= 0f) return 0f;
-        if (!Dodging)
-        {
-            cooldown = Mathf.Max(0f, cooldown - dt);
-            return 0f;
-        }
-        if (!walker.Alive || SceneMenusOpen() || YardAct.IsOpen)
-        {
-            EndDodge();
-            return 0f;
-        }
-
-        float duration = Mathf.Max(0.001f, Tuning.dodgeSeconds);
-        float used = Mathf.Min(dt, Mathf.Max(0f, duration - dodgeTime));
-        dodgeTime += used;
-        if (dodgeTime >= duration)
-        {
-            EndDodge();
-            cooldown = Mathf.Max(0f, cooldown - (dt - used));
-        }
-        if (rollStopped) return 0f;
-        return Mathf.Max(0f, Tuning.dodgeTiles) * used / duration;
-    }
-
 }
