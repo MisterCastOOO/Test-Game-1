@@ -63,6 +63,8 @@ MonoBehaviour:
     realSecondsPerGameMinute: 4
     startHour: 6
     skipMinutes: 60
+  save:
+    autosaveSeconds: 60
   future:
     stackLimit: 99
     cookedMeatHunger: 45

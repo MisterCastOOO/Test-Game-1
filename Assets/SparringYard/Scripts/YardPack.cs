@@ -69,6 +69,140 @@ public class YardPack : MonoBehaviour
 
     public RectTransform PanelRoot { get { return panelRt; } }
 
+    public void CapturePack(YardSave.Slot slot)
+    {
+        slot.bag.Clear();
+        slot.hot.Clear();
+        var bagCopy = new Stack[BagCount];
+        var hotCopy = new Stack[HotCount];
+        for (int i = 0; i < BagCount; i++)
+            if (bag[i] != null && bag[i].count > 0 && !string.IsNullOrEmpty(bag[i].id))
+                bagCopy[i] = new Stack { id = bag[i].id, count = bag[i].count };
+        for (int i = 0; i < HotCount; i++)
+            if (hot[i] != null && hot[i].count > 0 && !string.IsNullOrEmpty(hot[i].id))
+                hotCopy[i] = new Stack { id = hot[i].id, count = hot[i].count };
+        Stack weaponCopy = weapon != null && weapon.count > 0 && !string.IsNullOrEmpty(weapon.id)
+            ? new Stack { id = weapon.id, count = weapon.count } : null;
+        Stack armorCopy = armor != null && armor.count > 0 && !string.IsNullOrEmpty(armor.id)
+            ? new Stack { id = armor.id, count = armor.count } : null;
+
+        // If the player is holding an item on the cursor when saving, preserve it in the snapshot
+        // without disturbing the live cursor.
+        if (hand != null && hand.count > 0 && !string.IsNullOrEmpty(hand.id))
+        {
+            bool placed = false;
+            if (!fromChest)
+            {
+                if (originArea == "bag" && originIndex >= 0 && originIndex < BagCount && bagCopy[originIndex] == null)
+                {
+                    bagCopy[originIndex] = new Stack { id = hand.id, count = hand.count };
+                    placed = true;
+                }
+                else if (originArea == "hot" && originIndex >= 0 && originIndex < HotCount && hotCopy[originIndex] == null)
+                {
+                    hotCopy[originIndex] = new Stack { id = hand.id, count = hand.count };
+                    placed = true;
+                }
+                else if (originArea == "weapon" && weaponCopy == null)
+                {
+                    weaponCopy = new Stack { id = hand.id, count = hand.count };
+                    placed = true;
+                }
+                else if (originArea == "armor" && armorCopy == null)
+                {
+                    armorCopy = new Stack { id = hand.id, count = hand.count };
+                    placed = true;
+                }
+            }
+            if (!placed)
+            {
+                for (int i = 0; i < BagCount && !placed; i++)
+                {
+                    if (bagCopy[i] == null)
+                    {
+                        bagCopy[i] = new Stack { id = hand.id, count = hand.count };
+                        placed = true;
+                    }
+                }
+            }
+            if (!placed)
+            {
+                for (int i = 0; i < HotCount && !placed; i++)
+                {
+                    if (hotCopy[i] == null)
+                    {
+                        hotCopy[i] = new Stack { id = hand.id, count = hand.count };
+                        placed = true;
+                    }
+                }
+            }
+            if (!placed)
+            {
+                // Preserve a split stack even when every pack slot is occupied.
+                slot.heldId = hand.id;
+                slot.heldCount = hand.count;
+            }
+        }
+
+        for (int i = 0; i < BagCount; i++)
+            if (bagCopy[i] != null)
+                slot.bag.Add(new YardSave.SlotItem { slot = i, id = bagCopy[i].id, count = bagCopy[i].count });
+        for (int i = 0; i < HotCount; i++)
+            if (hotCopy[i] != null)
+                slot.hot.Add(new YardSave.SlotItem { slot = i, id = hotCopy[i].id, count = hotCopy[i].count });
+
+        slot.weaponId = weaponCopy != null ? weaponCopy.id : "";
+        slot.weaponCount = weaponCopy != null ? weaponCopy.count : 0;
+        slot.armorId = armorCopy != null ? armorCopy.id : "";
+        slot.armorCount = armorCopy != null ? armorCopy.count : 0;
+        slot.selectedHot = selectedHot;
+    }
+
+    public void RestorePack(YardSave.Slot slot)
+    {
+        if (hand != null) ClearHand();
+        for (int i = 0; i < BagCount; i++) bag[i] = null;
+        for (int i = 0; i < HotCount; i++) hot[i] = null;
+        weapon = null;
+        armor = null;
+
+        if (slot.bag != null)
+        {
+            for (int i = 0; i < slot.bag.Count; i++)
+            {
+                YardSave.SlotItem item = slot.bag[i];
+                if (item == null || item.slot < 0 || item.slot >= BagCount) continue;
+                if (string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
+                bag[item.slot] = new Stack { id = item.id, count = item.count };
+            }
+        }
+        if (slot.hot != null)
+        {
+            for (int i = 0; i < slot.hot.Count; i++)
+            {
+                YardSave.SlotItem item = slot.hot[i];
+                if (item == null || item.slot < 0 || item.slot >= HotCount) continue;
+                if (string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
+                hot[item.slot] = new Stack { id = item.id, count = item.count };
+            }
+        }
+        if (!string.IsNullOrEmpty(slot.weaponId) && slot.weaponCount > 0 && defs.ContainsKey(slot.weaponId))
+            weapon = new Stack { id = slot.weaponId, count = slot.weaponCount };
+        if (!string.IsNullOrEmpty(slot.armorId) && slot.armorCount > 0 && defs.ContainsKey(slot.armorId))
+            armor = new Stack { id = slot.armorId, count = slot.armorCount };
+
+        if (!string.IsNullOrEmpty(slot.heldId) && slot.heldCount > 0 && defs.ContainsKey(slot.heldId))
+        {
+            hand = new Stack { id = slot.heldId, count = slot.heldCount };
+            fromChest = false;
+            originArea = "bag";
+            originIndex = -1;
+            dragging = true;
+        }
+        selectedHot = Mathf.Clamp(slot.selectedHot, 0, HotCount - 1);
+        Refresh();
+    }
+
     public void SetOpen(bool value)
     {
         if (hand != null) ReturnHeld();

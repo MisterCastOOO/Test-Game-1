@@ -42,6 +42,56 @@ public class YardCamp : MonoBehaviour
 
     public bool IsOpen { get { return menu; } }
 
+    public YardSave.CampData Capture()
+    {
+        return new YardSave.CampData
+        {
+            x = transform.position.x,
+            y = transform.position.y,
+            stage = (int)stage,
+            burnLeft = burnLeft,
+            fed = fed,
+            fuelId = fuelN > 0 && !string.IsNullOrEmpty(fuelId) ? fuelId : "",
+            fuelN = fuelN > 0 && !string.IsNullOrEmpty(fuelId) ? fuelN : 0,
+            inId = inN > 0 && !string.IsNullOrEmpty(inId) ? inId : "",
+            inN = inN > 0 && !string.IsNullOrEmpty(inId) ? inN : 0,
+            outId = outN > 0 && !string.IsNullOrEmpty(outId) ? outId : "",
+            outN = outN > 0 && !string.IsNullOrEmpty(outId) ? outN : 0,
+        };
+    }
+
+    public static YardCamp Restore(YardSave.CampData data, float gameMinutes)
+    {
+        var go = new GameObject("Campfire");
+        go.transform.position = new Vector3(data.x, data.y, 0f);
+        YardCamp camp = go.AddComponent<YardCamp>();
+        camp.ApplySaved(data, gameMinutes);
+        return camp;
+    }
+
+    void ApplySaved(YardSave.CampData data, float gameMinutes)
+    {
+        int clamped = Mathf.Clamp(data.stage, 0, 2);
+        stage = (Stage)clamped;
+        burnLeft = Mathf.Max(0f, data.burnLeft);
+        fed = data.fed;
+        fuelId = !string.IsNullOrEmpty(data.fuelId) && data.fuelN > 0 ? data.fuelId : null;
+        fuelN = fuelId != null ? data.fuelN : 0;
+        inId = !string.IsNullOrEmpty(data.inId) && data.inN > 0 ? data.inId : null;
+        inN = inId != null ? data.inN : 0;
+        outId = !string.IsNullOrEmpty(data.outId) && data.outN > 0 ? data.outId : null;
+        outN = outId != null ? data.outN : 0;
+        seen = gameMinutes;
+        if (body != null)
+        {
+            if (stage == Stage.Lit && lit != null) body.sprite = lit;
+            else if (stage == Stage.Burnt && burnt != null) body.sprite = burnt;
+            else if (fresh != null) body.sprite = fresh;
+        }
+        PaintFuel();
+        PaintSlots();
+    }
+
     public static YardCamp Opened()
     {
         foreach (YardCamp camp in Object.FindObjectsOfType<YardCamp>())

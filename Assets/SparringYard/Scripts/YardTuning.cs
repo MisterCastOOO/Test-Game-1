@@ -213,6 +213,14 @@ public class YardTuning : ScriptableObject
     }
 
     [System.Serializable]
+    public class SaveGroup
+    {
+        // Real-time seconds between automatic saves while playing. Set to 0 to turn off timed autosaves.
+        [Tooltip("Real-time seconds between automatic saves while playing (0 disables timed autosave).")]
+        public float autosaveSeconds = 60f;
+    }
+
+    [System.Serializable]
     public class FutureGroup
     {
         // Proposed values for later cards. Nothing reads these yet, so changing them does nothing.
@@ -332,6 +340,7 @@ public class YardTuning : ScriptableObject
     public FireGroup fire = new FireGroup();
     public CraftingGroup crafting = new CraftingGroup();
     public TimeGroup time = new TimeGroup();
+    public SaveGroup save = new SaveGroup();
     // Proposed values for later cards. Nothing reads this group yet.
     public FutureGroup future = new FutureGroup();
 

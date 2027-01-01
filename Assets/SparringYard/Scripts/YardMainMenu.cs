@@ -63,9 +63,19 @@ public class YardMainMenu : MonoBehaviour
 
         Label(home.transform, "Parynochia", 64, Gold, new Vector2(0f, 230f), new Vector2(560f, 80f), FontStyle.Bold);
         Label(home.transform, "A new game replaces the saved slot.", 22, Ink, new Vector2(0f, 160f), new Vector2(560f, 36f), FontStyle.Normal);
-        Button(home.transform, "New Game", new Vector2(0f, 40f), NewGame);
-        Button(home.transform, "Settings", new Vector2(0f, -50f), ShowSettings);
-        Button(home.transform, "Quit", new Vector2(0f, -140f), Quit);
+        if (YardSave.HasSave())
+        {
+            Button(home.transform, "Continue", new Vector2(0f, 60f), ContinueGame);
+            Button(home.transform, "New Game", new Vector2(0f, -30f), NewGame);
+            Button(home.transform, "Settings", new Vector2(0f, -120f), ShowSettings);
+            Button(home.transform, "Quit", new Vector2(0f, -210f), Quit);
+        }
+        else
+        {
+            Button(home.transform, "New Game", new Vector2(0f, 40f), NewGame);
+            Button(home.transform, "Settings", new Vector2(0f, -50f), ShowSettings);
+            Button(home.transform, "Quit", new Vector2(0f, -140f), Quit);
+        }
 
         settings = new GameObject("Settings");
         settings.transform.SetParent(canvasGo.transform, false);
@@ -97,9 +107,16 @@ public class YardMainMenu : MonoBehaviour
             "Skip an hour  [ and ]";
     }
 
+    void ContinueGame()
+    {
+        YardSave.PendingLoad = true;
+        SceneManager.LoadScene(YardSave.YardScene);
+    }
+
     void NewGame()
     {
-        YardSave.CreateNew();
+        YardSave.PendingLoad = false;
+        if (!YardSave.CreateNew()) return;
         SceneManager.LoadScene(YardSave.YardScene);
     }
 

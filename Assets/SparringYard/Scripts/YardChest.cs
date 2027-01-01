@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -22,6 +23,38 @@ public class YardChest : MonoBehaviour
 
     public bool IsOpen { get { return panel != null && panel.activeSelf; } }
     public RectTransform PanelRoot { get { return panel != null ? panel.GetComponent<RectTransform>() : null; } }
+
+    public List<YardSave.SlotItem> CaptureLoot()
+    {
+        var items = new List<YardSave.SlotItem>();
+        for (int i = 0; i < LootSlots; i++)
+        {
+            if (string.IsNullOrEmpty(lootId[i]) || lootCount[i] <= 0) continue;
+            items.Add(new YardSave.SlotItem { slot = i, id = lootId[i], count = lootCount[i] });
+        }
+        return items;
+    }
+
+    public void RestoreLoot(List<YardSave.SlotItem> items)
+    {
+        for (int i = 0; i < LootSlots; i++)
+        {
+            lootId[i] = null;
+            lootCount[i] = 0;
+        }
+        if (items != null)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                YardSave.SlotItem item = items[i];
+                if (item == null || item.slot < 0 || item.slot >= LootSlots) continue;
+                if (string.IsNullOrEmpty(item.id) || item.count <= 0) continue;
+                lootId[item.slot] = item.id;
+                lootCount[item.slot] = item.count;
+            }
+        }
+        PaintLoot();
+    }
 
     public void CloseFromKey()
     {

@@ -30,6 +30,30 @@ public class YardTree : MonoBehaviour
     Vector3 standScale;
 
     public bool Down { get { return down; } }
+    public bool IsFalling { get { return dying; } }
+    public bool FallLeft { get { return fallLeft; } }
+    public int LogsLeft { get { return logsLeft; } }
+
+    public void RestoreFelled(bool leftSide, int remainingLogs)
+    {
+        dying = true;
+        down = true;
+        left = 0;
+        fallLeft = leftSide;
+        logsLeft = Mathf.Max(1, remainingLogs);
+        if (body != null) body.flipX = fallLeft;
+        frame = fall != null && fall.Length > 0 ? fall.Length - 1 : 0;
+        if (body != null && fall != null && fall.Length > 0 && fall[frame] != null)
+            body.sprite = fall[frame];
+        SpawnStump();
+        Settle();
+    }
+
+    public void RestoreStumpOnly()
+    {
+        SpawnStump();
+        Destroy(gameObject);
+    }
 
     void Awake()
     {
