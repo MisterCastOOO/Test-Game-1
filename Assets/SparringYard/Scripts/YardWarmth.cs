@@ -83,8 +83,29 @@ public class YardWarmth : MonoBehaviour
         YardTime clock = YardTime.Current;
         if (clock == null) return;
 
+        // Walk the elapsed time in small steps so a long skip (sleep, ]) uses the night,
+        // rain, and storm conditions of each part of the skip instead of only the end.
+        float end = clock.GameMinutes;
+        float cursor = Mathf.Max(0f, end - minutes);
+        const float stepMinutes = 5f;
+        int guard = 0;
+        while (cursor < end - 0.0001f && guard++ < 20000)
+        {
+            float next = Mathf.Min(end, cursor + stepMinutes);
+            // Stop at the next whole hour so night start and end are not blurred.
+            float nextHour = (Mathf.Floor(cursor / 60f) + 1f) * 60f;
+            if (nextHour > cursor + 0.0001f && nextHour < next) next = nextHour;
+            Step(walker, cursor, next - cursor);
+            cursor = next;
+        }
+    }
+
+    void Step(TopDownWalker walker, float atMinutes, float minutes)
+    {
+        if (minutes <= 0f) return;
         YardTuning.WarmthGroup g = Tuning();
         float hours = minutes / 60f;
+        int hour = Mathf.FloorToInt(atMinutes / 60f) % 24;
         float deltaPerHour;
 
         if (YardCamp.LitCampfireNearPlayer(g.campfireRangeTiles))
@@ -94,9 +115,10 @@ public class YardWarmth : MonoBehaviour
         else
         {
             float drain = 0f;
-            if (IsColdNight(clock.Hour, g)) drain += Mathf.Max(0f, g.nightDrainPerHour);
-            if (YardWeather.IsStorming) drain += Mathf.Max(0f, g.stormDrainPerHour);
-            else if (YardWeather.IsRaining) drain += Mathf.Max(0f, g.rainDrainPerHour);
+            if (IsColdNight(hour, g)) drain += Mathf.Max(0f, g.nightDrainPerHour);
+            YardWeatherKind weather = YardWeather.Current != null ? YardWeather.Current.KindAt(atMinutes + 0.0001f) : YardWeatherKind.Clear;
+            if (weather == YardWeatherKind.Storm) drain += Mathf.Max(0f, g.stormDrainPerHour);
+            else if (weather == YardWeatherKind.Rain) drain += Mathf.Max(0f, g.rainDrainPerHour);
 
             if (drain > 0f)
             {
@@ -109,11 +131,17 @@ public class YardWarmth : MonoBehaviour
             }
         }
 
+        float before = Value;
         Value = Mathf.Clamp(Value + deltaPerHour * hours, 0f, Max);
 
         if (Value <= 0.01f && g.freezingHealthDrainPerHour > 0f)
         {
-            walker.DrainHealth(g.freezingHealthDrainPerHour * hours);
+            // Only the part of this step spent at 0 warmth drains health.
+            float freezingHours = hours;
+            if (before > 0.01f && deltaPerHour < 0f)
+                freezingHours = Mathf.Clamp(hours - before / -deltaPerHour, 0f, hours);
+            if (freezingHours > 0f)
+                walker.DrainHealth(g.freezingHealthDrainPerHour * freezingHours);
         }
     }
 }
