@@ -66,6 +66,8 @@ public static class YardSave
         public int slot;
         public string id;
         public int count;
+        public bool hasFill;
+        public int fill;
     }
 
     [Serializable]
@@ -155,6 +157,8 @@ public static class YardSave
         // A cursor item that could not fit into the pack is kept here.
         public string heldId;
         public int heldCount;
+        public bool hasHeldFill;
+        public int heldFill;
 
         public bool hasChest;
         public List<SlotItem> chest = new List<SlotItem>();

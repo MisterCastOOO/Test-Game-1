@@ -13,10 +13,15 @@ public interface IYardStore
     void CloseStore();
     bool Peek(int index, out string id, out int count);
     bool LiftOne(int index, out string id);
+    bool LiftOne(int index, out string id, out int fill);
     bool Lift(int index, out string id, out int count);
+    bool Lift(int index, out string id, out int count, out int fill);
     bool Place(int index, string id, int count, out string displacedId, out int displacedCount);
+    bool Place(int index, string id, int count, int fill, out string displacedId, out int displacedCount, out int displacedFill);
     bool PlaceOne(int index, string id);
+    bool PlaceOne(int index, string id, int fill);
     void Restore(int index, string id, int count);
+    void Restore(int index, string id, int count, int fill);
 }
 
 // Death and respawn. When the player's health reaches 0 the screen fades to black with
@@ -523,6 +528,12 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         return true;
     }
 
+    public bool LiftOne(int index, out string id, out int fill)
+    {
+        fill = -1;
+        return LiftOne(index, out id);
+    }
+
     public bool LiftOne(int index, out string id)
     {
         id = null;
@@ -534,6 +545,12 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         return true;
     }
 
+    public bool Lift(int index, out string id, out int count, out int fill)
+    {
+        fill = -1;
+        return Lift(index, out id, out count);
+    }
+
     public bool Lift(int index, out string id, out int count)
     {
         id = null;
@@ -543,6 +560,12 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         counts[index] = 0;
         Paint();
         return true;
+    }
+
+    public bool Place(int index, string id, int count, int fill, out string displacedId, out int displacedCount, out int displacedFill)
+    {
+        displacedFill = -1;
+        return Place(index, id, count, out displacedId, out displacedCount);
     }
 
     public bool Place(int index, string id, int count, out string displacedId, out int displacedCount)
@@ -573,6 +596,11 @@ public class YardDeathBag : MonoBehaviour, IYardStore
         return true;
     }
 
+    public bool PlaceOne(int index, string id, int fill)
+    {
+        return PlaceOne(index, id);
+    }
+
     public bool PlaceOne(int index, string id)
     {
         if (!Valid(index) || string.IsNullOrEmpty(id)) return false;
@@ -592,6 +620,11 @@ public class YardDeathBag : MonoBehaviour, IYardStore
             return true;
         }
         return false;
+    }
+
+    public void Restore(int index, string id, int count, int fill)
+    {
+        Restore(index, id, count);
     }
 
     public void Restore(int index, string id, int count)

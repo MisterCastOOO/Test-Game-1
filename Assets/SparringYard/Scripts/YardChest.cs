@@ -30,7 +30,7 @@ public class YardChest : MonoBehaviour, IYardStore
         for (int i = 0; i < LootSlots; i++)
         {
             if (string.IsNullOrEmpty(lootId[i]) || lootCount[i] <= 0) continue;
-            items.Add(new YardSave.SlotItem { slot = i, id = lootId[i], count = lootCount[i] });
+            items.Add(new YardSave.SlotItem { slot = i, id = lootId[i], count = lootCount[i], hasFill = true, fill = lootFill[i] });
         }
         return items;
     }
@@ -41,6 +41,7 @@ public class YardChest : MonoBehaviour, IYardStore
         {
             lootId[i] = null;
             lootCount[i] = 0;
+            lootFill[i] = -1;
         }
         if (items != null)
         {
@@ -51,6 +52,7 @@ public class YardChest : MonoBehaviour, IYardStore
                 if (string.IsNullOrEmpty(item.id) || item.count <= 0) continue;
                 lootId[item.slot] = item.id;
                 lootCount[item.slot] = item.count;
+                lootFill[item.slot] = item.hasFill ? item.fill : -1;
             }
         }
         PaintLoot();
@@ -67,6 +69,16 @@ public class YardChest : MonoBehaviour, IYardStore
 
     string[] lootId = new string[LootSlots];
     int[] lootCount = new int[LootSlots];
+    // Drinks left in a water skin stored in this slot (-1 = full). Kept so a used skin
+    // does not refill itself by being put in the chest and taken out again.
+    int[] lootFill = NewFills();
+
+    static int[] NewFills()
+    {
+        var fills = new int[LootSlots];
+        for (int i = 0; i < fills.Length; i++) fills[i] = -1;
+        return fills;
+    }
     Image[] lootIcon = new Image[LootSlots];
     Text[] lootMark = new Text[LootSlots];
     Text[] lootCountText = new Text[LootSlots];
@@ -360,39 +372,64 @@ public class YardChest : MonoBehaviour, IYardStore
 
     public bool LiftOne(int index, out string id)
     {
+        int fill;
+        return LiftOne(index, out id, out fill);
+    }
+
+    public bool LiftOne(int index, out string id, out int fill)
+    {
         id = null;
+        fill = -1;
         int count;
         if (!Peek(index, out id, out count)) return false;
+        fill = lootFill[index];
         lootCount[index] = count - 1;
-        if (lootCount[index] <= 0) lootId[index] = null;
+        if (lootCount[index] <= 0) { lootId[index] = null; lootFill[index] = -1; }
         PaintLoot();
         return true;
     }
 
     public bool Lift(int index, out string id, out int count)
     {
+        int fill;
+        return Lift(index, out id, out count, out fill);
+    }
+
+    public bool Lift(int index, out string id, out int count, out int fill)
+    {
         id = null;
         count = 0;
+        fill = -1;
         if (index < 0 || index >= LootSlots) return false;
         if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return false;
         id = lootId[index];
         count = lootCount[index];
+        fill = lootFill[index];
         lootId[index] = null;
         lootCount[index] = 0;
+        lootFill[index] = -1;
         PaintLoot();
         return true;
     }
 
     public bool Place(int index, string id, int count, out string displacedId, out int displacedCount)
     {
+        int displacedFill;
+        return Place(index, id, count, -1, out displacedId, out displacedCount, out displacedFill);
+    }
+
+    public bool Place(int index, string id, int count, int fill, out string displacedId, out int displacedCount, out int displacedFill)
+    {
         displacedId = null;
         displacedCount = 0;
+        displacedFill = -1;
         if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id) || count <= 0) return false;
         bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
         if (!filled)
         {
             lootId[index] = id;
             lootCount[index] = count;
+            lootFill[index] = fill;
             PaintLoot();
             return true;
         }
@@ -405,13 +442,17 @@ public class YardChest : MonoBehaviour, IYardStore
         }
         displacedId = lootId[index];
         displacedCount = lootCount[index];
+        displacedFill = lootFill[index];
         lootId[index] = id;
         lootCount[index] = count;
+        lootFill[index] = fill;
         PaintLoot();
         return true;
     }
 
-    public bool PlaceOne(int index, string id)
+    public bool PlaceOne(int index, string id) { return PlaceOne(index, id, -1); }
+
+    public bool PlaceOne(int index, string id, int fill = -1)
     {
         if (index < 0 || index >= LootSlots || string.IsNullOrEmpty(id)) return false;
         bool filled = !string.IsNullOrEmpty(lootId[index]) && lootCount[index] > 0;
@@ -419,6 +460,7 @@ public class YardChest : MonoBehaviour, IYardStore
         {
             lootId[index] = id;
             lootCount[index] = 1;
+            lootFill[index] = fill;
             PaintLoot();
             return true;
         }
@@ -432,13 +474,16 @@ public class YardChest : MonoBehaviour, IYardStore
         return false;
     }
 
-    public void Restore(int index, string id, int count)
+    public void Restore(int index, string id, int count) { Restore(index, id, count, -1); }
+
+    public void Restore(int index, string id, int count, int fill = -1)
     {
         if (string.IsNullOrEmpty(id) || count <= 0) return;
         if (index >= 0 && index < LootSlots && (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0))
         {
             lootId[index] = id;
             lootCount[index] = count;
+            lootFill[index] = fill;
             PaintLoot();
             return;
         }
@@ -448,12 +493,13 @@ public class YardChest : MonoBehaviour, IYardStore
             {
                 lootId[i] = id;
                 lootCount[i] = count;
+                lootFill[i] = fill;
                 PaintLoot();
                 return;
             }
         }
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack != null) pack.Give(id, count);
+        if (pack != null) pack.Give(id, count, fill);
     }
 
     public void Take(int index)
@@ -462,9 +508,10 @@ public class YardChest : MonoBehaviour, IYardStore
         if (index < 0 || index >= LootSlots) return;
         if (string.IsNullOrEmpty(lootId[index]) || lootCount[index] <= 0) return;
         YardPack pack = Object.FindObjectOfType<YardPack>();
-        if (pack == null || !pack.Give(lootId[index], lootCount[index])) return;
+        if (pack == null || !pack.Give(lootId[index], lootCount[index], lootFill[index])) return;
         lootId[index] = null;
         lootCount[index] = 0;
+        lootFill[index] = -1;
         PaintLoot();
     }
 
@@ -479,7 +526,7 @@ public class YardChest : MonoBehaviour, IYardStore
                 if (filled)
                 {
                     YardPack pack = Object.FindObjectOfType<YardPack>();
-                    if (pack == null || !pack.PaintItem(lootId[i], lootIcon[i], lootMark[i]))
+                    if (pack == null || !pack.PaintItem(lootId[i], lootIcon[i], lootMark[i], lootFill[i]))
                     {
                         lootIcon[i].sprite = null;
                         lootIcon[i].color = Color.white;

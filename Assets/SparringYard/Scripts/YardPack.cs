@@ -21,6 +21,7 @@ public class YardPack : MonoBehaviour
         public Color color;
         public string mark;
         public Sprite sprite;
+        public Sprite emptySprite;
         public bool stack;
         public bool usable;
     }
@@ -29,6 +30,9 @@ public class YardPack : MonoBehaviour
     {
         public string id;
         public int count;
+        // Drinks left in this one water skin. -1 means "not set yet", which counts as full.
+        // Other items ignore it. Water skins do not stack, so each skin keeps its own amount.
+        public int fill = -1;
     }
 
     class SlotView
@@ -39,6 +43,8 @@ public class YardPack : MonoBehaviour
         public Text count;
         public string area;
         public int index;
+        public Image waterBack;
+        public RectTransform waterFill;
     }
 
     static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>();
@@ -79,14 +85,14 @@ public class YardPack : MonoBehaviour
         var hotCopy = new Stack[HotCount];
         for (int i = 0; i < BagCount; i++)
             if (bag[i] != null && bag[i].count > 0 && !string.IsNullOrEmpty(bag[i].id))
-                bagCopy[i] = new Stack { id = bag[i].id, count = bag[i].count };
+                bagCopy[i] = new Stack { id = bag[i].id, count = bag[i].count, fill = bag[i].fill };
         for (int i = 0; i < HotCount; i++)
             if (hot[i] != null && hot[i].count > 0 && !string.IsNullOrEmpty(hot[i].id))
-                hotCopy[i] = new Stack { id = hot[i].id, count = hot[i].count };
+                hotCopy[i] = new Stack { id = hot[i].id, count = hot[i].count, fill = hot[i].fill };
         Stack weaponCopy = weapon != null && weapon.count > 0 && !string.IsNullOrEmpty(weapon.id)
-            ? new Stack { id = weapon.id, count = weapon.count } : null;
+            ? new Stack { id = weapon.id, count = weapon.count, fill = weapon.fill } : null;
         Stack armorCopy = armor != null && armor.count > 0 && !string.IsNullOrEmpty(armor.id)
-            ? new Stack { id = armor.id, count = armor.count } : null;
+            ? new Stack { id = armor.id, count = armor.count, fill = armor.fill } : null;
 
         // If the player is holding an item on the cursor when saving, preserve it in the snapshot
         // without disturbing the live cursor.
@@ -97,22 +103,22 @@ public class YardPack : MonoBehaviour
             {
                 if (originArea == "bag" && originIndex >= 0 && originIndex < BagCount && bagCopy[originIndex] == null)
                 {
-                    bagCopy[originIndex] = new Stack { id = hand.id, count = hand.count };
+                    bagCopy[originIndex] = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                     placed = true;
                 }
                 else if (originArea == "hot" && originIndex >= 0 && originIndex < HotCount && hotCopy[originIndex] == null)
                 {
-                    hotCopy[originIndex] = new Stack { id = hand.id, count = hand.count };
+                    hotCopy[originIndex] = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                     placed = true;
                 }
                 else if (originArea == "weapon" && weaponCopy == null)
                 {
-                    weaponCopy = new Stack { id = hand.id, count = hand.count };
+                    weaponCopy = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                     placed = true;
                 }
                 else if (originArea == "armor" && armorCopy == null)
                 {
-                    armorCopy = new Stack { id = hand.id, count = hand.count };
+                    armorCopy = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                     placed = true;
                 }
             }
@@ -122,7 +128,7 @@ public class YardPack : MonoBehaviour
                 {
                     if (bagCopy[i] == null)
                     {
-                        bagCopy[i] = new Stack { id = hand.id, count = hand.count };
+                        bagCopy[i] = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                         placed = true;
                     }
                 }
@@ -133,7 +139,7 @@ public class YardPack : MonoBehaviour
                 {
                     if (hotCopy[i] == null)
                     {
-                        hotCopy[i] = new Stack { id = hand.id, count = hand.count };
+                        hotCopy[i] = new Stack { id = hand.id, count = hand.count, fill = hand.fill };
                         placed = true;
                     }
                 }
@@ -143,15 +149,17 @@ public class YardPack : MonoBehaviour
                 // Preserve a split stack even when every pack slot is occupied.
                 slot.heldId = hand.id;
                 slot.heldCount = hand.count;
+                slot.hasHeldFill = true;
+                slot.heldFill = hand.fill;
             }
         }
 
         for (int i = 0; i < BagCount; i++)
             if (bagCopy[i] != null)
-                slot.bag.Add(new YardSave.SlotItem { slot = i, id = bagCopy[i].id, count = bagCopy[i].count });
+                slot.bag.Add(new YardSave.SlotItem { slot = i, id = bagCopy[i].id, count = bagCopy[i].count, hasFill = true, fill = bagCopy[i].fill });
         for (int i = 0; i < HotCount; i++)
             if (hotCopy[i] != null)
-                slot.hot.Add(new YardSave.SlotItem { slot = i, id = hotCopy[i].id, count = hotCopy[i].count });
+                slot.hot.Add(new YardSave.SlotItem { slot = i, id = hotCopy[i].id, count = hotCopy[i].count, hasFill = true, fill = hotCopy[i].fill });
 
         slot.weaponId = weaponCopy != null ? weaponCopy.id : "";
         slot.weaponCount = weaponCopy != null ? weaponCopy.count : 0;
@@ -175,7 +183,7 @@ public class YardPack : MonoBehaviour
                 YardSave.SlotItem item = slot.bag[i];
                 if (item == null || item.slot < 0 || item.slot >= BagCount) continue;
                 if (string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
-                bag[item.slot] = new Stack { id = item.id, count = item.count };
+                bag[item.slot] = new Stack { id = item.id, count = item.count, fill = item.hasFill ? item.fill : -1 };
             }
         }
         if (slot.hot != null)
@@ -185,7 +193,7 @@ public class YardPack : MonoBehaviour
                 YardSave.SlotItem item = slot.hot[i];
                 if (item == null || item.slot < 0 || item.slot >= HotCount) continue;
                 if (string.IsNullOrEmpty(item.id) || item.count <= 0 || !defs.ContainsKey(item.id)) continue;
-                hot[item.slot] = new Stack { id = item.id, count = item.count };
+                hot[item.slot] = new Stack { id = item.id, count = item.count, fill = item.hasFill ? item.fill : -1 };
             }
         }
         if (!string.IsNullOrEmpty(slot.weaponId) && slot.weaponCount > 0 && defs.ContainsKey(slot.weaponId))
@@ -195,7 +203,7 @@ public class YardPack : MonoBehaviour
 
         if (!string.IsNullOrEmpty(slot.heldId) && slot.heldCount > 0 && defs.ContainsKey(slot.heldId))
         {
-            hand = new Stack { id = slot.heldId, count = slot.heldCount };
+            hand = new Stack { id = slot.heldId, count = slot.heldCount, fill = slot.hasHeldFill ? slot.heldFill : -1 };
             fromChest = false;
             originArea = "bag";
             originIndex = -1;
@@ -227,7 +235,7 @@ public class YardPack : MonoBehaviour
             Refresh();
             return;
         }
-        if (!MoveToTop(slot.id, slot.count, area, index)) return;
+        if (!MoveToTop(slot.id, slot.count, area, index, slot.fill)) return;
         Set(area, index, null);
         Refresh();
     }
@@ -242,10 +250,11 @@ public class YardPack : MonoBehaviour
         if (hand != null) return;
         string id;
         int count;
+        int fill;
         if (chest == null || !chest.Peek(index, out id, out count)) return;
         if (!CanMoveToTop(id, count, null, -1)) return;
-        if (!chest.Lift(index, out id, out count)) return;
-        if (!MoveToTop(id, count, null, -1)) chest.Restore(index, id, count);
+        if (!chest.Lift(index, out id, out count, out fill)) return;
+        if (!MoveToTop(id, count, null, -1, fill)) chest.Restore(index, id, count, fill);
         Refresh();
     }
 
@@ -306,8 +315,9 @@ public class YardPack : MonoBehaviour
     {
         string id;
         int count;
-        if (chest == null || !chest.Lift(index, out id, out count)) return;
-        hand = new Stack { id = id, count = count };
+        int fill;
+        if (chest == null || !chest.Lift(index, out id, out count, out fill)) return;
+        hand = new Stack { id = id, count = count, fill = fill };
         fromChest = true;
         loot = chest;
         chestIndex = index;
@@ -340,7 +350,7 @@ public class YardPack : MonoBehaviour
         if (hand != null && hand.id != slot.id) return;
         if (hand == null)
         {
-            hand = new Stack { id = slot.id, count = 0 };
+            hand = new Stack { id = slot.id, count = 0, fill = slot.fill };
             originArea = area;
             originIndex = index;
             fromChest = false;
@@ -354,15 +364,16 @@ public class YardPack : MonoBehaviour
     void TakeOneChest(IYardStore chest, int index)
     {
         string id;
-        if (!chest.LiftOne(index, out id)) return;
+        int fill;
+        if (!chest.LiftOne(index, out id, out fill)) return;
         if (hand != null && hand.id != id)
         {
-            chest.Restore(index, id, 1);
+            chest.Restore(index, id, 1, fill);
             return;
         }
         if (hand == null)
         {
-            hand = new Stack { id = id, count = 0 };
+            hand = new Stack { id = id, count = 0, fill = fill };
             fromChest = true;
             loot = chest;
             chestIndex = index;
@@ -380,7 +391,7 @@ public class YardPack : MonoBehaviour
 
     void PlaceOneChest(IYardStore chest, int index)
     {
-        if (hand == null || !chest.PlaceOne(index, hand.id)) return;
+        if (hand == null || !chest.PlaceOne(index, hand.id, hand.fill)) return;
         hand.count--;
         if (hand.count <= 0) ClearHand();
     }
@@ -416,7 +427,12 @@ public class YardPack : MonoBehaviour
         }
         else if (def.kind == "water")
         {
+            // The skin is reusable: a drink uses one of its drinks and the skin stays.
+            if (SkinDrinks(slot) <= 0) return false;
             if (player == null || !player.Drink(def.drink)) return false;
+            slot.fill = SkinDrinks(slot) - 1;
+            Refresh();
+            return true;
         }
         else if (def.kind == "food")
         {
@@ -465,7 +481,7 @@ public class YardPack : MonoBehaviour
         defs["stone"] = new Def { name = "Stone", kind = "material", color = new Color(0.60f, 0.62f, 0.64f), mark = "o", stack = true };
         defs["axe"] = new Def { name = "Axe", kind = "weapon", color = new Color(0.55f, 0.56f, 0.58f), mark = "A" };
         defs["pick"] = new Def { name = "Pickaxe", kind = "weapon", color = new Color(0.62f, 0.64f, 0.68f), mark = "P" };
-        defs["skin"] = new Def { name = "Water skin", kind = "water", drink = YardTuning.Current.consumables.waterSkinThirst, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = true, usable = true };
+        defs["skin"] = new Def { name = "Water skin", kind = "water", drink = YardTuning.Current.consumables.waterSkinThirst, color = new Color(0.23f, 0.48f, 0.72f), mark = "W", stack = false, usable = true };
         defs["bread"] = new Def { name = "Bread", kind = "food", food = YardTuning.Current.consumables.breadHunger, color = new Color(0.72f, 0.48f, 0.22f), mark = "B", stack = true, usable = true };
         defs["twig"] = new Def { name = "Twig", kind = "material", color = new Color(0.55f, 0.36f, 0.18f), mark = "l", stack = true };
         defs["log"] = new Def { name = "Log", kind = "material", color = new Color(0.45f, 0.28f, 0.14f), mark = "L", stack = true };
@@ -480,6 +496,7 @@ public class YardPack : MonoBehaviour
         defs["axe"].sprite = Resources.Load<Sprite>("Items/Axe");
         defs["pick"].sprite = Resources.Load<Sprite>("Items/Pickaxe");
         defs["skin"].sprite = Resources.Load<Sprite>("Items/WaterSkin");
+        defs["skin"].emptySprite = Resources.Load<Sprite>("Items/WaterSkinEmpty");
         defs["bread"].sprite = Resources.Load<Sprite>("Items/Bread");
         defs["twig"].sprite = Resources.Load<Sprite>("Items/Twig");
         defs["log"].sprite = Resources.Load<Sprite>("Items/Log");
@@ -718,7 +735,26 @@ public class YardPack : MonoBehaviour
         count.rectTransform.offsetMax = new Vector2(-4f, 0f);
         count.raycastTarget = false;
 
-        var view = new SlotView { frame = frame, icon = icon, mark = mark, count = count, area = area, index = index };
+        // Small blue water bar along the bottom of the slot, shown only for a water skin.
+        var waterBack = NewImage("WaterBar", frame.transform, null);
+        var wbrt = waterBack.rectTransform;
+        wbrt.anchorMin = new Vector2(0.10f, 0.04f);
+        wbrt.anchorMax = new Vector2(0.90f, 0.12f);
+        wbrt.offsetMin = Vector2.zero;
+        wbrt.offsetMax = Vector2.zero;
+        waterBack.color = new Color(0.05f, 0.07f, 0.10f, 0.9f);
+        waterBack.raycastTarget = false;
+        var waterFill = NewImage("WaterFill", waterBack.transform, null);
+        var wfrt = waterFill.rectTransform;
+        wfrt.anchorMin = Vector2.zero;
+        wfrt.anchorMax = Vector2.one;
+        wfrt.offsetMin = Vector2.zero;
+        wfrt.offsetMax = Vector2.zero;
+        waterFill.color = new Color(0.22f, 0.55f, 0.95f, 1f);
+        waterFill.raycastTarget = false;
+        waterBack.gameObject.SetActive(false);
+
+        var view = new SlotView { frame = frame, icon = icon, mark = mark, count = count, area = area, index = index, waterBack = waterBack, waterFill = wfrt };
         views.Add(view);
         return view;
     }
@@ -840,7 +876,7 @@ public class YardPack : MonoBehaviour
         Stack slot = Get(area, index);
         if (slot == null)
         {
-            Set(area, index, new Stack { id = hand.id, count = 1 });
+            Set(area, index, new Stack { id = hand.id, count = 1, fill = hand.fill });
             return true;
         }
         if (slot.id == hand.id && defs[hand.id].stack)
@@ -881,8 +917,9 @@ public class YardPack : MonoBehaviour
         if (fromChest)
         {
             IYardStore source = LiveStore();
-            if (source != null) source.Restore(chestIndex, displaced.id, displaced.count);
-            else Give(displaced.id, displaced.count);
+            if (source is YardChest) ((YardChest)source).Restore(chestIndex, displaced.id, displaced.count, displaced.fill);
+            else if (source != null) source.Restore(chestIndex, displaced.id, displaced.count);
+            else Give(displaced.id, displaced.count, displaced.fill);
         }
         else Set(originArea, originIndex, displaced);
         ClearHand();
@@ -892,7 +929,8 @@ public class YardPack : MonoBehaviour
     {
         string displacedId;
         int displacedCount;
-        if (chest == null || hand == null || !chest.Place(index, hand.id, hand.count, out displacedId, out displacedCount))
+        int displacedFill;
+        if (chest == null || hand == null || !chest.Place(index, hand.id, hand.count, hand.fill, out displacedId, out displacedCount, out displacedFill))
         {
             ReturnHeld();
             return;
@@ -900,9 +938,10 @@ public class YardPack : MonoBehaviour
         if (!string.IsNullOrEmpty(displacedId))
         {
             IYardStore source = LiveStore();
-            if (fromChest && source != null) source.Restore(chestIndex, displacedId, displacedCount);
-            else if (fromChest) Give(displacedId, displacedCount);
-            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount });
+            if (fromChest && source is YardChest) ((YardChest)source).Restore(chestIndex, displacedId, displacedCount, displacedFill);
+            else if (fromChest && source != null) source.Restore(chestIndex, displacedId, displacedCount);
+            else if (fromChest) Give(displacedId, displacedCount, displacedFill);
+            else Set(originArea, originIndex, new Stack { id = displacedId, count = displacedCount, fill = displacedFill });
         }
         ClearHand();
     }
@@ -918,20 +957,21 @@ public class YardPack : MonoBehaviour
         if (fromChest)
         {
             IYardStore source = LiveStore();
-            if (source != null) source.Restore(chestIndex, hand.id, hand.count);
-            else Give(hand.id, hand.count);
+            if (source is YardChest) ((YardChest)source).Restore(chestIndex, hand.id, hand.count, hand.fill);
+            else if (source != null) source.Restore(chestIndex, hand.id, hand.count);
+            else Give(hand.id, hand.count, hand.fill);
         }
         else
         {
             if (originIndex < 0)
             {
-                if (Give(hand.id, hand.count)) ClearHand();
+                if (Give(hand.id, hand.count, hand.fill)) ClearHand();
                 return;
             }
             Stack occupied = Get(originArea, originIndex);
             if (occupied == null) Set(originArea, originIndex, hand);
             else if (occupied.id == hand.id && defs[hand.id].stack) occupied.count += hand.count;
-            else Give(hand.id, hand.count);
+            else Give(hand.id, hand.count, hand.fill);
         }
         ClearHand();
     }
@@ -944,7 +984,7 @@ public class YardPack : MonoBehaviour
         return FindTop(id, skipArea, skipIndex, out hotIndex, out bagIndex, out merge);
     }
 
-    bool MoveToTop(string id, int count, string skipArea, int skipIndex)
+    bool MoveToTop(string id, int count, string skipArea, int skipIndex, int fill = -1)
     {
         int hotIndex;
         int bagIndex;
@@ -956,7 +996,7 @@ public class YardPack : MonoBehaviour
             else bag[bagIndex].count += count;
             return true;
         }
-        Stack made = new Stack { id = id, count = count };
+        Stack made = new Stack { id = id, count = count, fill = fill };
         if (hotIndex >= 0) hot[hotIndex] = made;
         else bag[bagIndex] = made;
         return true;
@@ -1147,7 +1187,7 @@ public class YardPack : MonoBehaviour
         return def.sprite;
     }
 
-    public bool Give(string id, int count)
+    public bool Give(string id, int count, int fill = -1)
     {
         if (count <= 0 || !defs.ContainsKey(id)) return false;
         Def def = defs[id];
@@ -1167,7 +1207,7 @@ public class YardPack : MonoBehaviour
         {
             if (bag[i] == null)
             {
-                bag[i] = new Stack { id = id, count = count };
+                bag[i] = new Stack { id = id, count = count, fill = fill };
                 Refresh();
                 return true;
             }
@@ -1324,16 +1364,83 @@ public class YardPack : MonoBehaviour
         if (label.text != value) label.text = value;
     }
 
+    // Drinks a full water skin holds.
+    public static int SkinCapacity
+    {
+        get { return Mathf.Max(1, YardTuning.Current.consumables.waterSkinDrinks); }
+    }
+
+    static int SkinDrinks(Stack stack)
+    {
+        if (stack == null) return 0;
+        int cap = SkinCapacity;
+        if (stack.fill < 0) return cap;
+        return Mathf.Min(stack.fill, cap);
+    }
+
+    static bool IsSkin(Stack stack)
+    {
+        return stack != null && stack.id == "skin";
+    }
+
+    // True if the pack, hotbar, or cursor holds at least one water skin.
+    public bool HasWaterSkin()
+    {
+        if (IsSkin(hand)) return true;
+        for (int i = 0; i < bag.Length; i++) if (IsSkin(bag[i])) return true;
+        for (int i = 0; i < hot.Length; i++) if (IsSkin(hot[i])) return true;
+        return false;
+    }
+
+    // True if the pack, hotbar, or cursor holds a water skin that is not full.
+    public bool HasRefillableWaterSkin()
+    {
+        if (IsSkin(hand) && SkinDrinks(hand) < SkinCapacity) return true;
+        for (int i = 0; i < bag.Length; i++)
+            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) < SkinCapacity) return true;
+        for (int i = 0; i < hot.Length; i++)
+            if (IsSkin(hot[i]) && SkinDrinks(hot[i]) < SkinCapacity) return true;
+        return false;
+    }
+
+    // Fills every water skin in the pack, hotbar, and on the cursor. Returns how many were not full.
+    public int RefillWaterSkins()
+    {
+        int filled = 0;
+        if (IsSkin(hand) && SkinDrinks(hand) < SkinCapacity) { hand.fill = SkinCapacity; filled++; }
+        for (int i = 0; i < bag.Length; i++)
+            if (IsSkin(bag[i]) && SkinDrinks(bag[i]) < SkinCapacity) { bag[i].fill = SkinCapacity; filled++; }
+        for (int i = 0; i < hot.Length; i++)
+            if (IsSkin(hot[i]) && SkinDrinks(hot[i]) < SkinCapacity) { hot[i].fill = SkinCapacity; filled++; }
+        if (filled > 0) Refresh();
+        return filled;
+    }
+
+    void PaintWater(SlotView view, Stack stack)
+    {
+        if (view.waterBack == null) return;
+        bool skin = IsSkin(stack);
+        view.waterBack.gameObject.SetActive(skin);
+        if (!skin || view.waterFill == null) return;
+        float frac = SkinDrinks(stack) / (float)SkinCapacity;
+        view.waterFill.anchorMax = new Vector2(Mathf.Clamp01(frac), 1f);
+        view.waterFill.offsetMin = Vector2.zero;
+        view.waterFill.offsetMax = Vector2.zero;
+    }
+
     void Refresh()
     {
         UpdateWeightUi();
         foreach (var view in views)
+        {
             Paint(view, Get(view.area, view.index));
+            PaintWater(view, Get(view.area, view.index));
+        }
         HighlightHotbar();
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
-        ApplyIcon(handIcon, handMark, def);
-        handRt.sizeDelta = def.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
+        ApplyIcon(handIcon, handMark, def, hand.fill);
+        handRt.sizeDelta = handIcon.sprite != null ? new Vector2(48f, 48f) : new Vector2(36f, 36f);
         handName.text = def.name;
         if (handCount != null)
         {
@@ -1358,14 +1465,14 @@ public class YardPack : MonoBehaviour
         return over ? SlotHover : SlotColor;
     }
 
-    public bool PaintItem(string id, Image icon, Text mark)
+    public bool PaintItem(string id, Image icon, Text mark, int fill = -1)
     {
         Def def;
         if (icon == null || !defs.TryGetValue(id, out def)) return false;
         if (mark == null) return false;
-        ApplyIcon(icon, mark, def);
+        ApplyIcon(icon, mark, def, fill);
         RectTransform rt = icon.rectTransform;
-        if (def.sprite != null)
+        if (def.sprite != null || IsEmptySkin(def, fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
             rt.anchorMax = new Vector2(0.92f, 0.92f);
@@ -1387,9 +1494,9 @@ public class YardPack : MonoBehaviour
         view.count.gameObject.SetActive(filled && stack.count > 1);
         if (!filled) return;
         Def def = defs[stack.id];
-        ApplyIcon(view.icon, view.mark, def);
+        ApplyIcon(view.icon, view.mark, def, stack.fill);
         RectTransform rt = view.icon.rectTransform;
-        if (def.sprite != null)
+        if (def.sprite != null || IsEmptySkin(def, stack.fill))
         {
             rt.anchorMin = new Vector2(0.08f, 0.08f);
             rt.anchorMax = new Vector2(0.92f, 0.92f);
@@ -1402,11 +1509,18 @@ public class YardPack : MonoBehaviour
         view.count.text = stack.count.ToString();
     }
 
-    void ApplyIcon(Image icon, Text mark, Def def)
+    // True when an empty water skin has its own icon. If that icon failed to load, the normal one is used.
+    static bool IsEmptySkin(Def def, int fill)
     {
-        if (def.sprite != null)
+        return fill == 0 && def.emptySprite != null;
+    }
+
+    void ApplyIcon(Image icon, Text mark, Def def, int fill = -1)
+    {
+        Sprite sprite = IsEmptySkin(def, fill) ? def.emptySprite : def.sprite;
+        if (sprite != null)
         {
-            icon.sprite = def.sprite;
+            icon.sprite = sprite;
             icon.color = Color.white;
             icon.preserveAspect = true;
             mark.text = "";

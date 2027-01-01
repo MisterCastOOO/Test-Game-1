@@ -172,7 +172,7 @@ public static class YardScatter
                 float roll = (float)rng.NextDouble();
                 float px = minX + (x + 0.08f + 0.84f * (float)rng.NextDouble()) * cell;
                 float py = minY + (y + 0.08f + 0.84f * (float)rng.NextDouble()) * cell;
-                if (cx == 0 && cy == 0 && px * px + py * py < tile * tile * 3.3f * 3.3f) continue;
+                if (cx == 0 && cy == 0 && (px * px + py * py < tile * tile * 3.3f * 3.3f || YardPond.KeepOut(new Vector2(px, py), tile))) continue;
                 YardWorldGen.Sample biome = YardWorldGen.At(seed, px / tile, py / tile);
                 if (biome.water > 0.05f || biome.shore > 0.55f) continue;
                 float density = biome.Weight(forest, deep, plains, hills);
@@ -239,7 +239,7 @@ public static class YardScatter
                     Mathf.Clamp(x + jx, minX, maxX),
                     Mathf.Clamp(y + jy, minY, maxY));
                 // Only clear the starting yard around (0, 0) in the origin chunk.
-                if (clearOrigin && p.magnitude < clear) continue;
+                if (clearOrigin && (p.magnitude < clear || YardPond.KeepOut(p, tile))) continue;
                 float need = radius * tile;
                 bool blocked = false;
                 for (int i = 0; i < taken.Count; i++)

@@ -74,7 +74,7 @@ public class YardAct : MonoBehaviour
 
     void Update()
     {
-        if (YardSkills.BlocksInput) return;
+        if (YardSkills.BlocksInput || YardDeath.InDeath) return;
         bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         if (Input.GetMouseButtonDown(1) && YardDefense.SuppressesMenus)
         {
@@ -91,7 +91,12 @@ public class YardAct : MonoBehaviour
             {
                 YardCamp camp = YardCamp.UnderCursor();
                 if (camp != null) camp.OpenMenu();
-                else Close();
+                else
+                {
+                    YardPond pond = YardPond.UnderCursor();
+                    if (pond != null) pond.OpenMenu();
+                    else Close();
+                }
             }
         }
         if (!open || openedFrame == Time.frameCount) return;
