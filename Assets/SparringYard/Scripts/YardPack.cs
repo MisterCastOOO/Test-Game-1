@@ -1304,6 +1304,8 @@ public partial class YardPack : MonoBehaviour
         defs["campBench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.62f, 0.42f, 0.22f), mark = "W", stack = true };
         defs["workbench"] = new Def { name = "Workbench", kind = "place", color = new Color(0.62f, 0.42f, 0.22f), mark = "W", stack = true };
         defs["chest"] = new Def { name = "Chest", kind = "place", color = new Color(0.52f, 0.34f, 0.16f), mark = "CH", stack = true };
+        defs["snare"] = new Def { name = "Snare", kind = "place", color = new Color(0.76f, 0.66f, 0.42f), mark = "Sn", stack = true };
+        defs["caltrops"] = new Def { name = "Caltrops", kind = "place", color = new Color(0.35f, 0.35f, 0.38f), mark = "Ct", stack = true };
         defs["dryingRack"] = new Def { name = "Drying rack", kind = "place", color = new Color(0.45f, 0.30f, 0.16f), mark = "Rk", stack = true };
         defs["driedmeat"] = new Def { name = "Dried meat", kind = "food", food = YardTuning.Current.dryingRack.driedMeatHunger, color = new Color(0.42f, 0.20f, 0.14f), mark = "dm", stack = true, usable = true };
         YardTuning.SkillBooksGroup bookTuning = YardTuning.Current.skillBooks;

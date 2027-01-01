@@ -868,3 +868,13 @@ MonoBehaviour:
     capacity: 4
     driedMeatId: driedmeat
     driedMeatHunger: 18
+  traps:
+    enabled: 1
+    placeRangeTiles: 4
+    collectRangeTiles: 1.4
+    checkSeconds: 0.25
+    snareRadiusTiles: 0.6
+    snareMeat: 1
+    caltropRadiusTiles: 0.7
+    caltropSpeedMultiplier: 0.4
+    caltropUses: 20

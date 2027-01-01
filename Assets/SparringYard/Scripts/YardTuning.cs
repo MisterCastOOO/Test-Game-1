@@ -2261,6 +2261,23 @@ public class PickingGroup
 
     public DryingRackGroup dryingRack = new DryingRackGroup();
 
+    [System.Serializable]
+    public class TrapsGroup
+    {
+        public bool enabled = true;
+        public float placeRangeTiles = 4f;
+        public float collectRangeTiles = 1.4f;
+        public float checkSeconds = 0.25f;
+        public float snareRadiusTiles = 0.6f;
+        public int snareMeat = 1;
+        public float caltropRadiusTiles = 0.7f;
+        [Tooltip("Enemy speed while standing on caltrops. 0.4 means 40% speed.")]
+        public float caltropSpeedMultiplier = 0.4f;
+        public int caltropUses = 20;
+    }
+
+    public TrapsGroup traps = new TrapsGroup();
+
     static YardTuning current;
 
     // The tuning table. Loads Resources/YardTuning once; falls back to the defaults above.

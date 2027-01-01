@@ -412,7 +412,11 @@ public class TopDownWalker : MonoBehaviour
         if (Input.GetMouseButtonDown(0) && !overUi && !MenusOpen() && !YardCamp.AteClick && !YardPack.DropBlocksWorldClick())
         {
             YardPack pack = Object.FindObjectOfType<YardPack>();
-            if (pack != null && pack.Holding && (pack.HeldId == "camp" || pack.HeldId == "workbench" || pack.HeldId == "chest"))
+            if (pack != null && pack.Holding && (pack.HeldId == "snare" || pack.HeldId == "caltrops"))
+            {
+                if (YardTraps.TryPlace(this, pack.HeldId)) pack.ConsumeHeldOne();
+            }
+            else if (pack != null && pack.Holding && (pack.HeldId == "camp" || pack.HeldId == "workbench" || pack.HeldId == "chest"))
             {
                 bool placed = pack.HeldId == "camp" ? YardCamp.TryPlace(this)
                     : (pack.HeldId == "workbench" ? YardWorkbench.TryPlace(this) : YardChest.TryPlace(this));
@@ -425,7 +429,11 @@ public class TopDownWalker : MonoBehaviour
             else
             {
                 string held = pack != null ? pack.SelectedItemId() : null;
-                if (held == "camp" || held == "workbench" || held == "chest")
+                if (held == "snare" || held == "caltrops")
+                {
+                    if (YardTraps.TryPlace(this, held)) pack.ConsumeSelectedOne();
+                }
+                else if (held == "camp" || held == "workbench" || held == "chest")
                 {
                     bool placed = held == "camp" ? YardCamp.TryPlace(this)
                         : (held == "workbench" ? YardWorkbench.TryPlace(this) : YardChest.TryPlace(this));

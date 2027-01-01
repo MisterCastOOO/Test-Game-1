@@ -198,7 +198,7 @@ public class YardActor : MonoBehaviour
         float dist = to.magnitude;
         float stop = stopDistanceTiles * tile;
         if (dist <= stop || dist < 0.0001f) return;
-        Vector2 step = to / dist * tilesPerSecond * tile * Time.deltaTime;
+        Vector2 step = to / dist * tilesPerSecond * tile * Time.deltaTime * YardTraps.SpeedMultiplier(here);
         if (step.magnitude > dist - stop) step = to / dist * (dist - stop);
         if (CanStep(here, here + step)) transform.position = here + step;
     }
@@ -208,7 +208,7 @@ public class YardActor : MonoBehaviour
         Vector2 here = transform.position;
         Vector2 away = here - threat;
         if (away.sqrMagnitude < 0.0001f) away = Vector2.right;
-        Vector2 next = here + away.normalized * tilesPerSecond * tile * Time.deltaTime;
+        Vector2 next = here + away.normalized * tilesPerSecond * tile * Time.deltaTime * YardTraps.SpeedMultiplier(here);
         if (CanStep(here, next)) transform.position = next;
     }
 
