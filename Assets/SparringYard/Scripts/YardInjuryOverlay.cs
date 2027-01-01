@@ -1,14 +1,17 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Screen overlays for body-part injuries, plus optional head-injury art.
+// Screen overlays for body-part injuries.
 // Canvas order 50 is above the weather overlay (25) and below the clock, HUD and inventory.
 [DefaultExecutionOrder(600)]
 public class YardInjuryOverlay : MonoBehaviour
 {
-    public const string Folder = "WorldCozy/HealthUI/Overlays/";
+    public const string Folder = "WorldCozy/Effects/";
     const float NativeWidth = 480f;
     const float NativeHeight = 270f;
+
+    static readonly int[] PulseFrames = { 0, 1, 2, 1, 0, 1, 0 };
+    static readonly int[] PulseMilliseconds = { 420, 80, 150, 110, 100, 150, 590 };
 
     class Layer
     {
@@ -17,16 +20,24 @@ public class YardInjuryOverlay : MonoBehaviour
         public bool target;
     }
 
-    Layer redMild, redSevere, headMild, headSevere, ghostMild, ghostSevere;
-    Sprite[] redMildFrames, redSevereFrames;
-    readonly Sprite[] starFrames = new Sprite[3];
-    readonly Sprite[] severeStarFrames = new Sprite[3];
+    Layer redMild, redSevere, headMild, headSevere;
+    Sprite[] redMildFrames, redSevereFrames, starFrames, severeStarFrames;
+    Sprite ghostMaskMild, ghostMaskSevere;
     GameObject canvasGo;
     SpriteRenderer stars;
     TopDownWalker player;
-    float time;
-    bool headMildArt, headSevereArt, anyStars;
+    Camera ghostCamera;
+    RenderTexture sceneTexture;
+    RawImage ghostImage;
+    Material ghostMaterial;
+    float pulseTime;
+    float starTime;
+    float ghostVisibility;
+    float starVisibility;
+    bool wasActive;
+    bool wasHead;
 
+    static readonly YardTuning.InjuryOverlayGroup fallback = new YardTuning.InjuryOverlayGroup();
     static YardTuning.InjuryOverlayGroup Tuning
     {
         get
@@ -35,7 +46,6 @@ public class YardInjuryOverlay : MonoBehaviour
                 ? YardTuning.Current.injuryOverlay : fallback;
         }
     }
-    static readonly YardTuning.InjuryOverlayGroup fallback = new YardTuning.InjuryOverlayGroup();
 
     void Start()
     {
@@ -51,21 +61,35 @@ public class YardInjuryOverlay : MonoBehaviour
 
         redMildFrames = LoadRed("mild");
         redSevereFrames = LoadRed("severe");
-        redMild = MakeLayer("RedMild", Peak(redMildFrames));
-        redSevere = MakeLayer("RedSevere", Peak(redSevereFrames));
-        ghostMild = MakeLayer("HeadGhostMild", Load("head_d_mild_ghost_overlay"));
-        ghostSevere = MakeLayer("HeadGhostSevere", Load("head_d_severe_ghost_overlay"));
-        headMild = MakeLayer("HeadVignetteMild", Load("head_a_mild_vignette"));
-        headSevere = MakeLayer("HeadVignetteSevere", Load("head_a_severe_vignette"));
+        starFrames = LoadStars("mild");
+        severeStarFrames = LoadStars("severe");
+        ghostMaskMild = Load("head_ghost_mask_mild");
+        ghostMaskSevere = Load("head_ghost_mask_severe");
 
-        for (int i = 0; i < 3; i++)
+        // Sibling order: world stars are below this canvas; ghost, then head vignette.
+        var ghostGo = new GameObject("HeadGhost", typeof(RectTransform));
+        ghostGo.transform.SetParent(canvasGo.transform, false);
+        ghostImage = ghostGo.AddComponent<RawImage>();
+        ghostImage.raycastTarget = false;
+        RectTransform rt = ghostImage.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+
+        Shader shader = Resources.Load<Shader>("HeadInjuryGhost");
+        if (shader != null && shader.isSupported)
         {
-            starFrames[i] = Load("head_star_mild_0" + (i + 1));
-            severeStarFrames[i] = Load("head_star_severe_0" + (i + 1));
+            ghostMaterial = new Material(shader);
+            ghostImage.material = ghostMaterial;
         }
-        headMildArt = Has(headMild) || Has(ghostMild) || First(starFrames) != null;
-        headSevereArt = Has(headSevere) || Has(ghostSevere) || First(severeStarFrames) != null;
-        anyStars = First(starFrames) != null || First(severeStarFrames) != null;
+        ghostGo.SetActive(false);
+
+        redMild = MakeLayer("RedMild", First(redMildFrames));
+        redSevere = MakeLayer("RedSevere", First(redSevereFrames));
+        headMild = MakeLayer("HeadVignetteMild", Load("head_vignette_mild"));
+        headSevere = MakeLayer("HeadVignetteSevere", Load("head_vignette_severe"));
     }
 
     static Sprite Load(string name)
@@ -77,8 +101,16 @@ public class YardInjuryOverlay : MonoBehaviour
 
     static Sprite[] LoadRed(string state)
     {
-        string prefix = "C_" + state + "_pulse_";
+        string prefix = "injury_pulse_C_" + state + "_";
         return new[] { Load(prefix + "01_rest"), Load(prefix + "02_medium"), Load(prefix + "03_peak") };
+    }
+
+    static Sprite[] LoadStars(string state)
+    {
+        var frames = new Sprite[8];
+        for (int i = 0; i < frames.Length; i++)
+            frames[i] = Load("head_daze_stars_" + state + "_0" + (i + 1));
+        return frames;
     }
 
     static Sprite First(Sprite[] frames)
@@ -99,8 +131,8 @@ public class YardInjuryOverlay : MonoBehaviour
         image.raycastTarget = false;
         image.type = Image.Type.Simple;
         RectTransform rt = image.rectTransform;
-        rt.anchorMin = rt.anchorMax = Vector2.zero;
-        rt.pivot = Vector2.zero;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
         go.SetActive(false);
         return new Layer { image = image };
     }
@@ -113,6 +145,18 @@ public class YardInjuryOverlay : MonoBehaviour
         float whole = Mathf.Round(cover);
         if (whole >= 1f && Mathf.Abs(cover - whole) < 0.0001f) return whole;
         return Mathf.Max(0.0001f, cover);
+    }
+
+    public static int PulseFrame(float seconds)
+    {
+        float ms = Mathf.Repeat(seconds, 1.6f) * 1000f;
+        int end = 0;
+        for (int i = 0; i < PulseFrames.Length; i++)
+        {
+            end += PulseMilliseconds[i];
+            if (ms < end) return PulseFrames[i];
+        }
+        return 0;
     }
 
     void LateUpdate()
@@ -130,46 +174,49 @@ public class YardInjuryOverlay : MonoBehaviour
                     critical = true;
         }
 
-        bool head = active && wounds.HasInjury(YardWounds.BodyPart.Head) && (critical ? headSevereArt : headMildArt);
-        bool mildHead = head && !critical;
-        bool severeHead = head && critical;
-        redMild.target = active && !head && !critical;
-        redSevere.target = active && !head && critical;
-        headMild.target = ghostMild.target = mildHead;
-        headSevere.target = ghostSevere.target = severeHead;
+        Sprite selectedMask = critical ? ghostMaskSevere : ghostMaskMild;
+        bool headArt = critical
+            ? Has(headSevere) || ghostMaskSevere != null || First(severeStarFrames) != null
+            : Has(headMild) || ghostMaskMild != null || First(starFrames) != null;
+        bool head = active && wounds.HasInjury(YardWounds.BodyPart.Head) && headArt;
 
         float dt = Time.unscaledDeltaTime;
-        time += dt;
-        float cycle = Mathf.Max(0.1f, t.pulseSeconds);
-        float wave = 0.5f - 0.5f * Mathf.Cos(time * 2f * Mathf.PI / cycle);
-        float high = Mathf.Clamp01(t.pulseMaxAlpha);
-        float low = Mathf.Min(high, Mathf.Clamp01(t.pulseMinAlpha));
-        float pulse = Mathf.Lerp(low, high, wave);
+        if (active && !wasActive) pulseTime = 0f;
+        else pulseTime = Mathf.Repeat(pulseTime + dt, 1.6f);
+        if (head && !wasHead) starTime = 0f;
+        else starTime = Mathf.Repeat(starTime + dt, 0.8f);
+        wasActive = active;
+        wasHead = head;
+
+        redMild.target = active && !head && !critical;
+        redSevere.target = active && !head && critical;
+        headMild.target = head && !critical;
+        headSevere.target = head && critical;
+        SetRedFrame(redMild, redMildFrames);
+        SetRedFrame(redSevere, redSevereFrames);
 
         float scale = ScreenScale(Screen.width, Screen.height);
         float w = NativeWidth * scale;
         float h = NativeHeight * scale;
-        Vector2 pos = new Vector2(Mathf.Round((Screen.width - w) * 0.5f), Mathf.Round((Screen.height - h) * 0.5f));
+        float left = Mathf.Round((Screen.width - w) * 0.5f);
+        float bottom = Mathf.Round((Screen.height - h) * 0.5f);
+        var pos = new Vector2(left + w * 0.5f - Screen.width * 0.5f,
+                              bottom + h * 0.5f - Screen.height * 0.5f);
         float fade = Mathf.Max(0.01f, t.fadeSeconds);
 
         Draw(redMild, Mathf.Clamp01(t.mildIntensity), dt, fade, scale, pos);
         Draw(redSevere, Mathf.Clamp01(t.severeIntensity), dt, fade, scale, pos);
-        Draw(headMild, Mathf.Clamp01(t.headMildIntensity) * pulse, dt, fade, scale, pos);
-        Draw(headSevere, Mathf.Clamp01(t.headSevereIntensity) * pulse, dt, fade, scale, pos);
-        Draw(ghostMild, Mathf.Clamp01(t.ghostIntensity) * pulse, dt, fade, scale, pos);
-        Draw(ghostSevere, Mathf.Clamp01(t.ghostIntensity) * pulse, dt, fade, scale, pos);
-
-        // Pulse the opacity of the peak overlay.
-        ApplyRedPulse(redMild, pulse);
-        ApplyRedPulse(redSevere, pulse);
+        Draw(headMild, Mathf.Clamp01(t.headMildIntensity), dt, fade, scale, pos);
+        Draw(headSevere, Mathf.Clamp01(t.headSevereIntensity), dt, fade, scale, pos);
+        DrawGhost(head, critical, selectedMask, dt, fade, scale, left, bottom);
         DrawStars(head, critical);
     }
 
-    static Sprite Peak(Sprite[] frames)
+    void SetRedFrame(Layer layer, Sprite[] frames)
     {
-        for (int i = frames.Length - 1; i >= 0; i--)
-            if (frames[i] != null) return frames[i];
-        return null;
+        Sprite frame = frames[PulseFrame(pulseTime)];
+        if (frame == null) frame = First(frames);
+        if (frame != null) layer.image.sprite = frame;
     }
 
     static void Draw(Layer layer, float alpha, float dt, float fade, float scale, Vector2 pos)
@@ -185,33 +232,106 @@ public class YardInjuryOverlay : MonoBehaviour
         layer.image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha) * layer.visibility);
     }
 
-    static void ApplyRedPulse(Layer layer, float pulse)
+    bool lastGhostSevere;
+
+    void DrawGhost(bool head, bool critical, Sprite mask, float dt, float fade, float scale, float left, float bottom)
     {
-        Color c = layer.image.color;
-        c.a *= pulse;
-        layer.image.color = c;
+        Camera source = Camera.main;
+        int width = Screen.width;
+        int height = Screen.height;
+        bool available = ghostMaterial != null && source != null && source.enabled && width > 0 && height > 0;
+        bool target = head && available && mask != null;
+        ghostVisibility = available
+            ? Mathf.MoveTowards(ghostVisibility, target ? 1f : 0f, dt / fade)
+            : 0f;
+        if (ghostVisibility <= 0f)
+        {
+            ReleaseGhost();
+            return;
+        }
+
+        if (head) lastGhostSevere = critical;
+        Sprite activeMask = lastGhostSevere ? ghostMaskSevere : ghostMaskMild;
+        if (activeMask == null)
+        {
+            ReleaseGhost();
+            return;
+        }
+
+        if (sceneTexture != null && (sceneTexture.width != width || sceneTexture.height != height))
+            ReleaseGhost();
+        if (ghostCamera == null)
+        {
+            var go = new GameObject("HeadInjuryGhostCamera");
+            go.transform.SetParent(transform, false);
+            go.tag = "Untagged";
+            ghostCamera = go.AddComponent<Camera>();
+            ghostCamera.enabled = false;
+        }
+        if (sceneTexture == null)
+        {
+            sceneTexture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            sceneTexture.name = "HeadInjuryScene";
+            sceneTexture.filterMode = FilterMode.Point;
+            sceneTexture.wrapMode = TextureWrapMode.Clamp;
+            sceneTexture.useMipMap = false;
+            sceneTexture.autoGenerateMips = false;
+            sceneTexture.Create();
+        }
+
+        ghostCamera.CopyFrom(source);
+        ghostCamera.transform.position = source.transform.position;
+        ghostCamera.transform.rotation = source.transform.rotation;
+        ghostCamera.targetTexture = sceneTexture;
+        ghostCamera.depth = source.depth - 1f;
+        ghostCamera.enabled = true;
+
+        ghostImage.texture = sceneTexture;
+        ghostImage.color = new Color(1f, 1f, 1f,
+            Mathf.Clamp01(Tuning.ghostIntensity) * ghostVisibility);
+        ghostMaterial.SetTexture("_MaskTex", activeMask.texture);
+        // Shifts are in the 480x270 overlay's pixels. Unity's UV origin is bottom-left.
+        float dx = lastGhostSevere ? 2f : 1f;
+        float dy = lastGhostSevere ? 1f : 0f;
+        ghostMaterial.SetVector("_Shift", new Vector4(dx * scale / width, -dy * scale / height, 0f, 0f));
+        float overlayW = NativeWidth * scale;
+        float overlayH = NativeHeight * scale;
+        ghostMaterial.SetVector("_MaskMapping", new Vector4(
+            width / overlayW, height / overlayH, -left / overlayW, -bottom / overlayH));
+        ghostMaterial.SetVector("_SceneTexel", new Vector4(1f / width, 1f / height, 0f, 0f));
+        if (!ghostImage.gameObject.activeSelf) ghostImage.gameObject.SetActive(true);
+    }
+
+    void ReleaseGhost()
+    {
+        if (ghostImage != null)
+        {
+            ghostImage.gameObject.SetActive(false);
+            ghostImage.texture = null;
+        }
+        if (ghostCamera != null)
+        {
+            ghostCamera.enabled = false;
+            ghostCamera.targetTexture = null;
+        }
+        if (sceneTexture != null)
+        {
+            sceneTexture.Release();
+            Destroy(sceneTexture);
+            sceneTexture = null;
+        }
     }
 
     void DrawStars(bool head, bool critical)
     {
-        if (!anyStars) return;
         Sprite[] frames = critical ? severeStarFrames : starFrames;
-        Sprite star = null;
-        float fps = Mathf.Max(0.1f, Tuning.starFramesPerSecond);
-        int index = Mathf.FloorToInt(time * fps) % frames.Length;
-        star = frames[index] != null ? frames[index] : First(frames);
+        int index = Mathf.FloorToInt(starTime / 0.1f) % frames.Length;
+        Sprite star = frames[index] != null ? frames[index] : First(frames);
 
-        float visibility = starVisibility;
-        visibility = Mathf.MoveTowards(visibility, head && star != null ? 1f : 0f,
+        starVisibility = Mathf.MoveTowards(starVisibility, head && star != null ? 1f : 0f,
             Time.unscaledDeltaTime / Mathf.Max(0.01f, Tuning.fadeSeconds));
-        starVisibility = visibility;
-
-        if (player == null || !player.Alive || YardSave.InMenu())
-        {
-            starVisibility = 0f;
-            visibility = 0f;
-        }
-        if (visibility <= 0f)
+        if (player == null || !player.Alive || YardSave.InMenu()) starVisibility = 0f;
+        if (starVisibility <= 0f || star == null)
         {
             if (stars != null) stars.enabled = false;
             return;
@@ -223,49 +343,46 @@ public class YardInjuryOverlay : MonoBehaviour
             go.transform.SetParent(player.transform, false);
             stars = go.AddComponent<SpriteRenderer>();
         }
-        if (star != null) lastStar = star;
-        if (lastStar == null)
-        {
-            stars.enabled = false;
-            return;
-        }
 
         SpriteRenderer source = player.VisibleBodyRenderer;
-        Vector3 center = player.transform.position;
-        float height = 1f;
+        Vector3 feet = Vector3.zero;
+        // The art assumes a bottom-center player pivot. This player's root is at the
+        // body's center; the drawn sprite is offset down to the feet.
+        if (source != null) feet = player.transform.InverseTransformPoint(source.transform.position);
+        stars.transform.localPosition = feet + new Vector3(0f, 1.3125f, 0f);
+        stars.transform.localRotation = Quaternion.identity;
+        stars.transform.localScale = Vector3.one;
+
         if (source != null)
         {
-            Bounds b = source.bounds;
-            center = new Vector3(b.center.x, b.max.y - b.size.y * 0.18f, player.transform.position.z);
-            height = Mathf.Max(0.01f, b.size.y);
+            int highest = source.sortingOrder + 1;
+            SpriteRenderer[] renderers = player.GetComponentsInChildren<SpriteRenderer>(true);
+            foreach (SpriteRenderer r in renderers)
+            {
+                if (r == stars || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (r.sortingLayerID == source.sortingLayerID && r.sortingOrder > highest)
+                    highest = r.sortingOrder;
+            }
             stars.sortingLayerID = source.sortingLayerID;
-            stars.sortingOrder = source.sortingOrder + 3;
+            stars.sortingOrder = highest + 1;
             stars.sharedMaterial = source.sharedMaterial;
         }
-        float angle = time * Tuning.starOrbitRadiansPerSecond;
-        float rx = Mathf.Min(0.45f, height * 0.22f);
-        float ry = rx * 0.35f;
-        stars.transform.position = center + new Vector3(Mathf.Cos(angle) * rx, Mathf.Sin(angle) * ry, 0f);
-        stars.transform.rotation = Quaternion.identity;
-        Vector3 lossy = player.transform.lossyScale;
-        stars.transform.localScale = new Vector3(
-            1f / Mathf.Max(0.0001f, Mathf.Abs(lossy.x)),
-            1f / Mathf.Max(0.0001f, Mathf.Abs(lossy.y)), 1f);
-        stars.sprite = lastStar;
-        stars.color = new Color(1f, 1f, 1f, visibility);
+        stars.sprite = star;
+        stars.color = new Color(1f, 1f, 1f, starVisibility);
         stars.enabled = true;
     }
-
-    float starVisibility;
-    Sprite lastStar;
 
     void OnDisable()
     {
         if (stars != null) stars.enabled = false;
         starVisibility = 0f;
+        ghostVisibility = 0f;
+        wasActive = false;
+        wasHead = false;
         if (canvasGo != null)
         {
-            Hide(redMild); Hide(redSevere); Hide(headMild); Hide(headSevere); Hide(ghostMild); Hide(ghostSevere);
+            Hide(redMild); Hide(redSevere); Hide(headMild); Hide(headSevere);
+            ReleaseGhost();
         }
     }
 
@@ -278,6 +395,9 @@ public class YardInjuryOverlay : MonoBehaviour
 
     void OnDestroy()
     {
+        ReleaseGhost();
         if (stars != null) Destroy(stars.gameObject);
+        if (ghostCamera != null) Destroy(ghostCamera.gameObject);
+        if (ghostMaterial != null) Destroy(ghostMaterial);
     }
 }

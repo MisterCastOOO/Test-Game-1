@@ -243,4 +243,41 @@ public class ParynochiaSmokeTests
         Assert.IsTrue(wounds.HasCutOn(YardWounds.BodyPart.Torso), "Legacy cut should migrate to torso");
         Assert.IsTrue(wounds.HasUnsplintedFractureOn(YardWounds.BodyPart.RightLeg), "Legacy fracture should migrate to right leg");
     }
+
+    [UnityTest]
+    public IEnumerator FinalInjuryArtAndPulseTiming()
+    {
+        yield return null;
+        foreach (string state in new[] { "mild", "severe" })
+        {
+            var overlays = new System.Collections.Generic.List<string>
+            {
+                "injury_pulse_C_" + state + "_01_rest",
+                "injury_pulse_C_" + state + "_02_medium",
+                "injury_pulse_C_" + state + "_03_peak",
+                "head_ghost_mask_" + state,
+                "head_vignette_" + state
+            };
+            foreach (string name in overlays)
+            {
+                Sprite s = Resources.Load<Sprite>(YardInjuryOverlay.Folder + name);
+                Assert.IsNotNull(s, "Missing injury overlay " + name);
+                Assert.IsTrue(Mathf.Abs(s.rect.width - 480f) < 0.01f && Mathf.Abs(s.rect.height - 270f) < 0.01f, name);
+                Assert.AreEqual(FilterMode.Point, s.texture.filterMode, name);
+            }
+            for (int i = 1; i <= 8; i++)
+            {
+                string name = "head_daze_stars_" + state + "_0" + i;
+                Sprite s = Resources.Load<Sprite>(YardInjuryOverlay.Folder + name);
+                Assert.IsNotNull(s, "Missing daze stars " + name);
+                Assert.IsTrue(Mathf.Abs(s.rect.width - 32f) < 0.01f && Mathf.Abs(s.rect.height - 16f) < 0.01f, name);
+            }
+        }
+        Assert.IsNotNull(Resources.Load<Shader>("HeadInjuryGhost"), "Missing head ghost shader");
+        float[] times = { 0.1f, 0.46f, 0.57f, 0.70f, 0.80f, 0.93f, 1.3f, 1.7f };
+        int[] frames = { 0, 1, 2, 1, 0, 1, 0, 0 };
+        for (int i = 0; i < times.Length; i++)
+            Assert.AreEqual(frames[i], YardInjuryOverlay.PulseFrame(times[i]), "Wrong injury pulse frame");
+        Assert.IsTrue(Mathf.Abs(YardInjuryOverlay.ScreenScale(1920, 1080) - 4f) < 0.001f);
+    }
 }

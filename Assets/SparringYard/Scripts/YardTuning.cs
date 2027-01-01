@@ -1987,17 +1987,12 @@ public class PickingGroup
     [System.Serializable]
     public class InjuryOverlayGroup
     {
-        public float mildIntensity = 0.85f;
+        public float mildIntensity = 1f;
         public float severeIntensity = 1f;
-        public float headMildIntensity = 0.85f;
+        public float headMildIntensity = 1f;
         public float headSevereIntensity = 1f;
-        [Tooltip("Intensity of the faint double-vision overlay.")] public float ghostIntensity = 0.5f;
-        public float pulseMinAlpha = 0.70f;
-        public float pulseMaxAlpha = 1f;
-        [Tooltip("Seconds for one pulse cycle.")] public float pulseSeconds = 1.8f;
+        [Tooltip("Multiplier for the head ghost mask's own alpha.")] public float ghostIntensity = 1f;
         [Tooltip("Seconds to fade in or out.")] public float fadeSeconds = 0.5f;
-        public float starFramesPerSecond = 8f;
-        public float starOrbitRadiansPerSecond = 3.5f;
     }
 
     public InjuryOverlayGroup injuryOverlay = new InjuryOverlayGroup();
