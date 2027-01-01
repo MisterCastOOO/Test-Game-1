@@ -1,9 +1,7 @@
 {
   "name": "Parynochia.PlayModeTests",
   "references": [
-    "SparringYard",
-    "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "SparringYard"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
