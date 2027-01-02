@@ -1,0 +1,234 @@
+{
+ "dagger": [
+  1,
+  2
+ ],
+ "sword": [
+  2,
+  3
+ ],
+ "mace": [
+  1,
+  3
+ ],
+ "axe": [
+  2,
+  3
+ ],
+ "crudeAxe": [
+  2,
+  3
+ ],
+ "pick": [
+  2,
+  3
+ ],
+ "crudePick": [
+  2,
+  3
+ ],
+ "spear": [
+  1,
+  4
+ ],
+ "bow": [
+  2,
+  3
+ ],
+ "shield": [
+  2,
+  2
+ ],
+ "mail": [
+  2,
+  3
+ ],
+ "leatherArmor": [
+  2,
+  3
+ ],
+ "leatherCap": [
+  2,
+  2
+ ],
+ "leatherGloves": [
+  2,
+  2
+ ],
+ "leatherPants": [
+  2,
+  2
+ ],
+ "leatherBoots": [
+  2,
+  2
+ ],
+ "berries": [
+  1,
+  1
+ ],
+ "driedberries": [
+  1,
+  1
+ ],
+ "tonic": [
+  1,
+  2
+ ],
+ "rawmeat": [
+  1,
+  1
+ ],
+ "cookedmeat": [
+  1,
+  1
+ ],
+ "bread": [
+  1,
+  1
+ ],
+ "heartyMeal": [
+  2,
+  1
+ ],
+ "skin": [
+  1,
+  2
+ ],
+ "stone": [
+  1,
+  1
+ ],
+ "flint": [
+  1,
+  1
+ ],
+ "twig": [
+  1,
+  1
+ ],
+ "thatch": [
+  1,
+  2
+ ],
+ "bowstring": [
+  1,
+  1
+ ],
+ "starter": [
+  1,
+  1
+ ],
+ "stick": [
+  1,
+  2
+ ],
+ "log": [
+  1,
+  2
+ ],
+ "leather": [
+  2,
+  2
+ ],
+ "camp": [
+  2,
+  2
+ ],
+ "bookHeartyMeal": [
+  1,
+  2
+ ],
+ "bookLeatherArmor": [
+  1,
+  2
+ ],
+ "bookBow": [
+  1,
+  2
+ ],
+ "campWall": [
+  2,
+  2
+ ],
+ "campDoor": [
+  1,
+  2
+ ],
+ "campBed": [
+  2,
+  1
+ ],
+ "campChest": [
+  2,
+  2
+ ],
+ "campBench": [
+  2,
+  1
+ ],
+ "workbench": [
+  2,
+  2
+ ],
+ "chest": [
+  2,
+  2
+ ],
+ "snare": [
+  1,
+  1
+ ],
+ "caltrops": [
+  1,
+  1
+ ],
+ "dryingRack": [
+  2,
+  2
+ ],
+ "driedmeat": [
+  1,
+  1
+ ],
+ "hide": [
+  2,
+  2
+ ],
+ "hideCloak": [
+  2,
+  3
+ ],
+ "arrow": [
+  1,
+  3
+ ],
+ "bandage": [
+  1,
+  1
+ ],
+ "splint": [
+  1,
+  2
+ ],
+ "hoe": [
+  1,
+  3
+ ],
+ "turnipSeed": [
+  1,
+  1
+ ],
+ "wheatSeed": [
+  1,
+  1
+ ],
+ "turnip": [
+  1,
+  1
+ ],
+ "wheat": [
+  1,
+  2
+ ]
+}
