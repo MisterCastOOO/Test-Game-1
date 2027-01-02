@@ -38,7 +38,7 @@ public static class YardItemShapes
     {
         // Weapons and tools (Main Hand)
         { "dagger",       new YardItemFootprint(1, 2, YardEquipSlot.MainHand) },
-        { "sword",        new YardItemFootprint(1, 3, YardEquipSlot.MainHand) },
+        { "sword",        new YardItemFootprint(2, 3, YardEquipSlot.MainHand) },
         { "mace",         new YardItemFootprint(1, 3, YardEquipSlot.MainHand) },
         { "axe",          new YardItemFootprint(2, 3, YardEquipSlot.MainHand) },
         { "crudeAxe",     new YardItemFootprint(2, 3, YardEquipSlot.MainHand) },
@@ -52,7 +52,7 @@ public static class YardItemShapes
 
         // Armor (Chest)
         { "mail",         new YardItemFootprint(2, 3, YardEquipSlot.Chest) },
-        { "leatherArmor", new YardItemFootprint(2, 2, YardEquipSlot.Chest) },
+        { "leatherArmor", new YardItemFootprint(2, 3, YardEquipSlot.Chest) },
         { "leatherCap",    new YardItemFootprint(2, 2, YardEquipSlot.Head) },
         { "leatherGloves", new YardItemFootprint(2, 2, YardEquipSlot.Hands) },
         { "leatherPants",  new YardItemFootprint(2, 2, YardEquipSlot.Legs) },
@@ -61,10 +61,10 @@ public static class YardItemShapes
         // Consumables and food
         { "berries",      new YardItemFootprint(1, 1) },
         { "driedberries", new YardItemFootprint(1, 1) },
-        { "tonic",        new YardItemFootprint(1, 1) },
+        { "tonic",        new YardItemFootprint(1, 2) },
         { "rawmeat",      new YardItemFootprint(1, 1) },
         { "cookedmeat",   new YardItemFootprint(1, 1) },
-        { "bread",        new YardItemFootprint(1, 2) },
+        { "bread",        new YardItemFootprint(1, 1) },
         { "heartyMeal",   new YardItemFootprint(2, 1) },
         { "skin",         new YardItemFootprint(1, 2) },
 
@@ -72,7 +72,7 @@ public static class YardItemShapes
         { "stone",        new YardItemFootprint(1, 1) },
         { "flint",        new YardItemFootprint(1, 1) },
         { "twig",         new YardItemFootprint(1, 1) },
-        { "thatch",       new YardItemFootprint(1, 1) },
+        { "thatch",       new YardItemFootprint(1, 2) },
         { "bowstring",    new YardItemFootprint(1, 1) },
         { "starter",      new YardItemFootprint(1, 1) },
         { "stick",        new YardItemFootprint(1, 2) },
@@ -84,6 +84,29 @@ public static class YardItemShapes
         { "bookHeartyMeal",   new YardItemFootprint(1, 2) },
         { "bookLeatherArmor", new YardItemFootprint(1, 2) },
         { "bookBow",          new YardItemFootprint(1, 2) },
+
+        // footprints.json sizes for items that previously used the 1x1 default
+        { "campWall",     new YardItemFootprint(2, 2) },
+        { "campDoor",     new YardItemFootprint(1, 2) },
+        { "campBed",      new YardItemFootprint(2, 1) },
+        { "campChest",    new YardItemFootprint(2, 2) },
+        { "campBench",    new YardItemFootprint(2, 1) },
+        { "workbench",    new YardItemFootprint(2, 2) },
+        { "chest",        new YardItemFootprint(2, 2) },
+        { "dryingRack",   new YardItemFootprint(2, 2) },
+        { "hide",         new YardItemFootprint(2, 2) },
+        { "hideCloak",    new YardItemFootprint(2, 3) },
+        { "arrow",        new YardItemFootprint(1, 3) },
+        { "splint",       new YardItemFootprint(1, 2) },
+        { "hoe",          new YardItemFootprint(1, 3) },
+        { "wheat",        new YardItemFootprint(1, 2) },
+        { "snare",        new YardItemFootprint(1, 1) },
+        { "caltrops",     new YardItemFootprint(1, 1) },
+        { "driedmeat",    new YardItemFootprint(1, 1) },
+        { "bandage",      new YardItemFootprint(1, 1) },
+        { "turnipSeed",   new YardItemFootprint(1, 1) },
+        { "wheatSeed",    new YardItemFootprint(1, 1) },
+        { "turnip",       new YardItemFootprint(1, 1) },
     };
 
     public static YardItemFootprint Get(string id)
@@ -581,9 +604,11 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 frt.anchoredPosition = new Vector2(col * pitch, -row * pitch);
                 frt.sizeDelta = new Vector2(outer, outer);
                 cellFrames[col, row] = frame;
-                if (YardInventoryArt.Apply(frame, "grid/cell_normal", false))
+                bool hotbarRow = row == 0 && chest == null && pack != null && grid == pack.Grid;
+                string cellArt = hotbarRow && YardInventoryArt.HdUi ? "grid/cell_hotbar" : "grid/cell_normal";
+                if (YardInventoryArt.Apply(frame, cellArt, false))
                 {
-                    // Art cells are the full 48x48 cell, placed on the 52 px pitch.
+                    // Art cells are the full cell, placed on the pitch.
                     frt.sizeDelta = new Vector2(cellSize, cellSize);
                 }
 
@@ -604,7 +629,11 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 // Only the player's top row is the hotbar. Reuse the existing cell graphics.
                 if (row == 0 && chest == null && pack != null && grid == pack.Grid)
                 {
-                    if (frame.sprite != null)
+                    if (frame.sprite != null && YardInventoryArt.HdUi)
+                    {
+                        frame.color = Color.white;
+                    }
+                    else if (frame.sprite != null)
                     {
                         frame.color = new Color(1f, 0.84f, 0.52f, 1f);
                     }
@@ -621,16 +650,19 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                         mark.sprite = frame.sprite;
                         mark.type = frame.type;
                     }
-                    mark.color = new Color(0.90f, 0.68f, 0.25f, 0.25f);
+                    mark.color = YardInventoryArt.HdUi ? Color.clear : new Color(0.90f, 0.68f, 0.25f, 0.25f);
                     mark.raycastTarget = false;
                     RectTransform mrt = mark.rectTransform;
                     mrt.anchorMin = Vector2.zero;
                     mrt.anchorMax = Vector2.one;
                     mrt.offsetMin = Vector2.zero;
                     mrt.offsetMax = Vector2.zero;
-                    Outline outline = markGo.AddComponent<Outline>();
-                    outline.effectColor = new Color(0.88f, 0.69f, 0.30f, 0.9f);
-                    outline.effectDistance = new Vector2(1f, -1f);
+                    if (!YardInventoryArt.HdUi)
+                    {
+                        Outline outline = markGo.AddComponent<Outline>();
+                        outline.effectColor = new Color(0.88f, 0.69f, 0.30f, 0.9f);
+                        outline.effectDistance = new Vector2(1f, -1f);
+                    }
 
                     Text key = MakeLabel("HotbarKey", frameGo.transform, (col + 1).ToString(), 13, TextAnchor.UpperLeft);
                     RectTransform krt = key.rectTransform;
@@ -712,9 +744,12 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             bg.raycastTarget = false;
             bool artCell = cellFrames != null && cellFrames.Length > 0 && cellFrames[0, 0] != null && cellFrames[0, 0].sprite != null;
             int inset = artCell ? 0 : border;
-            if (artCell && (w > 1 || h > 1))
+            bool hd = YardInventoryArt.HdUi;
+            bool onHotbar = hd && chest == null && pack != null && grid == pack.Grid && item.y == 0;
+            if (artCell && (hd || w > 1 || h > 1))
             {
-                if (!YardInventoryArt.Apply(bg, "grid/occupied_block_backdrop_9slice", true))
+                string backdrop = onHotbar ? "grid/occupied_block_hotbar_backdrop_9slice" : "grid/occupied_block_backdrop_9slice";
+                if (!YardInventoryArt.Apply(bg, backdrop, true))
                     bg.color = g.itemFillColor;
                 if (YardCozyArt.UiEnabled)
                 {
@@ -727,7 +762,8 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                     ort.anchorMax = Vector2.one;
                     ort.offsetMin = Vector2.zero;
                     ort.offsetMax = Vector2.zero;
-                    if (!YardInventoryArt.Apply(outlineImg, "grid/occupied_block_outline_9slice", true))
+                    string outlineArt = onHotbar ? "grid/occupied_block_hotbar_outline_9slice" : "grid/occupied_block_outline_9slice";
+                    if (!YardInventoryArt.Apply(outlineImg, outlineArt, true))
                         Object.Destroy(outlineGo);
                 }
             }
@@ -755,6 +791,14 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             float cozyIcon = YardCozyArt.UiEnabled ? g.EffectiveIconSize : 0f;
             float iw = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxW - 8f) : pxW);
             float ih = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxH - 8f) : pxH);
+            if (hd && p != null && p.HasHdIcon(item.id))
+            {
+                // HD icon canvas is the unrotated footprint at 32 px per cell, covering the whole block.
+                int uw, uh;
+                YardItemShapes.Size(item.id, false, out uw, out uh);
+                iw = uw * g.EffectiveCellSize;
+                ih = uh * g.EffectiveCellSize;
+            }
             if (item.rotated)
             {
                 irt.sizeDelta = new Vector2(ih, iw);

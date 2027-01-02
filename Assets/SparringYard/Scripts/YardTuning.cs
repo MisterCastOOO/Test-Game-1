@@ -1340,7 +1340,12 @@ public class PickingGroup
 
         public int CellPitch
         {
-            get { return EffectiveCellSize + Mathf.Max(0, cellBorder) * 2 + Mathf.Max(0, cellGutter); }
+            get
+            {
+                // HD slate cells are the full 32 px tile and sit edge to edge.
+                if (YardInventoryArt.HdUi) return EffectiveCellSize;
+                return EffectiveCellSize + Mathf.Max(0, cellBorder) * 2 + Mathf.Max(0, cellGutter);
+            }
         }
 
         public int ItemPixelWidth(int w)

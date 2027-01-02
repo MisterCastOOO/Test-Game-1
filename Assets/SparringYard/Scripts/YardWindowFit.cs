@@ -7,6 +7,21 @@ public static class YardWindowFit
 {
     static readonly List<RectTransform> sides = new List<RectTransform>();
 
+    public static bool SideOpen(out Rect sideRect)
+    {
+        sideRect = new Rect();
+        for (int i = 0; i < sides.Count; i++)
+        {
+            RectTransform s = sides[i];
+            if (s != null && s.gameObject.activeInHierarchy)
+            {
+                sideRect = new Rect(s.anchoredPosition.x, -s.anchoredPosition.y, s.sizeDelta.x * s.localScale.x, s.sizeDelta.y * s.localScale.y);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void Register(RectTransform side)
     {
         sides.RemoveAll(s => s == null);
@@ -69,6 +84,19 @@ public static class YardWindowFit
                 // A side container can take the room on the right; leave enough space above instead.
                 above = Mathf.Max(above, hotSize + 8f);
             }
+        }
+
+        if (YardCozyArt.UiEnabled && pack.IsOpen)
+        {
+            // Center the inventory, with any open chest or body beside it, as one group.
+            float groupW = p.sizeDelta.x * scale + (side != null ? sideGap + side.sizeDelta.x * scale : 0f);
+            left = (sw - groupW) * 0.5f;
+            float hotAbove = (hotSize + 8f) * scale;
+            float bodyH = Mathf.Max(p.sizeDelta.y, side != null ? side.sizeDelta.y : 0f) * scale;
+            float groupTop = (sh - (bodyH + hotAbove)) * 0.5f;
+            top = groupTop + hotAbove;
+            left = Mathf.Clamp(left, edge, Mathf.Max(edge, sw - edge - groupW));
+            top = Mathf.Clamp(top, edge + hotAbove, Mathf.Max(edge + hotAbove, sh - edge - bodyH));
         }
 
         Set(p, new Vector2(left, -top), scale);

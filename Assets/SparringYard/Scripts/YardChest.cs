@@ -168,8 +168,10 @@ public class YardChest : MonoBehaviour, IYardStore, IYardGridOwner
                         durability = dur
                     };
                     bool stacks = pack != null && pack.Stacks(item.id);
-                    if (!chestGrid.Place(gi))
-                        chestGrid.TryAutoPlace(item.id, item.count, fill, dur, stacks, maxStack);
+                    if (!chestGrid.Place(gi) && !chestGrid.TryAutoPlace(item.id, item.count, fill, dur, stacks, maxStack))
+                    {
+                        if (pack != null) pack.QueueLoadedOverflow(item.id, item.count, fill, dur, item.rotated);
+                    }
                 }
             }
         }

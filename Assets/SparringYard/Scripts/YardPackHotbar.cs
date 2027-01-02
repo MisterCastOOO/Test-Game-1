@@ -311,6 +311,12 @@ public partial class YardPack
         }
     }
 
+    public void QueueLoadedOverflow(string id, int count, int fill, int durability, bool rotated)
+    {
+        if (string.IsNullOrEmpty(id) || count <= 0) return;
+        pendingOverflow.Add(new YardGridItem { id = id, count = count, fill = fill, durability = durability, rotated = rotated });
+    }
+
     // Called after the saved world containers    // Called after the saved world containers have been restored.
     public void SpawnLoadedOverflow()
     {

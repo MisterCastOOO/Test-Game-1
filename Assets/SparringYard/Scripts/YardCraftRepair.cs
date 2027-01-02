@@ -156,6 +156,7 @@ public partial class YardCraft
             }
             rt.anchoredPosition = new Vector2((i % columns) * (columnWidth + 8f), -start - offset);
             rt.sizeDelta = new Vector2(columnWidth, thisHeight);
+            FitCraftIngredientText(row, columnWidth);
         }
 
         if (craftScrollLabel != null)
@@ -169,6 +170,33 @@ public partial class YardCraft
             }
         }
     }
+    void FitCraftIngredientText(GameObject row, float columnWidth)
+    {
+        if (row == null || !YardCozyArt.UiEnabled) return;
+        Transform costTf = row.transform.Find("Cost");
+        if (costTf == null) return;
+        Text cost = costTf.GetComponent<Text>();
+        if (cost == null) return;
+        RectTransform crt = cost.rectTransform;
+        float left = crt.anchoredPosition.x;
+        float avail = Mathf.Max(8f, columnWidth - left - 6f);
+        cost.horizontalOverflow = HorizontalWrapMode.Wrap;
+        cost.verticalOverflow = VerticalWrapMode.Overflow;
+        if (crt.sizeDelta.x > avail + 0.5f || crt.sizeDelta.x < avail - 0.5f)
+            crt.sizeDelta = new Vector2(avail, Mathf.Max(crt.sizeDelta.y, 24f));
+        float needed = cost.preferredHeight;
+        if (needed > crt.sizeDelta.y + 0.5f)
+        {
+            crt.sizeDelta = new Vector2(avail, needed + 2f);
+            float bottom = -crt.anchoredPosition.y + needed + 4f;
+            if (bottom > row.GetComponent<RectTransform>().sizeDelta.y)
+            {
+                row.GetComponent<RectTransform>().sizeDelta = new Vector2(columnWidth, bottom);
+                cozyTallRows.Add(row);
+            }
+        }
+    }
+
 }
 
 public class YardRepairClick : MonoBehaviour, IPointerClickHandler

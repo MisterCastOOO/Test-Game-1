@@ -2670,7 +2670,15 @@ public partial class YardPack : MonoBehaviour
         YardDurability.PaintBar(handRt, hand != null ? hand.id : null, hand != null ? hand.durability : -1);
         if (hand == null || !defs.ContainsKey(hand.id)) return;
         Def def = defs[hand.id];
-        ApplyIcon(handIcon, handMark, def, hand.fill);
+        Sprite hdHand = HdIcon(hand.id);
+        if (hdHand != null)
+        {
+            handIcon.sprite = hdHand;
+            handIcon.color = Color.white;
+            handIcon.preserveAspect = true;
+            handMark.text = "";
+        }
+        else ApplyIcon(handIcon, handMark, def, hand.fill);
 
         int w, h;
         YardItemShapes.Size(hand.id, handRotated, out w, out h);
@@ -2688,7 +2696,16 @@ public partial class YardPack : MonoBehaviour
             handIcon.rectTransform.sizeDelta = new Vector2(pxW, pxH);
             handIcon.rectTransform.localRotation = Quaternion.identity;
         }
-        FitCozyIcon(handIcon, CozyIconFor(def, hand.fill));
+        if (hdHand == null) FitCozyIcon(handIcon, CozyIconFor(def, hand.fill));
+        else
+        {
+            int uw, uh;
+            YardItemShapes.Size(hand.id, false, out uw, out uh);
+            handIcon.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            handIcon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            handIcon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            handIcon.rectTransform.sizeDelta = new Vector2(uw * g.EffectiveCellSize, uh * g.EffectiveCellSize);
+        }
 
         handName.text = YardDurability.Describe(hand.id, def.name, hand.durability);
         if (handCount != null)
@@ -2778,11 +2795,38 @@ public partial class YardPack : MonoBehaviour
         return true;
     }
 
+    static readonly Dictionary<string, Sprite> hdIcons = new Dictionary<string, Sprite>();
+
+    public Sprite HdIcon(string id)
+    {
+        if (!YardInventoryArt.HdUi || string.IsNullOrEmpty(id)) return null;
+        Sprite sprite;
+        if (hdIcons.TryGetValue(id, out sprite)) return sprite;
+        sprite = Resources.Load<Sprite>("WorldCozy/ItemsHD/" + id);
+        hdIcons[id] = sprite;
+        return sprite;
+    }
+
+    public bool HasHdIcon(string id)
+    {
+        return HdIcon(id) != null;
+    }
+
     public bool PaintGridIcon(string id, Image icon, Text mark, int fill = -1)
     {
         Def def;
         if (icon == null || !defs.TryGetValue(id, out def)) return false;
         if (mark == null) return false;
+        Sprite hd = HdIcon(id);
+        if (hd != null)
+        {
+            icon.sprite = hd;
+            icon.color = Color.white;
+            icon.preserveAspect = true;
+            icon.type = Image.Type.Simple;
+            mark.text = "";
+            return true;
+        }
         ApplyIcon(icon, mark, def, fill);
         return true;
     }
@@ -2795,7 +2839,15 @@ public partial class YardPack : MonoBehaviour
         view.count.gameObject.SetActive(filled && stack.count > 1);
         if (!filled) return;
         Def def = defs[stack.id];
-        ApplyIcon(view.icon, view.mark, def, stack.fill);
+        Sprite hdEquip = view.area != "hot" ? HdIcon(stack.id) : null;
+        if (hdEquip != null)
+        {
+            view.icon.sprite = hdEquip;
+            view.icon.color = Color.white;
+            view.icon.preserveAspect = true;
+            view.mark.text = "";
+        }
+        else ApplyIcon(view.icon, view.mark, def, stack.fill);
         RectTransform rt = view.icon.rectTransform;
         Sprite cozyHot = CozyIconFor(def, stack.fill);
         if (def.sprite != null || IsEmptySkin(def, stack.fill))
@@ -2808,7 +2860,15 @@ public partial class YardPack : MonoBehaviour
             rt.anchorMin = new Vector2(0.18f, 0.18f);
             rt.anchorMax = new Vector2(0.82f, 0.82f);
         }
-        FitCozyIcon(view.icon, cozyHot);
+        if (hdEquip != null)
+        {
+            rt.anchorMin = new Vector2(0.08f, 0.08f);
+            rt.anchorMax = new Vector2(0.92f, 0.92f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.localRotation = Quaternion.identity;
+        }
+        else FitCozyIcon(view.icon, cozyHot);
         view.count.text = stack.count.ToString();
         Transform oldDigits = view.frame.transform.Find("Digits");
         if (oldDigits != null) Destroy(oldDigits.gameObject);

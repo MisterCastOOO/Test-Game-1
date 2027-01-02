@@ -181,8 +181,10 @@ public class YardLootBody : MonoBehaviour, IYardGridOwner
                 fill = d.hasFill ? d.fill : -1,
                 durability = d.hasDurability ? d.durability : -1
             };
-            if (!grid.Place(gi))
-                grid.TryAutoPlace(d.id, d.count, gi.fill, gi.durability, pack != null && pack.Stacks(d.id), YardPack.StackLimit);
+            if (!grid.Place(gi) && !grid.TryAutoPlace(d.id, d.count, gi.fill, gi.durability, pack != null && pack.Stacks(d.id), YardPack.StackLimit))
+            {
+                if (pack != null) pack.QueueLoadedOverflow(d.id, d.count, gi.fill, gi.durability, d.rotated);
+            }
         }
         RefreshGridUi();
     }

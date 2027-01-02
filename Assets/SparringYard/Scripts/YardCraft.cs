@@ -363,7 +363,41 @@ public partial class YardCraft : MonoBehaviour
             top = -anchor.anchoredPosition.y;
         }
         float scale = Mathf.Min(1f, Mathf.Max(0.1f, sw - 2f * edge) / width);
-        if (x + width * scale > sw - edge)
+        float panelWidth = width;
+        if (YardCozyArt.UiEnabled && anchor != null)
+        {
+            // Sit beside the centered inventory. A chest or body takes the right side.
+            float invLeft = anchor.anchoredPosition.x;
+            float invRight = invLeft + anchor.sizeDelta.x * anchor.localScale.x;
+            Rect sideRect;
+            bool sideOpen = YardWindowFit.SideOpen(out sideRect);
+            float leftSpace = invLeft - 16f - edge;
+            float rightSpace = sw - edge - (invRight + 16f);
+            bool placedBelow = false;
+            if (sideOpen)
+            {
+                float below = sideRect.y + sideRect.height + 8f;
+                float roomBelow = sh - edge - below;
+                if (roomBelow >= 180f && sideRect.width >= 260f)
+                {
+                    panelWidth = Mathf.Min(width, sideRect.width);
+                    x = sideRect.x;
+                    top = below;
+                    placedBelow = true;
+                }
+            }
+            if (!placedBelow)
+            {
+                bool useLeft = sideOpen || rightSpace < 300f;
+                float space = useLeft ? leftSpace : rightSpace;
+                panelWidth = Mathf.Min(width, Mathf.Max(160f, space));
+                scale = panelWidth / width;
+                x = useLeft ? invLeft - 16f - panelWidth : invRight + 16f;
+                top = -anchor.anchoredPosition.y;
+            }
+            else scale = panelWidth / width;
+        }
+        else if (x + width * scale > sw - edge)
         {
             float rightSpace = sw - edge - x;
             float leftSpace = anchor != null ? anchor.anchoredPosition.x - 16f - edge : 0f;
@@ -389,7 +423,7 @@ public partial class YardCraft : MonoBehaviour
         float height = Mathf.Min(knownContentHeight + 48f + footer, maxHeight);
         rt.sizeDelta = new Vector2(width, height);
         rt.localScale = new Vector3(scale, scale, 1f);
-        x = Mathf.Clamp(x, edge, Mathf.Max(edge, sw - edge - width * scale));
+        x = Mathf.Clamp(x, edge, Mathf.Max(edge, sw - edge - panelWidth * scale));
         top = Mathf.Clamp(top, edge, Mathf.Max(edge, sh - edge - height * scale));
         rt.anchoredPosition = new Vector2(x, -top);
 
@@ -397,7 +431,7 @@ public partial class YardCraft : MonoBehaviour
         knownViewport.sizeDelta = new Vector2(width, viewHeight);
         float maxScroll = Mathf.Max(0f, knownContentHeight - viewHeight);
         Vector3 mouse = Input.mousePosition;
-        if (maxScroll > 0f && mouse.x >= x && mouse.x <= x + width * scale &&
+        if (maxScroll > 0f && mouse.x >= x && mouse.x <= x + panelWidth * scale &&
             sh - mouse.y >= top && sh - mouse.y <= top + height * scale)
             knownScroll -= Input.mouseScrollDelta.y * 54f;
         knownScroll = Mathf.Clamp(knownScroll, 0f, maxScroll);
@@ -659,6 +693,7 @@ public partial class YardCraft : MonoBehaviour
             name.rectTransform.sizeDelta = new Vector2(110f, 24f);
         }
         Text cost = Label(go.transform, Cost(pack, r).Replace("\n", "  "), 12, new Vector2(146f, -3f), new Vector2(CraftColumnWidth() - 150f, 24f), TextAnchor.MiddleLeft);
+        cost.gameObject.name = "Cost";
         cost.rectTransform.anchorMin = new Vector2(0f, 1f);
         cost.rectTransform.anchorMax = new Vector2(0f, 1f);
         cost.rectTransform.pivot = new Vector2(0f, 1f);
@@ -698,9 +733,11 @@ public partial class YardCraft : MonoBehaviour
                         cost.fontSize--;
                 }
             }
-            cost.text = EllipsizeCraftText(fullCost, cost.fontSize, avail);
+            // Keep the full ingredient list. LayoutCraftRows wraps it to the row width so it is not clipped at 720p.
+            cost.text = fullCost;
+            cost.horizontalOverflow = HorizontalWrapMode.Wrap;
             if (cozyTallRows.Contains(go))
-                name.text = EllipsizeCraftText(fullName, name.fontSize, avail);
+                name.text = fullName;
             if (cost.text != fullCost || name.text != fullName)
                 craftHoverDetails[go] = fullName + ": " + fullCost;
         }

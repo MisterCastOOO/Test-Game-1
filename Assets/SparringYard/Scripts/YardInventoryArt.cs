@@ -16,6 +16,8 @@ public static class YardInventoryArt
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Reset()
     {
+        hdProbe = null;
+        hdProbeChecked = false;
         cache.Clear();
         cozyCache.Clear();
         statusCache.Clear();
@@ -24,9 +26,36 @@ public static class YardInventoryArt
         digitsChecked = false;
     }
 
-    // Returns 60 (3x) or 40 (2x compact), falling back to 40 when 60 would not fit (e.g. 1280x720).
+    static Sprite hdProbe;
+    static bool hdProbeChecked;
+
+    // Picasso's 32 px slate inventory art. Used only while Cozy UI is on.
+    public static bool HdUi
+    {
+        get
+        {
+            if (!YardCozyArt.UiEnabled) return false;
+            if (!hdProbeChecked)
+            {
+                hdProbe = Resources.Load<Sprite>("WorldCozy/InventoryUI32/cell_normal");
+                hdProbeChecked = true;
+            }
+            return hdProbe != null;
+        }
+    }
+
+    // HD cells are an exact 2x of the 32 px art at 1080p (64 px).
+    // At 720p, 2x plus a chest beside the inventory does not fit at scale 1,
+    // and 48 px would be a 1.5x scale, so 720p uses 32 px (1x).
     public static int EffectiveCozyCellSize()
     {
+        if (HdUi)
+        {
+            int sw = Screen.width;
+            int sh = Screen.height;
+            if ((sh > 0 && sh < 900) || (sw > 0 && sw < 1500)) return 32;
+            return 64;
+        }
         int requested = YardTuning.Current != null ? YardTuning.Current.cozyUICellSize : 60;
         int chosen = requested <= 40 ? 40 : 60;
         if (chosen == 60)
@@ -50,7 +79,8 @@ public static class YardInventoryArt
         if (!YardCozyArt.UiEnabled || string.IsNullOrEmpty(name)) return null;
         Sprite s;
         if (cozyCache.TryGetValue(name, out s)) return s;
-        s = Resources.Load<Sprite>("WorldCozy/InventoryUI/" + name);
+        s = Resources.Load<Sprite>("WorldCozy/InventoryUI32/" + name);
+        if (s == null) s = Resources.Load<Sprite>("WorldCozy/InventoryUI/" + name);
         cozyCache[name] = s;
         return s;
     }
