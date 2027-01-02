@@ -522,6 +522,13 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
     Image[,] cellInteriors;
     Image[,] highlightCells;
     readonly List<GameObject> itemViews = new List<GameObject>();
+    class HotbarSelectionView
+    {
+        public YardGridItem item;
+        public Image image;
+    }
+    readonly List<HotbarSelectionView> hotbarSelections = new List<HotbarSelectionView>();
+    int shownHotbarSelection = -2;
     readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
 
     bool pointerInside;
@@ -713,6 +720,35 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 highlightCells[col, row] = img;
             }
         }
+
+        // Draw hotbar key numbers above items so occupied cells still show their keys.
+        if (YardInventoryArt.HdUi && chest == null && pack != null && grid == pack.Grid && rows > 0)
+        {
+            var keysGo = new GameObject("HotbarKeys", typeof(RectTransform));
+            keysGo.transform.SetParent(transform, false);
+            var keysRt = keysGo.GetComponent<RectTransform>();
+            keysRt.anchorMin = Vector2.zero;
+            keysRt.anchorMax = Vector2.one;
+            keysRt.offsetMin = Vector2.zero;
+            keysRt.offsetMax = Vector2.zero;
+            for (int col = 0; col < cols; col++)
+            {
+                Transform oldKey = cellFrames[col, 0].transform.Find("HotbarKey");
+                if (oldKey == null) continue;
+                oldKey.SetParent(keysGo.transform, false);
+                RectTransform krt = oldKey.GetComponent<RectTransform>();
+                krt.anchorMin = krt.anchorMax = new Vector2(0f, 1f);
+                krt.pivot = new Vector2(0f, 1f);
+                krt.anchoredPosition = new Vector2(col * pitch + 3f, -2f);
+                krt.sizeDelta = new Vector2(Mathf.Max(1f, cellSize - 6f), 18f);
+                Text key = oldKey.GetComponent<Text>();
+                key.alignment = TextAnchor.UpperLeft;
+                key.color = new Color(232f / 255f, 223f / 255f, 200f / 255f, 1f);
+                Outline outline = oldKey.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0.05f, 0.04f, 0.06f, 0.95f);
+                outline.effectDistance = new Vector2(1f, -1f);
+            }
+        }
     }
 
     public void RebuildItems()
@@ -721,6 +757,7 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
         for (int i = 0; i < itemViews.Count; i++)
             if (itemViews[i] != null) Destroy(itemViews[i]);
         itemViews.Clear();
+        hotbarSelections.Clear();
 
         YardPack p = pack != null ? pack : Object.FindObjectOfType<YardPack>();
         YardTuning.GridInventoryGroup g = Tuning();
@@ -778,6 +815,22 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             trt.anchoredPosition = new Vector2(item.x * pitch + inset, -(item.y * pitch + inset));
             trt.sizeDelta = new Vector2(pxW, pxH);
 
+            // The selected frame sits above the item backing and below the item icon.
+            if (onHotbar)
+            {
+                var selectedGo = new GameObject("HotbarSelected");
+                selectedGo.transform.SetParent(tileGo.transform, false);
+                Image selected = selectedGo.AddComponent<Image>();
+                selected.raycastTarget = false;
+                YardInventoryArt.Apply(selected, "grid/cell_hotbar_selected", false);
+                RectTransform srt = selected.rectTransform;
+                srt.anchorMin = srt.anchorMax = new Vector2(0f, 1f);
+                srt.pivot = new Vector2(0f, 1f);
+                srt.sizeDelta = new Vector2(g.EffectiveCellSize, g.EffectiveCellSize);
+                selectedGo.SetActive(false);
+                hotbarSelections.Add(new HotbarSelectionView { item = item, image = selected });
+            }
+
             // Icon scaled into the (52*W - 4) x (52*H - 4) rect; rotated 90 deg when item.rotated is true.
             var iconGo = new GameObject("Icon");
             iconGo.transform.SetParent(tileGo.transform, false);
@@ -791,15 +844,18 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
             float cozyIcon = YardCozyArt.UiEnabled ? g.EffectiveIconSize : 0f;
             float iw = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxW - 8f) : pxW);
             float ih = cozyIcon > 0f && w == 1 && h == 1 ? cozyIcon : (cozyIcon > 0f ? Mathf.Max(cozyIcon, pxH - 8f) : pxH);
-            if (hd && p != null && p.HasHdIcon(item.id))
+            bool hdIcon = hd && p != null && p.HasHdIcon(item.id);
+            if (hdIcon)
             {
-                // HD icon canvas is the unrotated footprint at 32 px per cell, covering the whole block.
+                // The image rect stays in the unrotated canvas orientation; rotating about its centre fills the rotated footprint.
                 int uw, uh;
                 YardItemShapes.Size(item.id, false, out uw, out uh);
-                iw = uw * g.EffectiveCellSize;
-                ih = uh * g.EffectiveCellSize;
+                irt.sizeDelta = new Vector2(g.ItemPixelWidth(uw), g.ItemPixelHeight(uh));
+                irt.pivot = new Vector2(0.5f, 0.5f);
+                irt.anchoredPosition = Vector2.zero;
+                irt.localRotation = item.rotated ? Quaternion.Euler(0f, 0f, -90f) : Quaternion.identity;
             }
-            if (item.rotated)
+            else if (item.rotated)
             {
                 irt.sizeDelta = new Vector2(ih, iw);
                 irt.localRotation = Quaternion.Euler(0f, 0f, -90f);
@@ -873,6 +929,37 @@ public class YardGridWidget : MonoBehaviour, IPointerDownHandler, IPointerEnterH
                 YardDurability.PaintBar(tileGo.transform, item.id, item.durability);
 
             itemViews.Add(tileGo);
+        }
+        shownHotbarSelection = -2;
+        RefreshHotbarSelection();
+    }
+
+    void LateUpdate()
+    {
+        RefreshHotbarSelection();
+    }
+
+    void RefreshHotbarSelection()
+    {
+        if (!YardInventoryArt.HdUi || cellFrames == null || grid == null || chest != null || pack == null || grid != pack.Grid) return;
+        if (grid.Rows <= 0) return;
+        int selected = pack.SelectedHotbarIndex;
+        if (selected == shownHotbarSelection) return;
+        shownHotbarSelection = selected;
+        int pitch = Tuning().CellPitch;
+        for (int col = 0; col < grid.Cols; col++)
+            YardInventoryArt.Apply(cellFrames[col, 0], col == selected ? "grid/cell_hotbar_selected" : "grid/cell_hotbar", false);
+        for (int i = 0; i < hotbarSelections.Count; i++)
+        {
+            HotbarSelectionView view = hotbarSelections[i];
+            if (view.image == null || view.item == null) continue;
+            bool show = view.item.Covers(selected, 0);
+            if (show)
+            {
+                int inset = cellFrames[0, 0] != null && cellFrames[0, 0].sprite != null ? 0 : Mathf.Max(0, Tuning().cellBorder);
+                view.image.rectTransform.anchoredPosition = new Vector2((selected - view.item.x) * pitch - inset, inset);
+            }
+            if (view.image.gameObject.activeSelf != show) view.image.gameObject.SetActive(show);
         }
     }
 

@@ -63,6 +63,9 @@ public class YardHealthPages : MonoBehaviour
     readonly RectTransform[] woundPins = new RectTransform[YardWounds.PartCount];
     readonly Image[] woundPinIcons = new Image[YardWounds.PartCount];
     Text conditionTitle;
+    Text treatHint;
+    RectTransform conditionViewport;
+    float conditionScroll;
     Text conditionBody;
     RectTransform healthTooltip;
     Text healthTooltipText;
@@ -165,15 +168,23 @@ public class YardHealthPages : MonoBehaviour
         conditionTitle = MakeText(condPanel.transform, "ConditionTitle", "Condition & Wounds", 18, TextAnchor.MiddleLeft, ink);
         PlaceTopLeft(conditionTitle.rectTransform, 14f, 8f, condPanelW - 28f, 26f);
 
-        conditionBody = MakeText(condPanel.transform, "ConditionBody", "", 15, TextAnchor.UpperLeft, ink);
+        Image conditionView = MakeBox(condPanel.transform, "ConditionViewport", 14f, 40f, condPanelW - 28f,
+            Mathf.Max(1f, height - 80f), new Color(0f, 0f, 0f, 0f));
+        conditionView.gameObject.AddComponent<RectMask2D>();
+        conditionViewport = conditionView.rectTransform;
+
+        conditionBody = MakeText(conditionViewport, "ConditionBody", "", 15, TextAnchor.UpperLeft, ink);
         conditionBody.horizontalOverflow = HorizontalWrapMode.Wrap;
         conditionBody.verticalOverflow = VerticalWrapMode.Overflow;
-        PlaceTopLeft(conditionBody.rectTransform, 14f, 40f, condPanelW - 28f, height - 80f);
+        PlaceTopLeft(conditionBody.rectTransform, 0f, 0f, condPanelW - 28f, height - 80f);
 
-        Text treatHint = MakeText(condPanel.transform, "TreatHint",
+        treatHint = MakeText(condPanel.transform, "TreatHint",
             "Use a Bandage for cuts, or a Splint for fractures.", 13, TextAnchor.LowerLeft,
             cozyUi ? new Color(0.32f, 0.22f, 0.14f, 1f) : new Color(0.75f, 0.74f, 0.66f, 1f));
-        PlaceTopLeft(treatHint.rectTransform, 14f, height - 34f, condPanelW - 28f, 24f);
+        treatHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+        treatHint.verticalOverflow = VerticalWrapMode.Overflow;
+        PlaceTopLeft(treatHint.rectTransform, 14f, height - 58f, condPanelW - 28f, 40f);
+        LayoutHealthContent();
 
         // Hover tooltip on Health page
         healthTooltip = MakeTooltip(healthRoot.transform, "HealthTooltip", 260f, 120f, out healthTooltipText);
@@ -385,7 +396,13 @@ public class YardHealthPages : MonoBehaviour
                 lines.Add("   " + YardWounds.PartEffectNote(part, wounds.HasUnsplintedFractureOn(part)));
             }
         }
-        conditionBody.text = string.Join("\n", lines);
+        string conditionText = string.Join("\n", lines);
+        if (conditionBody.text != conditionText)
+        {
+            conditionBody.text = conditionText;
+            conditionScroll = 0f;
+        }
+        LayoutHealthContent();
 
         // Hover tooltip over body parts
         string tip = null;
@@ -411,6 +428,45 @@ public class YardHealthPages : MonoBehaviour
             }
         }
         ShowTooltip(healthRootRt, healthTooltip, healthTooltipText, tip);
+    }
+
+    void LayoutHealthContent()
+    {
+        if (conditionViewport == null || conditionBody == null || treatHint == null || healthRootRt == null) return;
+        float height = healthRootRt.sizeDelta.y;
+        float width = conditionViewport.sizeDelta.x;
+        float hintHeight = Mathf.Ceil(treatHint.preferredHeight);
+        if (hintHeight <= 0f) hintHeight = 36f;
+        hintHeight += 4f;
+
+        // Keep the wrapped treatment hint inside the panel and above the window frame.
+        float bottom = 18f;
+        // The backdrop stretches to fill the inventory window; the window root stores its actual size.
+        if (healthRootRt.parent != null && healthRootRt.parent.parent != null)
+        {
+            RectTransform parent = healthRootRt.parent.parent as RectTransform;
+            if (parent != null)
+            {
+                YardTuning.GridInventoryGroup g = YardTuning.Current.gridInventory;
+                float pageBottom = -healthRootRt.anchoredPosition.y + height;
+                float safeWindowBottom = parent.sizeDelta.y - Mathf.Max(40f, YardPack.PackBottomInset(g));
+                bottom = Mathf.Max(bottom, pageBottom - safeWindowBottom);
+            }
+        }
+        float hintTop = height - bottom - hintHeight;
+        PlaceTopLeft(treatHint.rectTransform, 14f, hintTop, width, hintHeight);
+
+        float viewHeight = Mathf.Max(1f, hintTop - 8f - 40f);
+        conditionViewport.sizeDelta = new Vector2(width, viewHeight);
+        float bodyHeight = Mathf.Ceil(conditionBody.preferredHeight) + 2f;
+        float maxScroll = Mathf.Max(0f, bodyHeight - viewHeight);
+
+        Vector2 mouse;
+        if (maxScroll > 0f && RectTransformUtility.ScreenPointToLocalPointInRectangle(conditionViewport, Input.mousePosition, null, out mouse)
+            && InRect(conditionViewport.rect, mouse))
+            conditionScroll -= Input.mouseScrollDelta.y * 32f;
+        conditionScroll = Mathf.Clamp(conditionScroll, 0f, maxScroll);
+        PlaceTopLeft(conditionBody.rectTransform, 0f, -conditionScroll, width, Mathf.Max(viewHeight, bodyHeight));
     }
 
     void RefreshStats()
@@ -530,6 +586,9 @@ public class YardHealthPages : MonoBehaviour
                 : lvl == YardStatusPanel.WarningLevel.Yellow ? YellowColor : row.fallbackColor;
         }
 
+        Color activeInk = new Color(0.98f, 0.94f, 0.84f, 1f);
+        row.nameText.color = activeInk;
+        row.valueText.color = activeInk;
         row.valueText.text = Mathf.RoundToInt(value) + " / " + Mathf.RoundToInt(max) + " (" + pct + "%)";
         row.statusText.text = lvl == YardStatusPanel.WarningLevel.Red ? redLabel
             : lvl == YardStatusPanel.WarningLevel.Yellow ? yellowLabel : okLabel;
@@ -558,7 +617,10 @@ public class YardHealthPages : MonoBehaviour
         row.barFill.rectTransform.sizeDelta = new Vector2(0f, row.barTrack.sizeDelta.y);
         row.valueText.text = "Locked";
         row.statusText.text = "No spell yet";
-        row.statusText.color = new Color(0.82f, 0.77f, 0.68f, 1f);
+        Color locked = new Color(0.78f, 0.78f, 0.80f, 1f);
+        row.nameText.color = locked;
+        row.valueText.color = locked;
+        row.statusText.color = locked;
         row.tip = "Mana: Locked\nUnlocks when you learn your first spell.";
     }
 

@@ -587,6 +587,7 @@ public partial class YardCraft : MonoBehaviour
         }
         rows.Clear();
         cozyTallRows.Clear();
+        craftRowHeights.Clear();
         craftHoverDetails.Clear();
         if (craftTooltip != null) craftTooltip.SetActive(false);
         int n = 0;
@@ -683,6 +684,7 @@ public partial class YardCraft : MonoBehaviour
         string title = pack.ItemName(r.id);
         if (r.output > 1) title = r.output + " x " + title;
         Text name = Label(go.transform, title, 15, new Vector2(34f, -3f), new Vector2(110f, 24f), TextAnchor.MiddleLeft);
+        name.gameObject.name = "RecipeName";
         name.rectTransform.anchorMin = new Vector2(0f, 1f);
         name.rectTransform.anchorMax = new Vector2(0f, 1f);
         name.rectTransform.pivot = new Vector2(0f, 1f);

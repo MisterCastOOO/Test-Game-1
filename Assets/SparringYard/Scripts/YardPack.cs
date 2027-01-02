@@ -179,6 +179,7 @@ public partial class YardPack : MonoBehaviour
         return Mathf.Max(ey + gridPx.y, weightBottom) + 12f;
     }
     int selectedHot;
+    public int SelectedHotbarIndex { get { return selectedHot; } }
     int rotatedFrame = -1;
     readonly List<YardGridItem> scratchOverlap = new List<YardGridItem>();
 
@@ -1862,7 +1863,7 @@ public partial class YardPack : MonoBehaviour
             if (tabLabels[i] != null)
             {
                 tabLabels[i].color = YardCozyArt.UiEnabled
-                    ? (active ? new Color(0.16f, 0.09f, 0.04f, 1f) : new Color(0.953f, 0.902f, 0.784f, 1f))
+                    ? (active ? new Color(232f / 255f, 223f / 255f, 200f / 255f, 1f) : new Color(200f / 255f, 190f / 255f, 167f / 255f, 1f))
                     : (active ? Color.white : new Color(0.78f, 0.76f, 0.68f, 1f));
             }
         }
@@ -2704,7 +2705,9 @@ public partial class YardPack : MonoBehaviour
             handIcon.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             handIcon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             handIcon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            handIcon.rectTransform.sizeDelta = new Vector2(uw * g.EffectiveCellSize, uh * g.EffectiveCellSize);
+            handIcon.rectTransform.anchoredPosition = Vector2.zero;
+            handIcon.rectTransform.sizeDelta = new Vector2(g.ItemPixelWidth(uw), g.ItemPixelHeight(uh));
+            handIcon.rectTransform.localRotation = handRotated ? Quaternion.Euler(0f, 0f, -90f) : Quaternion.identity;
         }
 
         handName.text = YardDurability.Describe(hand.id, def.name, hand.durability);

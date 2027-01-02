@@ -56,16 +56,21 @@ public partial class YardCraft
     float craftAreaWidth;
     Text craftScrollLabel;
 
+    readonly Dictionary<GameObject, float> craftRowHeights = new Dictionary<GameObject, float>();
+    float craftContentHeight;
+
     float CraftLineHeight(int line, int columns, float baseHeight)
     {
-        if (!YardCozyArt.UiEnabled || cozyTallRows.Count == 0) return baseHeight;
+        if (!YardCozyArt.UiEnabled) return baseHeight;
+        float height = baseHeight;
         for (int c = 0; c < columns; c++)
         {
             int i = line * columns + c;
-            if (i >= 0 && i < rows.Count && cozyTallRows.Contains(rows[i]))
-                return Mathf.Max(baseHeight, 44f);
+            float measured;
+            if (i >= 0 && i < rows.Count && rows[i] != null && craftRowHeights.TryGetValue(rows[i], out measured))
+                height = Mathf.Max(height, measured);
         }
-        return baseHeight;
+        return height;
     }
 
     int CozyVisibleLines(int first, int total, int columns, float available, float baseHeight)
@@ -106,6 +111,15 @@ public partial class YardCraft
         float available = craftAreaHeight - start + 4f;
         if (variableRows)
         {
+            // Measure every button, including hidden ones, before computing positions and the scroll range.
+            craftRowHeights.Clear();
+            for (int i = 0; i < rows.Count && i < craftCount; i++)
+                craftRowHeights[rows[i]] = FitCraftIngredientText(rows[i], columnWidth, rowHeight);
+            craftContentHeight = 0f;
+            for (int l = 0; l < total; l++)
+                craftContentHeight += CraftLineHeight(l, columns, rowHeight) + (l > 0 ? 4f : 0f);
+
+
             maxScroll = total;
             float used = 0f;
             for (int l = total - 1; l >= 0; l--)
@@ -114,6 +128,7 @@ public partial class YardCraft
                 if (used > available + 0.001f) break;
                 maxScroll = l;
             }
+            if (craftContentHeight <= available - 4f + 0.001f) maxScroll = 0;
         }
         if (input && maxScroll > 0)
         {
@@ -156,7 +171,6 @@ public partial class YardCraft
             }
             rt.anchoredPosition = new Vector2((i % columns) * (columnWidth + 8f), -start - offset);
             rt.sizeDelta = new Vector2(columnWidth, thisHeight);
-            FitCraftIngredientText(row, columnWidth);
         }
 
         if (craftScrollLabel != null)
@@ -170,33 +184,70 @@ public partial class YardCraft
             }
         }
     }
-    void FitCraftIngredientText(GameObject row, float columnWidth)
+    static float MeasureCraftText(Text text, float width)
     {
-        if (row == null || !YardCozyArt.UiEnabled) return;
-        Transform costTf = row.transform.Find("Cost");
-        if (costTf == null) return;
-        Text cost = costTf.GetComponent<Text>();
-        if (cost == null) return;
-        RectTransform crt = cost.rectTransform;
-        float left = crt.anchoredPosition.x;
-        float avail = Mathf.Max(8f, columnWidth - left - 6f);
-        cost.horizontalOverflow = HorizontalWrapMode.Wrap;
-        cost.verticalOverflow = VerticalWrapMode.Overflow;
-        if (crt.sizeDelta.x > avail + 0.5f || crt.sizeDelta.x < avail - 0.5f)
-            crt.sizeDelta = new Vector2(avail, Mathf.Max(crt.sizeDelta.y, 24f));
-        float needed = cost.preferredHeight;
-        if (needed > crt.sizeDelta.y + 0.5f)
+        RectTransform rt = text.rectTransform;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        rt.sizeDelta = new Vector2(Mathf.Max(1f, width), rt.sizeDelta.y);
+        float measured = text.preferredHeight;
+        if (measured <= 0f && !string.IsNullOrEmpty(text.text))
         {
-            crt.sizeDelta = new Vector2(avail, needed + 2f);
-            float bottom = -crt.anchoredPosition.y + needed + 4f;
-            if (bottom > row.GetComponent<RectTransform>().sizeDelta.y)
-            {
-                row.GetComponent<RectTransform>().sizeDelta = new Vector2(columnWidth, bottom);
-                cozyTallRows.Add(row);
-            }
+            int lines = Mathf.Max(1, Mathf.CeilToInt(CraftTextWidth(text.text, text.fontSize) / Mathf.Max(1f, width)));
+            measured = lines * Mathf.Ceil(text.fontSize * 1.3f);
         }
+        return Mathf.Ceil(measured);
     }
 
+    float FitCraftIngredientText(GameObject row, float columnWidth, float baseHeight)
+    {
+        if (row == null) return baseHeight;
+        Transform costTf = row.transform.Find("Cost");
+        Transform nameTf = row.transform.Find("RecipeName");
+        if (costTf == null || nameTf == null) return baseHeight;
+        Text cost = costTf.GetComponent<Text>();
+        Text name = nameTf.GetComponent<Text>();
+        if (cost == null || name == null) return baseHeight;
+
+        RectTransform crt = cost.rectTransform;
+        RectTransform nrt = name.rectTransform;
+        row.GetComponent<RectTransform>().sizeDelta = new Vector2(columnWidth, baseHeight);
+        float right = row.transform.Find("StationBadge") != null ? 36f : 8f;
+        const float left = 34f;
+        const float gap = 8f;
+        float full = Mathf.Max(1f, columnWidth - left - right);
+        float nameWidth = Mathf.Ceil(name.preferredWidth);
+        float costWidth = Mathf.Ceil(cost.preferredWidth);
+        if (nameWidth <= 0f) nameWidth = CraftTextWidth(name.text, name.fontSize);
+        if (costWidth <= 0f) costWidth = CraftTextWidth(cost.text, cost.fontSize);
+
+        if (nameWidth + 2f + gap + costWidth + 2f <= full)
+        {
+            float nw = nameWidth + 2f;
+            float cw = Mathf.Max(1f, full - nw - gap);
+            float nh = MeasureCraftText(name, nw);
+            float ch = MeasureCraftText(cost, cw);
+            float height = Mathf.Max(baseHeight, Mathf.Max(nh, ch) + 6f);
+            name.alignment = cost.alignment = TextAnchor.MiddleLeft;
+            nrt.anchoredPosition = new Vector2(left, -3f);
+            nrt.sizeDelta = new Vector2(nw, height - 6f);
+            crt.anchoredPosition = new Vector2(left + nw + gap, -3f);
+            crt.sizeDelta = new Vector2(cw, height - 6f);
+            return height;
+        }
+
+        // Stack the name and ingredients beside the icon, and size the button to both wrapped texts.
+        float nameHeight = MeasureCraftText(name, full);
+        float costHeight = MeasureCraftText(cost, full);
+        const float top = 3f;
+        const float spacing = 2f;
+        name.alignment = cost.alignment = TextAnchor.UpperLeft;
+        nrt.anchoredPosition = new Vector2(left, -top);
+        nrt.sizeDelta = new Vector2(full, nameHeight);
+        crt.anchoredPosition = new Vector2(left, -(top + nameHeight + spacing));
+        crt.sizeDelta = new Vector2(full, costHeight);
+        return Mathf.Max(baseHeight, Mathf.Ceil(top + nameHeight + spacing + costHeight + 4f));
+    }
 }
 
 public class YardRepairClick : MonoBehaviour, IPointerClickHandler
